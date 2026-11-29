@@ -213,10 +213,11 @@ fun PowerDiagnosticsSheet(
                                 maxLines = 1,
                             )
                             Text(
-                                text = "Est: ${state.estimatedCapacityMah?.let { "$it mAh" } ?: "Calibrating"} / ${settings.designCapacityMah} mAh",
+                                text = "Est: ${state.estimatedCapacityMah} mAh (${state.healthEstimatePercent}%) / ${settings.designCapacityMah} mAh • ${state.healthSource.shortLabel}",
                                 style = MonoLabelStyle,
                                 color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))

@@ -208,6 +208,7 @@ class PowerPreferencesStore(private val context: Context) {
     companion object {
         @Suppress("PrivateApi")
         fun detectHardwareDesignCapacity(context: Context): Int {
+            BatteryHealthEstimator.readHardwareDesignCapacityFromSysfs()?.let { return it }
             return runCatching {
                 val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
                 val instance = powerProfileClass

@@ -18,27 +18,35 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.ServiceWatchdogWorker
 import com.example.data.AccentSwatch
 import com.example.data.AppPreferences
 import com.example.data.ClockNumberStyle
@@ -57,6 +65,7 @@ import com.example.feature.snapclean.SnapCleanViewModel
 import com.example.feature.update.AppUpdateManager
 import com.example.feature.update.AppUpdateState
 import com.example.feature.update.UpdateCheckStatus
+import com.example.feature.update.UpdateCheckWorker
 import com.example.feature.update.UpdateModalSheet
 import com.example.ui.components.AKitSplashOverlay
 import com.example.ui.components.AKitTopBar
@@ -319,8 +328,11 @@ fun AKitApp(
     onConsumeIncomingDropUrl: () -> Unit = {},
     openPowerTabRequested: Boolean = false,
     onConsumeOpenPowerTabRequest: () -> Unit = {},
+    openUpdateDialogRequested: Boolean = false,
+    onConsumeOpenUpdateDialogRequest: () -> Unit = {},
 ) {
     val application = LocalContext.current.applicationContext as Application
+    val lifecycleOwner = LocalLifecycleOwner.current
     val factory = remember(application, preferencesRepository) {
         AKitViewModelFactory(application, preferencesRepository)
     }
@@ -335,10 +347,28 @@ fun AKitApp(
     var currentDestination by rememberSaveable { mutableStateOf(AKitDestination.POWER) }
     var appliedStartupTab by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
-    var showSplashOverlay by rememberSaveable { mutableStateOf(incomingDropUrl.isNullOrBlank() && !openPowerTabRequested) }
+    var showSplashOverlay by rememberSaveable {
+        mutableStateOf(incomingDropUrl.isNullOrBlank() && !openPowerTabRequested && !openUpdateDialogRequested)
+    }
 
-    // Silent GitHub Releases update check deferred past splash animation (zero cold-start contention)
+    // Re-sync live system permission state on every ON_RESUME (after reboot or returning from Settings)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                powerViewModel.refreshPermissions()
+                snapCleanViewModel.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Schedule periodic Watchdog + GitHub Update Checker off main thread & run silent check after splash
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            ServiceWatchdogWorker.ensureScheduled(application)
+            UpdateCheckWorker.ensureScheduled(application)
+        }
         delay(950L)
         appViewModel.checkForUpdates(silent = true)
     }
@@ -367,6 +397,15 @@ fun AKitApp(
             appliedStartupTab = true
             currentDestination = AKitDestination.POWER
             onConsumeOpenPowerTabRequest()
+        }
+    }
+
+    // Open in-app Update Changelog / Installer modal directly when tapping the "Update available" notification
+    LaunchedEffect(openUpdateDialogRequested) {
+        if (openUpdateDialogRequested) {
+            showSplashOverlay = false
+            appViewModel.openUpdateSheet()
+            onConsumeOpenUpdateDialogRequest()
         }
     }
 
@@ -415,15 +454,8 @@ fun AKitApp(
                             onOpenSettings = { showSettingsSheet = true },
                         )
                     },
-                    bottomBar = {
-                        if (!useNavigationRail) {
-                            AKitBottomNavigationBar(
-                                currentDestination = currentDestination,
-                                onSelectDestination = { currentDestination = it },
-                            )
-                        }
-                    },
                 ) { innerPadding ->
+                    val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -433,7 +465,7 @@ fun AKitApp(
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = if (useNavigationRail) 40.dp else 96.dp,
+                            bottom = if (useNavigationRail) 40.dp else 118.dp + navBarBottomInset,
                         )
 
                         AnimatedContent(
@@ -482,6 +514,15 @@ fun AKitApp(
                                     contentPadding = listContentPadding,
                                 )
                             }
+                        }
+
+                        // Floating Liquid Glass Bottom Navigation Bar overlaid so scrolled cards glide visibly underneath
+                        if (!useNavigationRail) {
+                            AKitBottomNavigationBar(
+                                currentDestination = currentDestination,
+                                onSelectDestination = { currentDestination = it },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
                         }
                     }
                 }

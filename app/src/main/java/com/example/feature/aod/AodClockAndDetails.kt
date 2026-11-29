@@ -357,7 +357,7 @@ fun resolveAodMetrics(
                 slot = slot,
                 label = "HEALTH",
                 value = if (state.hasLiveReading) {
-                    state.healthEstimatePercent?.let { "$it%" } ?: state.healthLabel
+                    "${state.healthEstimatePercent}%"
                 } else {
                     "98%"
                 },
@@ -876,136 +876,22 @@ fun AodMediaControlsBar(
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    onSeekTo: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     compactMode: Boolean = false,
     showMockFallback: Boolean = false,
 ) {
-    val activeMedia = media ?: if (showMockFallback) {
-        AodMediaSnapshot(
-            title = "Midnight Telemetry",
-            artist = "Ambient Audio",
-            isPlaying = true,
-            packageName = "preview",
-        )
-    } else {
-        null
-    } ?: return
-
-    Surface(
-        shape = RoundedCornerShape(if (compactMode) 12.dp else 20.dp),
-        color = Color(0xFF0E1216),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = if (compactMode) 8.dp else 12.dp,
-                    vertical = if (compactMode) 4.dp else 6.dp,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compactMode) 5.dp else 8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(if (compactMode) 12.dp else 18.dp),
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = activeMedia.title,
-                        style = TextStyle(
-                            fontFamily = MontserratAlternatesFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = if (compactMode) 8.5.sp else 12.5.sp,
-                        ),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = activeMedia.artist,
-                        style = MonoLabelStyle.copy(fontSize = if (compactMode) 7.sp else 10.sp),
-                        color = Color(0xFF8A99AA),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (compactMode) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous",
-                        tint = Color(0xFFD0DBE8),
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = if (activeMedia.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Play/Pause",
-                        tint = accent,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next",
-                        tint = Color(0xFFD0DBE8),
-                        modifier = Modifier.size(13.dp),
-                    )
-                } else {
-                    IconButton(
-                        onClick = onPrevious,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("aod_media_prev"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = "Previous track",
-                            tint = Color(0xFFD6E0EC),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onPlayPause,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .testTag("aod_media_play_pause"),
-                    ) {
-                        Icon(
-                            imageVector = if (activeMedia.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (activeMedia.isPlaying) "Pause" else "Play",
-                            tint = accent,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onNext,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("aod_media_next"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Next track",
-                            tint = Color(0xFFD6E0EC),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
+    AodExpressiveMediaPlayerCard(
+        media = media,
+        accent = accent,
+        onPrevious = onPrevious,
+        onPlayPause = onPlayPause,
+        onNext = onNext,
+        onSeekTo = onSeekTo,
+        modifier = modifier,
+        compactMode = compactMode,
+        showMockFallback = showMockFallback,
+    )
 }
 
 fun formatAodDate(option: AodDateFormatOption, date: Date = Date()): String =

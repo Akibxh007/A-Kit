@@ -92,6 +92,8 @@ fun PowerMetricDetailSheet(
     metricType: PowerMetricType,
     state: PowerTelemetryState,
     onToggleTempUnit: () -> Unit,
+    onSelectDesignCapacity: (Int) -> Unit = {},
+    onResetAutoCapacity: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -221,6 +223,38 @@ fun PowerMetricDetailSheet(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
                     }
+                } else if (metricType == PowerMetricType.HEALTH || metricType == PowerMetricType.MAX_CAPACITY) {
+                    val isBaseline = state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION
+                    val badgeBg = if (isBaseline) {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    } else {
+                        accent.copy(alpha = 0.14f)
+                    }
+                    val badgeFg = if (isBaseline) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        accent
+                    }
+                    val badgeText = when {
+                        state.isActivelyCalibratingHealth -> "CALIBRATING +${state.activeCalibrationDeltaPct}%"
+                        isBaseline -> "CALIBRATING"
+                        else -> state.healthSource.badgeLabel
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = badgeBg,
+                        border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.35f)),
+                        modifier = Modifier.testTag("metric_detail_health_source_badge"),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            color = badgeFg,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
                 } else {
                     Surface(
                         shape = CircleShape,
@@ -278,6 +312,15 @@ fun PowerMetricDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            if (metricType == PowerMetricType.HEALTH || metricType == PowerMetricType.MAX_CAPACITY) {
+                HealthCapacityCalibrationCard(
+                    state = state,
+                    accent = accent,
+                    onSelectDesignCapacity = onSelectDesignCapacity,
+                    onResetAutoCapacity = onResetAutoCapacity,
+                )
             }
 
             // Time-Range Selector Chips (1m, 10m, 1h, 6h)
@@ -593,6 +636,159 @@ private fun MetricStatCard(
     }
 }
 
+@Composable
+private fun HealthCapacityCalibrationCard(
+    state: PowerTelemetryState,
+    accent: Color,
+    onSelectDesignCapacity: (Int) -> Unit,
+    onResetAutoCapacity: () -> Unit,
+) {
+    val settings = state.settings
+    val capacityPresets = listOf(3500, 4000, 4500, 5000, 5500, 6000)
+    val isBaseline = state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("health_capacity_calibration_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Capacity & Calibration Status",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (state.isActivelyCalibratingHealth) {
+                            "Charging calibration active: +${state.activeCalibrationDeltaPct}% (+${state.activeCalibrationDeltaMah} mAh)"
+                        } else {
+                            state.healthSource.detailDescription
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    onClick = onResetAutoCapacity,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.testTag("metric_detail_auto_capacity_button"),
+                ) {
+                    Text(
+                        text = "AUTO",
+                        style = MonoLabelStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        color = accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MetricStatCard(
+                    label = "EST. FULL CAP",
+                    value = "${state.estimatedCapacityMah} mAh",
+                    accent = accent,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricStatCard(
+                    label = "DESIGN CAP",
+                    value = "${settings.designCapacityMah} mAh",
+                    accent = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (isBaseline) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (state.isActivelyCalibratingHealth) {
+                            "Integrating live charging current (${state.activeCalibrationDeltaPct}% / 10% needed to lock first calibration)."
+                        } else {
+                            "Calibrating on next charge: keep plugged in for ≥10% charge gain to measure exact mAh capacity automatically."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "RATED DESIGN CAPACITY (mAh)",
+                style = MonoLabelStyle.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                capacityPresets.forEach { mah ->
+                    val selected = settings.designCapacityMah == mah
+                    Surface(
+                        onClick = { onSelectDesignCapacity(mah) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) {
+                            accent.copy(alpha = 0.2f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("metric_detail_cap_$mah"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "${mah / 1000.0}k".replace(".0k", "k"),
+                                style = MonoLabelStyle.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private data class MetricExplanation(
     val heading: String,
     val body: String,
@@ -607,9 +803,9 @@ private fun formatLiveReading(type: PowerMetricType, state: PowerTelemetryState)
     } else {
         "--"
     }
-    PowerMetricType.HEALTH -> state.healthEstimatePercent?.let { "$it%" } ?: state.healthLabel
+    PowerMetricType.HEALTH -> "${state.healthEstimatePercent}%"
     PowerMetricType.PLUGGED -> state.pluggedLabel
-    PowerMetricType.MAX_CAPACITY -> "${state.estimatedCapacityMah ?: state.settings.designCapacityMah} mAh"
+    PowerMetricType.MAX_CAPACITY -> "${state.estimatedCapacityMah} mAh"
 }
 
 private fun formatLiveSubtitle(type: PowerMetricType, state: PowerTelemetryState): String = when (type) {
@@ -633,9 +829,9 @@ private fun formatLiveSubtitle(type: PowerMetricType, state: PowerTelemetryState
         state.estimatedTimeLabel,
     )
     PowerMetricType.TEMPERATURE -> "Thermal alarm guard at ${state.settings.tempUnit.format(state.settings.overheatThresholdC.toFloat())}"
-    PowerMetricType.HEALTH -> "OS status: ${state.healthLabel} • Coulomb-counter estimated capacity health"
+    PowerMetricType.HEALTH -> "${state.healthLabel} • ${state.healthSource.shortLabel} (${state.estimatedCapacityMah} / ${state.settings.designCapacityMah} mAh)"
     PowerMetricType.PLUGGED -> "State: ${state.statusLabel} • ${state.estimatedTimeLabel}"
-    PowerMetricType.MAX_CAPACITY -> "Rated design capacity: ${state.settings.designCapacityMah} mAh"
+    PowerMetricType.MAX_CAPACITY -> "Design ${state.settings.designCapacityMah} mAh • ${state.healthEstimatePercent}% SoH • ${state.healthSource.shortLabel}"
 }
 
 private fun extractMetricSeries(
@@ -649,9 +845,9 @@ private fun extractMetricSeries(
             PowerMetricType.CURRENT -> listOf(abs(state.currentNowMa).toFloat())
             PowerMetricType.WATTAGE -> listOf(state.wattage)
             PowerMetricType.TEMPERATURE -> listOf(state.settings.tempUnit.convertValue(state.temperatureCelsius))
-            PowerMetricType.HEALTH -> listOf((state.healthEstimatePercent ?: 100).toFloat())
+            PowerMetricType.HEALTH -> listOf(state.healthEstimatePercent.toFloat())
             PowerMetricType.PLUGGED -> listOf(state.wattage)
-            PowerMetricType.MAX_CAPACITY -> listOf((state.estimatedCapacityMah ?: state.settings.designCapacityMah).toFloat())
+            PowerMetricType.MAX_CAPACITY -> listOf(state.estimatedCapacityMah.toFloat())
         }
     }
     return when (type) {
@@ -659,9 +855,9 @@ private fun extractMetricSeries(
         PowerMetricType.CURRENT -> samples.map { abs(it.currentMa).toFloat() }
         PowerMetricType.WATTAGE -> samples.map { it.watts }
         PowerMetricType.TEMPERATURE -> samples.map { state.settings.tempUnit.convertValue(it.tempCelsius) }
-        PowerMetricType.HEALTH -> samples.map { it.levelPercent.toFloat() }
+        PowerMetricType.HEALTH -> samples.map { it.healthPercent.toFloat() }
         PowerMetricType.PLUGGED -> samples.map { it.watts }
-        PowerMetricType.MAX_CAPACITY -> samples.map { it.levelPercent.toFloat() }
+        PowerMetricType.MAX_CAPACITY -> samples.map { it.estimatedCapacityMah.toFloat() }
     }
 }
 
@@ -676,7 +872,7 @@ private fun formatStatValue(
     PowerMetricType.TEMPERATURE -> String.format(Locale.US, "%.1f%s", value, tempUnit.symbol)
     PowerMetricType.HEALTH -> "${value.roundToInt()}%"
     PowerMetricType.PLUGGED -> String.format(Locale.US, "%.1f W", value)
-    PowerMetricType.MAX_CAPACITY -> "${value.roundToInt()}%"
+    PowerMetricType.MAX_CAPACITY -> "${value.roundToInt()} mAh"
 }
 
 private fun downsampleSeries(values: List<Float>, maxPoints: Int): List<Float> {
@@ -706,15 +902,15 @@ private fun metricTechnicalExplanation(type: PowerMetricType): MetricExplanation
         body = "Heat is the #1 accelerator of permanent Li-ion capacity loss. Optimal operating and charging temperatures stay between 20°C and 38°C. Sustaining 42°C+ during fast charging increases internal resistance—enable Thermal Guard to stay alerted.",
     )
     PowerMetricType.HEALTH -> MetricExplanation(
-        heading = "Estimated State of Health (SoH)",
-        body = "State of Health compares your battery's real hardware coulomb-counter charge capacity against its rated factory design capacity. Values above 85% represent strong daily endurance; below 80% indicates noticeable chemical aging.",
+        heading = "State of Health (SoH) vs. Charge Level",
+        body = "State of Health compares your battery's full charge capacity (mAh) against its rated factory design capacity—never your current battery %. A-Kit reads hardware charge_full or normalized CHARGE_COUNTER registers when available, and automatically runs universal coulomb-integration calibration (ΔmAh ÷ Δ%) during charging on all other devices.",
     )
     PowerMetricType.PLUGGED -> MetricExplanation(
         heading = "Power Source & Adapter Negotiation",
         body = "Android reports whether power is coming from AC Fast (USB-PD / PPS / QC), standard USB (500–900mA), Wireless Qi pad, or internal Battery. Wired USB-PD adapters run cooler and more efficiently than inductive wireless pads.",
     )
     PowerMetricType.MAX_CAPACITY -> MetricExplanation(
-        heading = "Design vs. Usable Capacity (mAh)",
-        body = "Design capacity is the factory-rated milliamp-hour specification of your cell, while live estimated capacity tracks how much charge the pack actually holds today based on Android's hardware fuel gauge readings.",
+        heading = "Design vs. Full Charge Capacity (mAh)",
+        body = "Design capacity is the factory-rated milliamp-hour specification of your cell, while Estimated Full Capacity tracks how many mAh your battery actually holds at 100% charge based on hardware fuel-gauge registers or calibrated charging current integration.",
     )
 }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -104,6 +105,7 @@ private data class InteractivePermissionStatus(
     val overlayGranted: Boolean,
     val mediaGranted: Boolean,
     val unrestrictedBattery: Boolean,
+    val fullScreenIntentGranted: Boolean,
 )
 
 private fun readPermissionStatus(context: Context): InteractivePermissionStatus {
@@ -127,11 +129,18 @@ private fun readPermissionStatus(context: Context): InteractivePermissionStatus 
     ) == PackageManager.PERMISSION_GRANTED
     val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
     val unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    val fullScreenIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm?.canUseFullScreenIntent() == true
+    } else {
+        true
+    }
     return InteractivePermissionStatus(
         notificationsGranted = notif,
         overlayGranted = overlay,
         mediaGranted = media,
         unrestrictedBattery = unrestricted,
+        fullScreenIntentGranted = fullScreenIntent,
     )
 }
 
@@ -412,7 +421,7 @@ fun SettingsModalSheet(
                     InteractivePermissionRow(
                         icon = Icons.Rounded.BatteryChargingFull,
                         title = "Unrestricted Battery Usage",
-                        subtitle = "Prevents OS killing alarms or local Drop server",
+                        subtitle = "Set to \"No restrictions\" so HyperOS / OEMs never kill services",
                         granted = permStatus.unrestrictedBattery,
                         onClick = {
                             val reqIntent = Intent(
@@ -429,6 +438,38 @@ fun SettingsModalSheet(
                                 }
                         },
                         testTag = "perm_row_battery",
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        )
+                        InteractivePermissionRow(
+                            icon = Icons.Rounded.Bedtime,
+                            title = "Full-Screen Lockscreen Alerts",
+                            subtitle = "Wakes display over lockscreen for Charging AOD",
+                            granted = permStatus.fullScreenIntentGranted,
+                            onClick = {
+                                val fsiIntent = Intent(
+                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                runCatching { context.startActivity(fsiIntent) }
+                                    .onFailure { openAppDetailsSettings(context) }
+                            },
+                            testTag = "perm_row_fullscreen_intent",
+                        )
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+                    CommunityLinkRow(
+                        icon = Icons.Rounded.VerifiedUser,
+                        title = "App Info (Autostart & Restricted Settings)",
+                        subtitle = "Enable Autostart & \"Allow restricted settings\" on HyperOS / Android 15+",
+                        onClick = { openAppDetailsSettings(context) },
+                        testTag = "perm_row_app_info_shortcut",
                     )
                 }
             }

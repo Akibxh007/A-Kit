@@ -82,6 +82,8 @@ data class TelemetrySample(
     val levelPercent: Int,
     val currentMa: Int,
     val voltageMv: Int = 0,
+    val healthPercent: Int = 100,
+    val estimatedCapacityMah: Int = 5000,
 )
 
 @Immutable
@@ -127,8 +129,13 @@ data class PowerTelemetryState(
     val estimatedTimeShort: String = "--",
     val healthLabel: String = "Good",
     val technology: String = "Li-ion",
-    val estimatedCapacityMah: Int? = null,
-    val healthEstimatePercent: Int? = null,
+    val estimatedCapacityMah: Int = 5000,
+    val healthEstimatePercent: Int = 100,
+    val healthSource: BatteryHealthSource = BatteryHealthSource.BASELINE_PENDING_CALIBRATION,
+    val healthCalibrationSessions: Int = 0,
+    val activeCalibrationDeltaPct: Int = 0,
+    val activeCalibrationDeltaMah: Int = 0,
+    val isActivelyCalibratingHealth: Boolean = false,
     val hasLiveReading: Boolean = false,
     val sessionSamples: List<TelemetrySample> = emptyList(),
     val bracketStats: List<LevelBracketStat> = defaultBracketStats(),

@@ -513,6 +513,10 @@ private fun ChargingAodScreen(
                             registerUserTouch()
                             AodNotificationBridgeService.skipNext(context)
                         },
+                        onSeekTo = { targetMs ->
+                            registerUserTouch()
+                            AodNotificationBridgeService.seekTo(targetMs)
+                        },
                         compactMode = false,
                         showMockFallback = isManualPreview,
                     )

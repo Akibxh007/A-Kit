@@ -140,8 +140,11 @@ fun PowerScreen(
     val tempSeries = remember(state.sessionSamples) {
         buildSparklineList(state.sessionSamples) { it.tempCelsius }
     }
-    val levelSeries = remember(state.sessionSamples) {
-        buildSparklineList(state.sessionSamples) { it.levelPercent.toFloat() }
+    val healthSeries = remember(state.sessionSamples) {
+        buildSparklineList(state.sessionSamples) { it.healthPercent.toFloat() }
+    }
+    val capacitySeries = remember(state.sessionSamples) {
+        buildSparklineList(state.sessionSamples) { it.estimatedCapacityMah.toFloat() }
     }
 
     LazyColumn(
@@ -318,92 +321,102 @@ fun PowerScreen(
             }
         }
 
-        // 2. Single-Row Status Banner directly below Arc Gauge (Floating Overlay Pill / Monitoring Active)
-        item(key = "power_status_banner") {
-            val hudActive = settings.hudEnabled && state.overlayPermissionGranted
+        // 2. AMOLED Charging AOD Quick-Launch Card directly below Hero Gauge
+        item(key = "power_aod_card") {
             StaggeredEntranceItem(index = 1, visible = entranceVisible) {
-            Surface(
-                onClick = { activeSheet = PowerActiveSheet.FLOATING_HUD },
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (hudActive) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                ),
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .testTag("power_hud_card"),
-            ) {
-                Row(
+                Surface(
                     modifier = Modifier
+                        .widthIn(max = 640.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .testTag("power_aod_card"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Box(
-                                modifier = Modifier.size(40.dp),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(42.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bedtime,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = "AMOLED Charging AOD",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${settings.aodStyle.title} • ${design.clockNumberStyle.label}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { activeSheet = PowerActiveSheet.CHARGING_AOD },
+                                modifier = Modifier.testTag("power_aod_customize_button"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Layers,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Customize Charging AOD",
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
-                        Column {
-                            Text(
-                                text = if (hudActive) "Floating Pill Active" else "Floating Overlay Pill",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+
+                        Button(
+                            onClick = { context.startActivity(viewModel.buildChargingAodIntent()) },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("launch_charging_aod_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = when {
-                                    !state.overlayPermissionGranted -> "Tap to grant overlay access & style"
-                                    hudActive -> "${design.floatingPillStyle.label} • Live HUD monitoring"
-                                    else -> "Draggable live W / mA / temp pill"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = "Launch Charging AOD",
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
-
-                    Switch(
-                        checked = hudActive,
-                        onCheckedChange = { enable ->
-                            if (enable && !state.overlayPermissionGranted) {
-                                activeSheet = PowerActiveSheet.FLOATING_HUD
-                            } else {
-                                viewModel.setHudEnabled(enable)
-                            }
-                        },
-                        modifier = Modifier.testTag("power_hud_quick_switch"),
-                    )
                 }
-            }
             }
         }
 
@@ -433,8 +446,18 @@ fun PowerScreen(
             } else {
                 "--"
             }
-            val healthText = state.healthEstimatePercent?.let { "$it%" } ?: state.healthLabel
-            val maxCapValue = "${state.estimatedCapacityMah ?: settings.designCapacityMah} mAh"
+            val healthText = "${state.healthEstimatePercent}%"
+            val healthSubtext = if (state.isActivelyCalibratingHealth) {
+                "${state.healthLabel} • Calibrating (+${state.activeCalibrationDeltaPct}%)"
+            } else {
+                "${state.healthLabel} • ${state.healthSource.shortLabel}"
+            }
+            val maxCapValue = "${state.estimatedCapacityMah} mAh"
+            val maxCapSubtext = if (state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION) {
+                "Design ${settings.designCapacityMah} mAh • Calibrating on next charge"
+            } else {
+                "Design ${settings.designCapacityMah} mAh • ${state.healthSource.shortLabel}"
+            }
 
             Column(
                 modifier = Modifier
@@ -517,10 +540,10 @@ fun PowerScreen(
                         BentoMetricCard(
                             label = "HEALTH",
                             value = healthText,
-                            subtext = state.healthLabel,
+                            subtext = healthSubtext,
                             icon = Icons.Rounded.HealthAndSafety,
                             accentColor = design.chargingAccent,
-                            sparklineValues = levelSeries,
+                            sparklineValues = healthSeries,
                             onClick = { selectedDetailMetric = PowerMetricType.HEALTH },
                             testTagName = "power_health_card",
                             modifier = Modifier.weight(1f),
@@ -544,10 +567,10 @@ fun PowerScreen(
                     BentoMetricCard(
                         label = "MAX CAPACITY",
                         value = maxCapValue,
-                        subtext = "Design ${settings.designCapacityMah} mAh • Tap for capacity insights",
+                        subtext = maxCapSubtext,
                         icon = Icons.Rounded.BatteryStd,
                         accentColor = MaterialTheme.colorScheme.primary,
-                        sparklineValues = levelSeries,
+                        sparklineValues = capacitySeries,
                         onClick = { selectedDetailMetric = PowerMetricType.MAX_CAPACITY },
                         testTagName = "bento_metric_capacity",
                         modifier = Modifier.fillMaxWidth(),
@@ -568,25 +591,30 @@ fun PowerScreen(
             }
         }
 
-        item(key = "power_aod_card") {
+        item(key = "power_status_banner") {
+            val hudActive = settings.hudEnabled && state.overlayPermissionGranted
             StaggeredEntranceItem(index = 6, visible = entranceVisible) {
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .testTag("power_aod_card"),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
+                Surface(
+                    onClick = { activeSheet = PowerActiveSheet.FLOATING_HUD },
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (hudActive) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
                     modifier = Modifier
+                        .widthIn(max = 640.dp)
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .testTag("power_hud_card"),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -595,33 +623,38 @@ fun PowerScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(end = 8.dp),
+                                .padding(end = 12.dp),
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
                             ) {
                                 Box(
-                                    modifier = Modifier.size(42.dp),
+                                    modifier = Modifier.size(40.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Bedtime,
+                                        imageVector = Icons.Rounded.Layers,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
                             Column {
                                 Text(
-                                    text = "AMOLED Charging AOD",
+                                    text = if (hudActive) "Floating Pill Active" else "Floating Overlay Pill",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "${settings.aodStyle.title} • ${design.clockNumberStyle.label}",
+                                    text = when {
+                                        !state.overlayPermissionGranted -> "Tap to grant overlay access & style"
+                                        hudActive -> "${design.floatingPillStyle.label} • Live HUD monitoring"
+                                        else -> "Draggable live W / mA / temp pill"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -630,39 +663,19 @@ fun PowerScreen(
                             }
                         }
 
-                        IconButton(
-                            onClick = { activeSheet = PowerActiveSheet.CHARGING_AOD },
-                            modifier = Modifier.testTag("power_aod_customize_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Customize Charging AOD",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { context.startActivity(viewModel.buildChargingAodIntent()) },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("launch_charging_aod_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Launch Charging AOD",
-                            style = MaterialTheme.typography.labelLarge,
+                        Switch(
+                            checked = hudActive,
+                            onCheckedChange = { enable ->
+                                if (enable && !state.overlayPermissionGranted) {
+                                    activeSheet = PowerActiveSheet.FLOATING_HUD
+                                } else {
+                                    viewModel.setHudEnabled(enable)
+                                }
+                            },
+                            modifier = Modifier.testTag("power_hud_quick_switch"),
                         )
                     }
                 }
-            }
             }
         }
 
@@ -863,6 +876,8 @@ fun PowerScreen(
             metricType = metric,
             state = state,
             onToggleTempUnit = viewModel::toggleTempUnit,
+            onSelectDesignCapacity = viewModel::setDesignCapacityMah,
+            onResetAutoCapacity = viewModel::resetAutoDesignCapacity,
             onDismiss = { selectedDetailMetric = null },
         )
     }

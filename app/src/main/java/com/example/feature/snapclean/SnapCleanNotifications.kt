@@ -31,6 +31,8 @@ object SnapCleanNotifications {
         ).apply {
             description = "Keeps on-device screenshot detection active in the background."
             setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
         }
 
         val captureChannel = NotificationChannel(

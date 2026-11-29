@@ -6,9 +6,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ThemePreferencesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -21,6 +23,11 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
         // so the very first Compose frame renders instantaneously with zero cold-start stall.
         viewModelScope.launch(Dispatchers.IO) {
             PowerTelemetryEngine.ensureInitialized(getApplication())
+            runCatching {
+                val persistedPrefs = ThemePreferencesRepository(getApplication()).preferencesFlow.first()
+                PowerTelemetryEngine.updateDesignPreferences(persistedPrefs)
+                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(persistedPrefs.autoLaunchAodOnPlugIn)
+            }
 
             kotlinx.coroutines.flow.combine(
                 PowerTelemetryEngine.state.map { it.settings }.distinctUntilChanged(),

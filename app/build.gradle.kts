@@ -23,6 +23,8 @@ android {
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
+      enableV1Signing = true
+      enableV2Signing = true
       val ksPath = System.getenv("KEYSTORE_FILE")
       val p12File = ksPath
         ?.takeIf { it.isNotEmpty() }
@@ -42,6 +44,8 @@ android {
       }
     }
     create("debugConfig") {
+      enableV1Signing = true
+      enableV2Signing = true
       storeFile = file("${rootDir}/debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"

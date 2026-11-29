@@ -3,6 +3,7 @@ package com.example.feature.aod
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -25,6 +26,11 @@ data class AodMediaSnapshot(
     val artist: String,
     val isPlaying: Boolean,
     val packageName: String,
+    val albumArt: Bitmap? = null,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+    val playbackSpeed: Float = 1f,
+    val lastPositionUpdateElapsedMs: Long = 0L,
 )
 
 @Immutable
@@ -139,6 +145,7 @@ class AodNotificationBridgeService : NotificationListenerService() {
             return
         }
         val metadata = controller.metadata
+        val playbackState = controller.playbackState
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
             ?: resolveAppLabel(controller.packageName)
@@ -146,14 +153,46 @@ class AodNotificationBridgeService : NotificationListenerService() {
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() }
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
             ?: "Playing Media"
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING ||
-            controller.playbackState?.state == PlaybackState.STATE_BUFFERING
+        val playing = playbackState?.state == PlaybackState.STATE_PLAYING ||
+            playbackState?.state == PlaybackState.STATE_BUFFERING
+
+        val rawArt = runCatching {
+            metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        }.getOrNull()
+        val scaledArt = rawArt?.let { bmp ->
+            runCatching {
+                val maxDim = 160
+                if (bmp.width > maxDim || bmp.height > maxDim) {
+                    val scale = maxDim.toFloat() / maxOf(bmp.width, bmp.height).toFloat()
+                    Bitmap.createScaledBitmap(
+                        bmp,
+                        (bmp.width * scale).toInt().coerceAtLeast(1),
+                        (bmp.height * scale).toInt().coerceAtLeast(1),
+                        true,
+                    )
+                } else {
+                    bmp
+                }
+            }.getOrDefault(bmp)
+        }
+
+        val durationMs = (metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L).coerceAtLeast(0L)
+        val positionMs = (playbackState?.position ?: 0L).coerceAtLeast(0L)
+        val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: if (playing) 1f else 0f
+        val updateElapsed = playbackState?.lastPositionUpdateTime?.takeIf { it > 0L }
+            ?: SystemClock.elapsedRealtime()
 
         _mediaSnapshot.value = AodMediaSnapshot(
             title = title,
             artist = artist,
             isPlaying = playing,
             packageName = controller.packageName,
+            albumArt = scaledArt,
+            durationMs = durationMs,
+            positionMs = positionMs,
+            playbackSpeed = speed,
+            lastPositionUpdateElapsedMs = updateElapsed,
         )
     }
 
@@ -262,6 +301,13 @@ class AodNotificationBridgeService : NotificationListenerService() {
                 }
             }
             dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        }
+
+        fun seekTo(positionMs: Long) {
+            val ctrl = currentControllerRef ?: return
+            runCatching {
+                ctrl.transportControls.seekTo(positionMs.coerceAtLeast(0L))
+            }
         }
 
         private fun dispatchMediaKey(context: Context, keyCode: Int) {

@@ -64,6 +64,7 @@ object PowerTelemetryEngine {
     private var appContext: Context? = null
     private var preferencesStore: PowerPreferencesStore? = null
     private var batteryManager: BatteryManager? = null
+    private var healthEstimator: BatteryHealthEstimator? = null
 
     @Volatile
     private var isPowerScreenVisible = false
@@ -73,6 +74,12 @@ object PowerTelemetryEngine {
 
     @Volatile
     private var isServiceActive = false
+
+    val isAodCurrentlyVisible: Boolean
+        get() = isAodVisible
+
+    val isServiceCurrentlyRunning: Boolean
+        get() = isServiceActive
 
     private val _autoLaunchAodEnabled = MutableStateFlow(false)
     val autoLaunchAodEnabledFlow: StateFlow<Boolean> = _autoLaunchAodEnabled.asStateFlow()
@@ -134,11 +141,13 @@ object PowerTelemetryEngine {
         val store = PowerPreferencesStore(app)
         preferencesStore = store
         batteryManager = app.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        healthEstimator = BatteryHealthEstimator(app)
         initialized = true
 
         // Collect persisted Power settings
         scope.launch {
             store.settingsFlow.collect { settings ->
+                healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
                 _state.update { it.copy(settings = settings) }
                 lastIntent?.let { processReading(it, recordSample = false) }
             }
@@ -423,12 +432,16 @@ object PowerTelemetryEngine {
         val currentSettings = _state.value.settings
         val designMah = currentSettings.designCapacityMah.coerceAtLeast(1000)
 
-        // Read hardware Charge Counter (µAh) for capacity health & 2S detection
+        // Read raw hardware Charge Counter (µAh) for 2S half-capacity hint & smooth decimal %
         val chargeCounterUah = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
             ?.takeIf { it != Int.MIN_VALUE && it > 0 }
 
-        val rawEstimatedFullMah = if (chargeCounterUah != null && percent >= 5) {
-            val currentChargeMah = chargeCounterUah / 1000.0
+        val rawCounterFullHintMah = if (chargeCounterUah != null && percent >= 5) {
+            val currentChargeMah = if (chargeCounterUah >= 50_000) {
+                chargeCounterUah / 1000.0
+            } else {
+                chargeCounterUah.toDouble()
+            }
             (currentChargeMah / (percent / 100.0)).roundToInt().takeIf { it in 800..16000 }
         } else {
             null
@@ -439,8 +452,8 @@ object PowerTelemetryEngine {
         // Apply the 2x charge-pump / dual-cell multiplier ONLY when the user explicitly turns ON Dual-Cell (2S) mode.
         val kernelReportsSingleCellVoltage = normalizedVoltageMv in 3000..5400
         val rawSingleCellWatts = (normalizedVoltageMv / 1000f) * (absMaFloat / 1000f)
-        val halfCapacitySignature = rawEstimatedFullMah != null &&
-            rawEstimatedFullMah < (designMah * 0.62f).roundToInt()
+        val halfCapacitySignature = rawCounterFullHintMah != null &&
+            rawCounterFullHintMah < (designMah * 0.62f).roundToInt()
         val fastChargePumpSignature = isCharging &&
             plugged == BatteryManager.BATTERY_PLUGGED_AC &&
             rawSingleCellWatts > 22f
@@ -461,16 +474,29 @@ object PowerTelemetryEngine {
         // Accurate real-time wattage: Single-Cell Voltage (V) * Calibrated Current (A)
         val watts = (effectiveVoltageMv / 1000f) * (calibratedAbsMaFloat / 1000f)
 
-        val estimatedMah = when {
-            rawEstimatedFullMah == null -> null
-            effectiveDualCell && rawEstimatedFullMah < (designMah * 0.62f).roundToInt() ->
-                (rawEstimatedFullMah * 2).coerceIn(1000, 16000)
-            else -> rawEstimatedFullMah.coerceIn(1000, 16000)
-        }
-        val effectiveFullMah = (estimatedMah ?: designMah).toFloat().coerceAtLeast(1500f)
-        val healthPct = estimatedMah?.let { ((it * 100f) / designMah).roundToInt().coerceIn(40, 105) }
-
         val now = System.currentTimeMillis()
+
+        // True State of Health (SoH %) & Full Charge Capacity (mAh) pipeline:
+        // Sysfs charge_full -> Normalized CHARGE_COUNTER -> Coulomb-integration calibration -> Baseline
+        val healthSnapshot = healthEstimator?.evaluate(
+            batteryManager = bm,
+            osLevelPercent = percent,
+            osHealthCode = health,
+            isCharging = isCharging,
+            calibratedAbsMaFloat = calibratedAbsMaFloat,
+            effectiveDualCell = effectiveDualCell,
+            designCapacityMah = designMah,
+            nowWallMs = now,
+        ) ?: BatteryHealthSnapshot(
+            estimatedFullCapacityMah = designMah,
+            designCapacityMah = designMah,
+            healthPercent = 100,
+            source = BatteryHealthSource.BASELINE_PENDING_CALIBRATION,
+        )
+
+        val estimatedMah = healthSnapshot.estimatedFullCapacityMah
+        val effectiveFullMah = estimatedMah.toFloat().coerceAtLeast(1500f)
+        val healthPct = healthSnapshot.healthPercent
 
         // Smooth live decimal battery percentage using calibrated net current (never double-counted)
         val exactPercent = computeSmoothDecimalPercent(
@@ -528,6 +554,8 @@ object PowerTelemetryEngine {
                     levelPercent = percent,
                     currentMa = signedMa,
                     voltageMv = effectiveVoltageMv,
+                    healthPercent = healthPct,
+                    estimatedCapacityMah = estimatedMah,
                 )
                 val sixHourCutoff = now - SIX_HOURS_MS
                 val combined = prev.sessionSamples + sample
@@ -589,6 +617,11 @@ object PowerTelemetryEngine {
                 technology = tech,
                 estimatedCapacityMah = estimatedMah,
                 healthEstimatePercent = healthPct,
+                healthSource = healthSnapshot.source,
+                healthCalibrationSessions = healthSnapshot.calibrationSessionCount,
+                activeCalibrationDeltaPct = healthSnapshot.activeCalibrationDeltaPct,
+                activeCalibrationDeltaMah = healthSnapshot.activeCalibrationDeltaMah,
+                isActivelyCalibratingHealth = healthSnapshot.isActivelyCalibrating,
                 hasLiveReading = true,
                 sessionSamples = newSamples,
                 bracketStats = updatedBrackets,

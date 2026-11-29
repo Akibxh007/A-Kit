@@ -1,10 +1,12 @@
 package com.example.feature.design
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -26,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -45,6 +48,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -859,19 +863,24 @@ fun LockscreenLaunchPermissionsCard(
             true
         }
     }
+    val unrestrictedBattery = remember(context, refreshTick) {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    }
     val isXiaomiDevice = remember {
         val brand = Build.BRAND.lowercase(Locale.US)
         val manufacturer = Build.MANUFACTURER.lowercase(Locale.US)
         brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") ||
             manufacturer.contains("xiaomi")
     }
+    val allCoreGranted = overlayGranted && fullScreenIntentGranted && unrestrictedBattery
 
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = if (!overlayGranted || !fullScreenIntentGranted) {
+            color = if (!allCoreGranted) {
                 accentColor.copy(alpha = 0.45f)
             } else {
                 MaterialTheme.colorScheme.outlineVariant
@@ -912,16 +921,16 @@ fun LockscreenLaunchPermissionsCard(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (overlayGranted && fullScreenIntentGranted) {
+                    color = if (allCoreGranted) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         accentColor.copy(alpha = 0.16f)
                     },
                 ) {
                     Text(
-                        text = if (overlayGranted && fullScreenIntentGranted) "READY" else "SETUP",
+                        text = if (allCoreGranted) "READY" else "SETUP",
                         style = MonoLabelStyle.copy(fontSize = 10.sp),
-                        color = if (overlayGranted && fullScreenIntentGranted) {
+                        color = if (allCoreGranted) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
                             accentColor
@@ -960,6 +969,17 @@ fun LockscreenLaunchPermissionsCard(
 
             SectionDivider()
             LockscreenPermissionActionRow(
+                icon = Icons.Rounded.BatteryChargingFull,
+                title = "Unrestricted Battery Usage",
+                subtitle = "Set to \"No restrictions\" so background AOD & SnapClean stay alive 24/7",
+                statusLabel = if (unrestrictedBattery) "GRANTED" else "ALLOW",
+                isGranted = unrestrictedBattery,
+                onClick = { openBatteryOptimizationSettings(context) },
+                testTag = "design_perm_battery_unrestricted",
+            )
+
+            SectionDivider()
+            LockscreenPermissionActionRow(
                 icon = Icons.Rounded.OpenInNew,
                 title = if (isXiaomiDevice) "HyperOS Background Pop-up Windows" else "OEM Background Pop-up / Lockscreen",
                 subtitle = "Enable \"Display pop-up windows in background\" & \"Show on Lock screen\"",
@@ -968,6 +988,18 @@ fun LockscreenLaunchPermissionsCard(
                 isNeutralAction = true,
                 onClick = { openHyperOsBackgroundPopupSettings(context) },
                 testTag = "design_perm_hyperos_popup",
+            )
+
+            SectionDivider()
+            LockscreenPermissionActionRow(
+                icon = Icons.Rounded.VerifiedUser,
+                title = "App Info (Autostart & Restricted Settings)",
+                subtitle = "Verify Autostart after reboot & allow restricted notification access",
+                statusLabel = "OPEN",
+                isGranted = false,
+                isNeutralAction = true,
+                onClick = { openAppInfoSettings(context) },
+                testTag = "design_perm_app_info",
             )
         }
     }
@@ -1134,4 +1166,32 @@ private fun openHyperOsBackgroundPopupSettings(context: Context) {
                     }
                 }
         }
+}
+
+@SuppressLint("BatteryLife")
+private fun openBatteryOptimizationSettings(context: Context) {
+    val directIntent = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${context.packageName}"),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(directIntent) }
+        .onFailure {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { openAppInfoSettings(context) }
+        }
+}
+
+private fun openAppInfoSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }

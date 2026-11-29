@@ -22,13 +22,21 @@ class SnapCleanSweepWorker(
 
     override suspend fun doWork(): Result {
         val repo = SnapCleanCoordinator.repository(applicationContext)
+        val settings = repo.getSettingsOnce()
         val items = repo.getTrackedScreenshotsOnce()
         val now = System.currentTimeMillis()
+        val retentionMs = settings.defaultRetentionHours.coerceAtLeast(1) * 3_600_000L
 
         val expired = items.filter { item ->
-            item.status == ScreenshotStatus.PENDING_DELETE &&
-                item.expiresAtMs > 0L &&
-                item.expiresAtMs <= now
+            if (item.status != ScreenshotStatus.PENDING_DELETE) return@filter false
+            val effectiveExpiry = if (item.expiresAtMs > 0L) {
+                item.expiresAtMs
+            } else if (item.capturedAtMs > 0L) {
+                item.capturedAtMs + retentionMs
+            } else {
+                0L
+            }
+            effectiveExpiry in 1L..now
         }
 
         var consentNeededCount = 0
@@ -46,6 +54,14 @@ class SnapCleanSweepWorker(
 
         if (consentNeededCount > 0) {
             SnapCleanNotifications.showConsentNeededNotification(applicationContext, consentNeededCount)
+        }
+
+        // Keep Auto-Watch alive if the user enabled it and the OS reclaimed the service overnight
+        if (settings.autoWatchEnabled &&
+            !SnapCleanCoordinator.isWatcherRunning.value &&
+            com.example.core.BootReceiver.hasMediaPermission(applicationContext)
+        ) {
+            SnapCleanWatcherService.start(applicationContext)
         }
 
         // Schedule next exact expiration sweep if there are upcoming pending screenshots

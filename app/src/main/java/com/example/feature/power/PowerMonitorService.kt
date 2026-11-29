@@ -19,6 +19,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -42,8 +43,10 @@ import com.example.data.FloatingPillStyle
 import com.example.data.ThemePreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -71,8 +74,13 @@ class PowerMonitorService : Service() {
     @Volatile
     private var autoLaunchAodEnabled = false
 
+    private var screenOffRetriggerJob: Job? = null
+
+    @Volatile
+    private var lastAodTriggerElapsedMs: Long = 0L
+
     /**
-     * Zero-delay dynamic BroadcastReceiver for charger plug-in & unplug events.
+     * Zero-delay dynamic BroadcastReceiver for charger plug-in, unplug, and screen-off events.
      * Runs continuously inside this persistent foreground service even when A-Kit is
      * closed or swiped from Recent Apps and the device screen is locked.
      */
@@ -81,12 +89,37 @@ class PowerMonitorService : Service() {
             val action = intent?.action ?: return
             when (action) {
                 Intent.ACTION_POWER_CONNECTED -> {
+                    screenOffRetriggerJob?.cancel()
                     if (autoLaunchAodEnabled || PowerTelemetryEngine.isAutoLaunchAodEnabled) {
+                        lastAodTriggerElapsedMs = SystemClock.elapsedRealtime()
                         launchChargingAodImmediately(applicationContext)
                     }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
+                    screenOffRetriggerJob?.cancel()
                     dismissChargingAodImmediately(applicationContext)
+                }
+                Intent.ACTION_SCREEN_OFF -> {
+                    // AmpereFlow-style re-trigger: whenever the user locks/turns off the screen
+                    // while still plugged in, automatically re-launch Charging AOD.
+                    if (!autoLaunchAodEnabled && !PowerTelemetryEngine.isAutoLaunchAodEnabled) return
+                    if (!isDeviceCurrentlyPluggedIn(applicationContext)) return
+                    if (PowerTelemetryEngine.isAodCurrentlyVisible) return
+                    val nowElapsed = SystemClock.elapsedRealtime()
+                    if (nowElapsed - lastAodTriggerElapsedMs < 1_500L) return
+
+                    screenOffRetriggerJob?.cancel()
+                    screenOffRetriggerJob = serviceScope.launch {
+                        // Brief pause so the OS completes its screen-off transition cleanly
+                        delay(380L)
+                        if (!autoLaunchAodEnabled && !PowerTelemetryEngine.isAutoLaunchAodEnabled) return@launch
+                        if (!isDeviceCurrentlyPluggedIn(applicationContext)) return@launch
+                        if (PowerTelemetryEngine.isAodCurrentlyVisible) return@launch
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        if (pm?.isInteractive == true) return@launch
+                        lastAodTriggerElapsedMs = SystemClock.elapsedRealtime()
+                        launchChargingAodImmediately(applicationContext)
+                    }
                 }
             }
         }
@@ -102,10 +135,11 @@ class PowerMonitorService : Service() {
         startForegroundSafely(PowerTelemetryEngine.state.value)
         PowerTelemetryEngine.setServiceRunning(true)
 
-        // Dynamically register zero-delay charger connection / disconnection listener
+        // Dynamically register zero-delay charger connection / disconnection + screen-off listener
         val powerFilter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_OFF)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(powerConnectionReceiver, powerFilter, Context.RECEIVER_EXPORTED)
@@ -562,6 +596,8 @@ class PowerMonitorService : Service() {
             ).apply {
                 description = "Keeps live wattage HUD, lockscreen Charging AOD trigger, and battery guards active."
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
             }
 
             val alarmSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -607,6 +643,23 @@ class PowerMonitorService : Service() {
          *    so the OS reliably brings [ChargingAodActivity] directly above the lockscreen.
          * 3. Also fires direct `startActivity()` when overlay or background pop-up permission is granted.
          */
+        fun isDeviceCurrentlyPluggedIn(context: Context): Boolean {
+            val sticky = runCatching {
+                context.applicationContext.registerReceiver(
+                    null,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                )
+            }.getOrNull()
+            if (sticky != null) {
+                val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+                val status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                return plugged != 0 ||
+                    status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+            }
+            return PowerTelemetryEngine.state.value.isCharging
+        }
+
         fun isWithinHideSchedule(
             enabled: Boolean,
             fromMinutes: Int,

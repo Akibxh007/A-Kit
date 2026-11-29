@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- SnapClean Smart Screenshot Manager (Scoped MediaStore) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -98,7 +99,8 @@
             android:name=".feature.power.PowerMonitorService"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live battery wattage telemetry, thermal and charge-limit protection alarms, instant lockscreen Charging AOD trigger, and optional user-enabled floating hardware HUD pill." />
@@ -108,11 +110,25 @@
             android:name=".feature.power.PowerServiceRestartReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".core.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".feature.snapclean.SnapCleanWatcherService"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Real-time on-device ContentObserver and FileObserver monitoring Screenshots folder for instant offline retention scheduling." />
@@ -133,7 +149,8 @@
             android:name=".feature.drop.DropServerService"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Local offline HTTP ServerSocket for peer-to-peer Wi-Fi and Hotspot file and text transfer without internet." />

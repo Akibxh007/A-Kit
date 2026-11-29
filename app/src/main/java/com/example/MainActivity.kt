@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var preferencesRepository: ThemePreferencesRepository
     private var pendingDropUrl by mutableStateOf<String?>(null)
     private var pendingOpenPowerTab by mutableStateOf(false)
+    private var pendingOpenUpdateDialog by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Install AndroidX SplashScreen before super.onCreate so cold start renders pure #000000 immediately
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
         preferencesRepository = ThemePreferencesRepository(applicationContext)
         pendingDropUrl = extractDropUrl(intent)
         pendingOpenPowerTab = intent?.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false) == true
+        pendingOpenUpdateDialog = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false) == true
 
         // Render initial Compose frame immediately (< 150ms); all IO, DataStore, and service starts run async
         setContent {
@@ -36,6 +38,8 @@ class MainActivity : ComponentActivity() {
                 onConsumeIncomingDropUrl = { pendingDropUrl = null },
                 openPowerTabRequested = pendingOpenPowerTab,
                 onConsumeOpenPowerTabRequest = { pendingOpenPowerTab = false },
+                openUpdateDialogRequested = pendingOpenUpdateDialog,
+                onConsumeOpenUpdateDialogRequest = { pendingOpenUpdateDialog = false },
             )
         }
     }
@@ -49,6 +53,9 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false)) {
             pendingOpenPowerTab = true
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false)) {
+            pendingOpenUpdateDialog = true
+        }
     }
 
     private fun extractDropUrl(intent: Intent?): String? {
@@ -59,5 +66,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_POWER_TAB = "extra_open_power_tab"
+        const val EXTRA_OPEN_UPDATE_DIALOG = "extra_open_update_dialog"
     }
 }
