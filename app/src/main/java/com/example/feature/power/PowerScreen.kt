@@ -67,6 +67,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.feature.aod.resolveChargingSpeedBadge
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LiquidGlassPill
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
@@ -207,10 +210,10 @@ fun PowerScreen(
         // 1. Minimal, Dynamic Power Hero Section (270-Degree Arc Gauge + Power Pill)
         item(key = "power_hero_gauge") {
             StaggeredEntranceItem(index = 0, visible = entranceVisible) {
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                accentColor = heroAccent,
+                elevation = 10.dp,
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
@@ -256,11 +259,15 @@ fun PowerScreen(
                         )
                     }
 
-                    // 12-Style Hero Gauge centered (sweeps 0 -> live% over 800ms on dashboard entrance)
+                    // 14-Style Hero Gauge centered (sweeps 0 -> live% over 800ms on dashboard entrance)
+                    val (heroSpeedBadge, _) = resolveChargingSpeedBadge(
+                        isCharging = state.isCharging,
+                        watts = state.wattage,
+                    )
                     PowerHeroArcGauge(
                         levelPercent = state.exactLevelPercent,
                         isCharging = state.isCharging,
-                        statusText = if (state.isCharging) "CHARGING" else "DISCHARGING",
+                        statusText = heroSpeedBadge,
                         powerBadgeText = formatDynamicPowerBadge(state.isCharging, state.wattage),
                         estimateText = state.estimatedTimeShort,
                         accentColor = heroAccent,
@@ -294,17 +301,18 @@ fun PowerScreen(
                                 .weight(0.85f)
                                 .testTag("power_temp_unit_toggle"),
                         )
-                        Surface(
+                        LiquidGlassPill(
                             onClick = { activeSheet = PowerActiveSheet.DIAGNOSTICS },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            accentColor = heroAccent,
                             modifier = Modifier
                                 .height(38.dp)
                                 .testTag("power_calibration_button"),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -324,14 +332,13 @@ fun PowerScreen(
         // 2. AMOLED Charging AOD Quick-Launch Card directly below Hero Gauge
         item(key = "power_aod_card") {
             StaggeredEntranceItem(index = 1, visible = entranceVisible) {
-                Surface(
+                LiquidGlassCard(
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
                         .testTag("power_aod_card"),
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    accentColor = MaterialTheme.colorScheme.primary,
                 ) {
                     Column(
                         modifier = Modifier
@@ -594,18 +601,11 @@ fun PowerScreen(
         item(key = "power_status_banner") {
             val hudActive = settings.hudEnabled && state.overlayPermissionGranted
             StaggeredEntranceItem(index = 6, visible = entranceVisible) {
-                Surface(
+                LiquidGlassCard(
                     onClick = { activeSheet = PowerActiveSheet.FLOATING_HUD },
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (hudActive) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
+                    shape = RoundedCornerShape(24.dp),
+                    selected = hudActive,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -681,18 +681,11 @@ fun PowerScreen(
 
         item(key = "power_alarms_card_item") {
             StaggeredEntranceItem(index = 7, visible = entranceVisible) {
-            Surface(
+            LiquidGlassCard(
                 onClick = { activeSheet = PowerActiveSheet.PROTECTION_ALARMS },
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (settings.activeAlarmCount > 0) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                ),
+                selected = settings.activeAlarmCount > 0,
+                accentColor = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
@@ -918,26 +911,17 @@ private fun QuickToggleChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    LiquidGlassPill(
         onClick = onClick,
+        selected = selected,
         shape = CircleShape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        accentColor = MaterialTheme.colorScheme.primary,
         modifier = modifier.height(38.dp),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -946,7 +930,7 @@ private fun QuickToggleChip(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 ),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

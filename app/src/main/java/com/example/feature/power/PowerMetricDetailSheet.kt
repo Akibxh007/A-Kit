@@ -54,6 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.feature.aod.resolveChargingSpeedBadge
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
@@ -147,7 +150,7 @@ fun PowerMetricDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         dragHandle = null,
     ) {
         Column(
@@ -647,10 +650,10 @@ private fun HealthCapacityCalibrationCard(
     val capacityPresets = listOf(3500, 4000, 4500, 5000, 5500, 6000)
     val isBaseline = state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION
 
-    Surface(
+    LiquidGlassCard(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = accent,
+        elevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("health_capacity_calibration_card"),
@@ -822,15 +825,29 @@ private fun formatLiveSubtitle(type: PowerMetricType, state: PowerTelemetryState
     } else {
         "Live system discharge current draw"
     }
-    PowerMetricType.WATTAGE -> String.format(
-        Locale.US,
-        "Session peak %.1f W • %s",
-        state.peakSessionWatts,
-        state.estimatedTimeLabel,
-    )
+    PowerMetricType.WATTAGE -> {
+        val (speedTierLabel, _) = resolveChargingSpeedBadge(
+            isCharging = state.isCharging,
+            watts = state.wattage,
+        )
+        String.format(
+            Locale.US,
+            "%s • Peak %.1f W • %s",
+            speedTierLabel,
+            state.peakSessionWatts,
+            state.estimatedTimeLabel,
+        )
+    }
     PowerMetricType.TEMPERATURE -> "Thermal alarm guard at ${state.settings.tempUnit.format(state.settings.overheatThresholdC.toFloat())}"
     PowerMetricType.HEALTH -> "${state.healthLabel} • ${state.healthSource.shortLabel} (${state.estimatedCapacityMah} / ${state.settings.designCapacityMah} mAh)"
-    PowerMetricType.PLUGGED -> "State: ${state.statusLabel} • ${state.estimatedTimeLabel}"
+    PowerMetricType.PLUGGED -> {
+        val (speedTierLabel, _) = resolveChargingSpeedBadge(
+            isCharging = state.isCharging,
+            watts = state.wattage,
+            dischargingLabel = state.statusLabel,
+        )
+        "$speedTierLabel • ${state.estimatedTimeLabel}"
+    }
     PowerMetricType.MAX_CAPACITY -> "Design ${state.settings.designCapacityMah} mAh • ${state.healthEstimatePercent}% SoH • ${state.healthSource.shortLabel}"
 }
 

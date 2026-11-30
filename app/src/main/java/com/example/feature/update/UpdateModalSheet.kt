@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.MonoLabelStyle
 import kotlin.math.roundToInt
 
@@ -77,7 +78,7 @@ fun UpdateModalSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isDownloading) onDismiss() },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("update_modal_sheet"),
     ) {

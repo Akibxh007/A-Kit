@@ -78,6 +78,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.MainActivity
 import com.example.data.AccentSwatch
+import com.example.data.AodMediaVisibilityMode
 import com.example.data.ThemeMode
 import com.example.feature.aod.AodBatteryDetailsRow
 import com.example.feature.aod.AodClockDisplay
@@ -88,6 +89,7 @@ import com.example.feature.aod.AodSpeedometerGauge
 import com.example.feature.aod.formatAodDate
 import com.example.feature.aod.formatClockTime
 import com.example.feature.aod.resolveAodMetrics
+import com.example.feature.aod.shouldDisplayOnAod
 import com.example.ui.theme.AKitTheme
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
@@ -288,7 +290,7 @@ private fun ChargingAodScreen(
     var isDimmed by remember { mutableStateOf(false) }
     var isPowerSavingIdle by remember { mutableStateOf(false) }
 
-    // 1-second live telemetry + clock/date + behavior timers (Power Saving, Dim After, Hide After)
+    var currentWallMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var currentTimeText by remember(prefs.use24HourTime) {
         mutableStateOf(formatClockTime(prefs.use24HourTime))
     }
@@ -306,6 +308,7 @@ private fun ChargingAodScreen(
         while (true) {
             val nowDate = Date()
             val nowMs = nowDate.time
+            currentWallMs = nowMs
             currentTimeText = formatClockTime(prefs.use24HourTime, nowDate)
             currentDateText = formatAodDate(prefs.dateFormatOption, nowDate)
 
@@ -472,11 +475,18 @@ private fun ChargingAodScreen(
                     .widthIn(max = 400.dp)
                     .fillMaxWidth(),
             ) {
+                val effectiveIsCharging = if (state.hasLiveReading) state.isCharging else true
+                val effectiveWatts = if (state.hasLiveReading) state.wattage else 18.5f
+                val (aodSpeedBadgeText, _) = com.example.feature.aod.resolveChargingSpeedBadge(
+                    isCharging = effectiveIsCharging,
+                    watts = effectiveWatts,
+                )
+
                 AodSpeedometerGauge(
                     levelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
-                    wattage = if (state.hasLiveReading) state.wattage else 18.5f,
+                    wattage = effectiveWatts,
                     currentNowMa = if (state.hasLiveReading) state.currentNowMa else 3820,
-                    isCharging = if (state.hasLiveReading) state.isCharging else true,
+                    isCharging = effectiveIsCharging,
                     gaugeStyle = prefs.gaugeStyle,
                     clockNumberStyle = prefs.clockNumberStyle,
                     accentColor = accent,
@@ -487,7 +497,7 @@ private fun ChargingAodScreen(
                     percentagePrimaryDisplay = prefs.percentagePrimaryDisplay,
                     showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
                     powerSavingSlowAnim = isPowerSavingIdle,
-                    statusBadgeText = if (state.isCharging) "CHARGING" else "DISCHARGING",
+                    statusBadgeText = aodSpeedBadgeText,
                 )
 
                 AodBatteryDetailsRow(
@@ -497,7 +507,12 @@ private fun ChargingAodScreen(
                     compactMode = false,
                 )
 
-                if (prefs.showMediaControls) {
+                val showMusicCard = mediaSnapshot.shouldDisplayOnAod(
+                    mode = prefs.aodMediaVisibilityMode,
+                    nowWallMs = currentWallMs,
+                ) || (isManualPreview && prefs.aodMediaVisibilityMode == AodMediaVisibilityMode.ALWAYS_SHOW)
+
+                AnimatedVisibility(visible = showMusicCard) {
                     AodMediaControlsBar(
                         media = mediaSnapshot,
                         accent = accent,
@@ -518,7 +533,8 @@ private fun ChargingAodScreen(
                             AodNotificationBridgeService.seekTo(targetMs)
                         },
                         compactMode = false,
-                        showMockFallback = isManualPreview,
+                        showMockFallback = isManualPreview &&
+                            prefs.aodMediaVisibilityMode == com.example.data.AodMediaVisibilityMode.ALWAYS_SHOW,
                     )
                 }
 

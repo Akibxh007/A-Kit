@@ -133,20 +133,18 @@ fun AKitTopBar(
             }
 
             // Standard Settings Gear Trigger (48.dp touch target)
-            Surface(
+            LiquidGlassPill(
                 onClick = onOpenSettings,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 3.dp,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                ),
+                accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(48.dp)
                     .testTag("settings_button"),
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = "Open A-Kit Settings",

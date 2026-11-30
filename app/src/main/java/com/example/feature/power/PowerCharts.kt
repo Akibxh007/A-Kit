@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.theme.MonoLabelStyle
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -78,14 +79,12 @@ fun ChargingPowerByLevelCard(
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
 
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("power_level_bar_chart_card"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = primaryColor,
     ) {
         Column(
             modifier = Modifier
@@ -303,14 +302,12 @@ fun LiveThermalSpeedChartCard(
     val maxTempInWindow = smoothedTempsC.maxOrNull() ?: (latestSample?.tempCelsius ?: 0f)
     val minTempInWindow = smoothedTempsC.minOrNull() ?: (latestSample?.tempCelsius ?: 0f)
 
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("power_thermal_speed_line_chart_card"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = wattsColor,
     ) {
         Column(
             modifier = Modifier

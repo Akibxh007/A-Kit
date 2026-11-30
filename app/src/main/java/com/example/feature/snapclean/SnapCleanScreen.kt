@@ -1,7 +1,12 @@
 package com.example.feature.snapclean
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +41,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -67,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +87,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LiquidGlassPill
 import com.example.ui.components.ModuleHeroCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.MonoLabelStyle
@@ -330,13 +339,13 @@ fun SnapCleanScreen(
             }
         }
 
-        // 2. Permission Helper Card (shown whenever READ_MEDIA_IMAGES or POST_NOTIFICATIONS is missing)
+        // 2. Permission Helper Card (Media, Notifications & One-Tap All Files Access for Zero-Confirmation Silent Auto-Delete)
         if (!state.allRequiredPermissionsReady) {
             item(key = "snapclean_permission_helper") {
-                Surface(
+                LiquidGlassCard(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
+                    selected = true,
+                    accentColor = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -359,31 +368,61 @@ fun SnapCleanScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Permissions Needed for Full Automation",
+                                    text = "Permissions Needed for Silent Automation",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Media Access: ${if (state.mediaPermissionGranted) "Granted" else "Required"} • Notifications: ${if (state.notificationPermissionGranted) "Granted" else "Required"}",
+                                    text = "Media: ${if (state.mediaPermissionGranted) "OK" else "Needed"} • Alerts: ${if (state.notificationPermissionGranted) "OK" else "Needed"} • All Files: ${if (state.allFilesAccessGranted) "OK" else "Needed"}",
                                     style = MonoLabelStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        FilledTonalButton(
-                            onClick = {
-                                val perms = viewModel.requiredRuntimePermissions()
-                                if (perms.isNotEmpty()) {
-                                    permissionLauncher.launch(perms)
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .testTag("snapclean_grant_permissions_button"),
-                        ) {
-                            Text("Grant Media & Notification Access")
+
+                        if (!state.mediaPermissionGranted || !state.notificationPermissionGranted) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val perms = viewModel.requiredRuntimePermissions()
+                                    if (perms.isNotEmpty()) {
+                                        permissionLauncher.launch(perms)
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .testTag("snapclean_grant_permissions_button"),
+                            ) {
+                                Text("Grant Media & Notification Access")
+                            }
+                        }
+
+                        if (!state.allFilesAccessGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            Button(
+                                onClick = { openAllFilesAccessSettings(context) },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("snapclean_grant_all_files_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Grant All Files Access",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                            Text(
+                                text = "Enables zero-confirmation background auto-deletion of expired screenshots without Android pop-up prompts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -400,15 +439,13 @@ fun SnapCleanScreen(
         }
 
         item(key = "snapclean_policy_card") {
-            Surface(
+            LiquidGlassCard(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .testTag("snapclean_retention_card"),
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                accentColor = MaterialTheme.colorScheme.secondary,
             ) {
                 Column(
                     modifier = Modifier
@@ -422,35 +459,27 @@ fun SnapCleanScreen(
                     ) {
                         RetentionPolicyOption.entries.forEach { option ->
                             val isSelected = option == state.settings.selectedRetention
-                            Surface(
+                            LiquidGlassPill(
                                 onClick = { viewModel.selectRetentionPolicy(option) },
+                                selected = isSelected,
+                                accentColor = MaterialTheme.colorScheme.secondary,
                                 shape = RoundedCornerShape(16.dp),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.secondary
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("retention_chip_${option.shortLabel}"),
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Text(
                                         text = option.shortLabel,
                                         style = MaterialTheme.typography.titleSmall.copy(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         ),
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                            MaterialTheme.colorScheme.secondary
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
@@ -477,17 +506,20 @@ fun SnapCleanScreen(
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = "${state.settings.selectedRetention.description} • WorkManager sweeps hourly.",
+                                text = if (state.allFilesAccessGranted) {
+                                    "${state.settings.selectedRetention.description} • Silent background auto-delete active."
+                                } else {
+                                    "${state.settings.selectedRetention.description} • WorkManager sweeps hourly."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
+                        LiquidGlassPill(
                             onClick = viewModel::runSweepNow,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            accentColor = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.testTag("snapclean_sweep_now_button"),
                         ) {
                             Row(
@@ -513,8 +545,8 @@ fun SnapCleanScreen(
             }
         }
 
-        // Optional Android 11+ MediaStore Batch Consent Card
-        if (state.needsConsentItems.isNotEmpty()) {
+        // Optional Android 11+ MediaStore Batch Consent Card (completely hidden when All Files Access is granted)
+        if (state.showBatchConsentBanner) {
             item(key = "snapclean_batch_consent") {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
@@ -578,10 +610,9 @@ fun SnapCleanScreen(
 
         if (state.pendingQueue.isEmpty()) {
             item(key = "snapclean_queue_empty") {
-                Surface(
+                LiquidGlassCard(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -636,11 +667,9 @@ fun SnapCleanScreen(
         // 5. Protected Vault (Expandable Section)
         item(key = "snapclean_vault_section") {
             Spacer(modifier = Modifier.height(2.dp))
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
@@ -649,7 +678,7 @@ fun SnapCleanScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Surface(
                         onClick = { vaultExpanded = !vaultExpanded },
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = Color.Transparent,
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -764,21 +793,18 @@ private fun PendingScreenshotCard(
     val isUrgent = screenshot.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION ||
         (screenshot.expiresAtMs - nowMs) <= 24L * 3_600_000L
 
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("pending_screenshot_${screenshot.id}"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (screenshot.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION) {
-                MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        selected = screenshot.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION,
+        accentColor = if (screenshot.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.secondary
+        },
+        elevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
@@ -998,5 +1024,25 @@ private fun ScreenshotThumbnailBox(
                 modifier = Modifier.size((sizeDp * 0.48f).dp),
             )
         }
+    }
+}
+
+private fun openAllFilesAccessSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val appSpecificIntent = Intent(
+        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+        Uri.parse("package:${context.packageName}"),
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val launched = runCatching {
+        context.startActivity(appSpecificIntent)
+        true
+    }.getOrDefault(false)
+    if (!launched) {
+        val fallbackIntent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(fallbackIntent) }
     }
 }

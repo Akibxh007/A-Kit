@@ -27,7 +27,11 @@ class SnapCleanSweepWorker(
         val now = System.currentTimeMillis()
         val retentionMs = settings.defaultRetentionHours.coerceAtLeast(1) * 3_600_000L
 
+        val hasAllFilesAccess = SnapCleanCoordinator.hasAllFilesAccess()
         val expired = items.filter { item ->
+            if (item.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION && hasAllFilesAccess) {
+                return@filter true
+            }
             if (item.status != ScreenshotStatus.PENDING_DELETE) return@filter false
             val effectiveExpiry = if (item.expiresAtMs > 0L) {
                 item.expiresAtMs
@@ -52,7 +56,7 @@ class SnapCleanSweepWorker(
 
         repo.recordSweepTimestamp(now)
 
-        if (consentNeededCount > 0) {
+        if (!hasAllFilesAccess && consentNeededCount > 0) {
             SnapCleanNotifications.showConsentNeededNotification(applicationContext, consentNeededCount)
         }
 

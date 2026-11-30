@@ -407,18 +407,21 @@ class PowerMonitorService : Service() {
 
         when (design.floatingPillStyle) {
             FloatingPillStyle.COMPACT_SINGLE_LINE -> {
-                val bgColor = Color.argb(alphaByte, 17, 20, 17)
+                val topGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(135, 225), 28, 36, 44)
+                val bottomGlass = Color.argb((alphaByte * 0.72f).roundToInt().coerceIn(125, 215), 16, 21, 28)
                 val strokeColor = Color.argb(
-                    (alphaByte * 0.78f).roundToInt().coerceIn(80, 255),
-                    Color.red(accentArgb),
-                    Color.green(accentArgb),
-                    Color.blue(accentArgb),
+                    (alphaByte * 0.75f).roundToInt().coerceIn(100, 240),
+                    ((Color.red(accentArgb) + 255) / 2).coerceIn(0, 255),
+                    ((Color.green(accentArgb) + 255) / 2).coerceIn(0, 255),
+                    ((Color.blue(accentArgb) + 255) / 2).coerceIn(0, 255),
                 )
-                container.background = GradientDrawable().apply {
+                container.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(topGlass, bottomGlass),
+                ).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 999f * density
-                    setColor(bgColor)
-                    setStroke((1.3f * density).roundToInt().coerceAtLeast(1), strokeColor)
+                    setStroke((1.35f * density).roundToInt().coerceAtLeast(1), strokeColor)
                 }
                 metricsTv.text = "$boltPrefix $wattsStr  $maStr  $tempStr"
                 metricsTv.setTextColor(accentArgb)
@@ -426,45 +429,57 @@ class PowerMonitorService : Service() {
             }
 
             FloatingPillStyle.TWO_ROW_BOXED -> {
-                val bgColor = Color.argb(alphaByte.coerceAtLeast(215), 22, 26, 22)
+                val topGlass = Color.argb((alphaByte * 0.84f).roundToInt().coerceIn(155, 232), 26, 33, 41)
+                val bottomGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(145, 224), 16, 21, 28)
                 val strokeColor = Color.argb(
-                    (alphaByte * 0.72f).roundToInt().coerceIn(80, 255),
+                    (alphaByte * 0.74f).roundToInt().coerceIn(95, 235),
                     Color.red(accentArgb),
                     Color.green(accentArgb),
                     Color.blue(accentArgb),
                 )
-                container.background = GradientDrawable().apply {
+                container.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(topGlass, bottomGlass),
+                ).apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 14f * density
-                    setColor(bgColor)
+                    cornerRadius = 15f * density
                     setStroke((1.4f * density).roundToInt().coerceAtLeast(1), strokeColor)
                 }
                 metricsTv.text = "$boltPrefix $wattsStr  •  ${state.levelPercent}%"
                 metricsTv.setTextColor(accentArgb)
                 subMetricsTv.visibility = View.VISIBLE
                 subMetricsTv.text = "$maStr  •  $tempStr  •  $voltStr"
-                subMetricsTv.setTextColor(Color.argb(220, 224, 232, 224))
+                subMetricsTv.setTextColor(Color.argb(230, 224, 236, 246))
             }
 
             FloatingPillStyle.GLASS_PILL -> {
-                val glassAlpha = (alphaByte * 0.56f).roundToInt().coerceIn(95, 190)
-                val bgColor = Color.argb(
-                    glassAlpha,
-                    (Color.red(accentArgb) * 0.16f + 16).roundToInt().coerceIn(0, 255),
-                    (Color.green(accentArgb) * 0.16f + 18).roundToInt().coerceIn(0, 255),
-                    (Color.blue(accentArgb) * 0.16f + 16).roundToInt().coerceIn(0, 255),
+                val glassTopAlpha = (alphaByte * 0.72f).roundToInt().coerceIn(120, 205)
+                val glassBotAlpha = (alphaByte * 0.64f).roundToInt().coerceIn(105, 190)
+                val topGlass = Color.argb(
+                    glassTopAlpha,
+                    (Color.red(accentArgb) * 0.14f + 26).roundToInt().coerceIn(0, 255),
+                    (Color.green(accentArgb) * 0.18f + 32).roundToInt().coerceIn(0, 255),
+                    (Color.blue(accentArgb) * 0.22f + 40).roundToInt().coerceIn(0, 255),
+                )
+                val bottomGlass = Color.argb(
+                    glassBotAlpha,
+                    (Color.red(accentArgb) * 0.10f + 16).roundToInt().coerceIn(0, 255),
+                    (Color.green(accentArgb) * 0.14f + 20).roundToInt().coerceIn(0, 255),
+                    (Color.blue(accentArgb) * 0.18f + 28).roundToInt().coerceIn(0, 255),
                 )
                 val strokeColor = Color.argb(
-                    230,
-                    Color.red(accentArgb),
-                    Color.green(accentArgb),
-                    Color.blue(accentArgb),
+                    220,
+                    ((Color.red(accentArgb) + 180) / 2).coerceIn(0, 255),
+                    ((Color.green(accentArgb) + 235) / 2).coerceIn(0, 255),
+                    ((Color.blue(accentArgb) + 255) / 2).coerceIn(0, 255),
                 )
-                container.background = GradientDrawable().apply {
+                container.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(topGlass, bottomGlass),
+                ).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 999f * density
-                    setColor(bgColor)
-                    setStroke((1.8f * density).roundToInt().coerceAtLeast(2), strokeColor)
+                    setStroke((1.65f * density).roundToInt().coerceAtLeast(2), strokeColor)
                 }
                 metricsTv.text = "$boltPrefix $wattsStr • $tempStr • ${state.levelPercent}%"
                 metricsTv.setTextColor(Color.WHITE)

@@ -235,13 +235,15 @@ object SnapCleanCoordinator {
         _isWatcherRunning.value = running
     }
 
+    fun hasAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+
     /**
-     * Scoped MediaStore screenshot deletion (Google Play Protect compliant):
-     * - Deletes directly via `ContentResolver.delete(uri)` when permitted (Android <= 10 or app-owned).
-     * - Cleanly prunes entries that were already deleted externally.
-     * - On Android 11+ scoped storage where system consent is required for third-party screenshots,
-     *   marks the item and returns [DeleteOutcome.RequiresUserConsent] so the UI launches
-     *   `MediaStore.createDeleteRequest` cleanly.
+     * Zero-confirmation silent auto-delete when All Files Access (`MANAGE_EXTERNAL_STORAGE`) is granted:
+     * - Directly removes the screenshot via `java.io.File(path).delete()`, silently deletes its MediaStore
+     *   entry, and triggers `MediaScannerConnection.scanFile` so Gallery updates immediately without any prompt.
+     * - Falls back gracefully to `ContentResolver.delete(uri)` and `MediaStore.createDeleteRequest`
+     *   when All Files Access has not been granted.
      */
     suspend fun attemptDeleteScreenshot(
         context: Context,
@@ -256,6 +258,41 @@ object SnapCleanCoordinator {
 
         val uri = runCatching { Uri.parse(item.uriString) }.getOrNull()
         val resolvedFile = resolveScreenshotFile(context, item, uri)
+
+        // Direct silent File.delete() pipeline when MANAGE_EXTERNAL_STORAGE is active (or Android <= 10)
+        if (hasAllFilesAccess()) {
+            val filePath = resolvedFile?.absolutePath
+            val fileDeletedOrMissing = if (resolvedFile != null) {
+                if (resolvedFile.exists()) {
+                    runCatching { resolvedFile.delete() }.getOrDefault(false) || !resolvedFile.exists()
+                } else {
+                    true
+                }
+            } else {
+                false
+            }
+
+            if (uri != null) {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+            }
+
+            if (!filePath.isNullOrBlank()) {
+                runCatching {
+                    MediaScannerConnection.scanFile(
+                        context.applicationContext,
+                        arrayOf(filePath),
+                        null,
+                        null,
+                    )
+                }
+            }
+
+            if (fileDeletedOrMissing || uri == null || !mediaUriExists(context, uri)) {
+                repo.removeItemsAfterDelete(listOf(item.id), item.sizeBytes)
+                SnapCleanNotifications.cancelScreenshotNotification(context, item.id)
+                return DeleteOutcome.Deleted
+            }
+        }
 
         if (uri == null) {
             repo.removeItemsAfterDelete(listOf(item.id), 0L)

@@ -61,14 +61,42 @@ import com.example.data.GaugeStyle
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
 import java.util.Locale
+import androidx.compose.foundation.layout.offset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+enum class ChargingSpeedTier {
+    DISCHARGING,
+    STANDARD,
+    FAST,
+    SUPER_FAST,
+}
+
 /**
- * Full 12-style AmpereFlow Canvas Speedometer / Battery Gauge shared across:
+ * Classifies live charging speed accounting for real-time wattage (including 2S dual-cell mode):
+ * - <= 6.0 W: CHARGING
+ * - > 6.0 W and < 25.0 W: FAST CHARGING
+ * - >= 25.0 W: SUPER FAST CHARGING
+ */
+fun resolveChargingSpeedBadge(
+    isCharging: Boolean,
+    watts: Float,
+    dischargingLabel: String = "DISCHARGING",
+): Pair<String, ChargingSpeedTier> {
+    if (!isCharging) return dischargingLabel to ChargingSpeedTier.DISCHARGING
+    val absWatts = abs(watts)
+    return when {
+        absWatts >= 25.0f -> "SUPER FAST CHARGING" to ChargingSpeedTier.SUPER_FAST
+        absWatts > 6.0f -> "FAST CHARGING" to ChargingSpeedTier.FAST
+        else -> "CHARGING" to ChargingSpeedTier.STANDARD
+    }
+}
+
+/**
+ * Full 14-style AmpereFlow Canvas Speedometer / Battery Gauge shared across:
  * - Full-Screen AMOLED Charging AOD (`ChargingAodActivity`)
  * - Design Studio Live Phone Mockup (`DesignScreen`)
  * - Main Power Dashboard Hero (`PowerHeroArcGauge`)
@@ -183,16 +211,22 @@ fun AodSpeedometerGauge(
     }
     val powerReadoutUnit = if (showWattsInsteadOfMa) "W" else "mA"
 
-    val isCleanRingGauge = gaugeStyle == GaugeStyle.DOUBLE_RING_NEON_ARC ||
+    val (resolvedTierLabel, speedTier) = resolveChargingSpeedBadge(
+        isCharging = isCharging,
+        watts = wattage,
+    )
+    val effectiveStatusBadgeText = statusBadgeText ?: resolvedTierLabel
+
+    val isRingAccentGauge = gaugeStyle == GaugeStyle.DOUBLE_RING_NEON_ARC ||
         gaugeStyle == GaugeStyle.BRAIDED_WAVE_HELIX
 
     val mainNumber = if (percentagePrimaryDisplay) {
-        if (isCleanRingGauge) "${levelPercent.coerceIn(0f, 100f).roundToInt()}" else integerPart
+        integerPart
     } else {
         powerReadoutValue
     }
     val mainSuffix = if (percentagePrimaryDisplay) {
-        if (compactMode || isCleanRingGauge) "%" else "$decimalPart%"
+        "$decimalPart%"
     } else {
         " $powerReadoutUnit"
     }
@@ -203,7 +237,7 @@ fun AodSpeedometerGauge(
             "${if (currentNowMa >= 0) "+" else ""}$currentNowMa mA"
         }
     } else {
-        String.format(Locale.US, "%.1f%%", levelPercent.coerceIn(0f, 100f))
+        String.format(Locale.US, "%.2f%%", levelPercent.coerceIn(0f, 100f))
     }
 
     // Special horizontal layout for Vertical Battery Pill so percentage sits cleanly beside the liquid capsule
@@ -268,8 +302,8 @@ fun AodSpeedometerGauge(
                 )
                 if (!statusBadgeText.isNullOrBlank()) {
                     StatusChipPill(
-                        text = statusBadgeText,
-                        isCharging = isCharging,
+                        text = effectiveStatusBadgeText,
+                        speedTier = speedTier,
                         accent = activeAccent,
                         compactMode = compactMode,
                     )
@@ -310,14 +344,19 @@ fun AodSpeedometerGauge(
                 .padding(top = verticalOffsetDp.coerceAtLeast(0.dp), bottom = (-verticalOffsetDp).coerceAtLeast(0.dp)),
         ) {
             val numberFontSize = when {
-                compactMode && !percentagePrimaryDisplay -> 22.sp
-                compactMode -> 27.sp
+                compactMode && !percentagePrimaryDisplay -> 21.sp
+                compactMode -> 22.sp
                 !percentagePrimaryDisplay -> 42.sp
+                isRingAccentGauge -> 44.sp
                 gaugeStyle == GaugeStyle.ANALOG_NEEDLE_DIAL -> 38.sp
                 gaugeStyle == GaugeStyle.HORIZONTAL_BAR_STACK || gaugeStyle == GaugeStyle.INVERTED_FUNNEL_BARS -> 38.sp
                 else -> 50.sp
             }
-            val suffixFontSize = if (compactMode) 11.sp else 18.sp
+            val suffixFontSize = when {
+                compactMode -> 9.5.sp
+                isRingAccentGauge -> 16.sp
+                else -> 18.sp
+            }
 
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -346,11 +385,11 @@ fun AodSpeedometerGauge(
                     color = activeAccent,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(bottom = if (compactMode) 4.dp else 8.dp),
+                    modifier = Modifier.padding(bottom = if (compactMode) 3.dp else 7.dp),
                 )
             }
 
-            if (!compactMode && !isCleanRingGauge &&
+            if (!compactMode && !isRingAccentGauge &&
                 gaugeStyle != GaugeStyle.ANALOG_NEEDLE_DIAL &&
                 gaugeStyle != GaugeStyle.HORIZONTAL_BAR_STACK &&
                 gaugeStyle != GaugeStyle.INVERTED_FUNNEL_BARS
@@ -370,8 +409,8 @@ fun AodSpeedometerGauge(
                 gaugeStyle != GaugeStyle.INVERTED_FUNNEL_BARS
             ) {
                 StatusChipPill(
-                    text = statusBadgeText,
-                    isCharging = isCharging,
+                    text = effectiveStatusBadgeText,
+                    speedTier = speedTier,
                     accent = activeAccent,
                     compactMode = compactMode,
                     modifier = Modifier.padding(top = if (compactMode) 2.dp else 5.dp),
@@ -433,40 +472,89 @@ fun AodSpeedometerGauge(
 @Composable
 private fun StatusChipPill(
     text: String,
-    isCharging: Boolean,
+    speedTier: ChargingSpeedTier,
     accent: Color,
     compactMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val isFast = speedTier == ChargingSpeedTier.FAST
+    val isSuperFast = speedTier == ChargingSpeedTier.SUPER_FAST
+    val isCharging = speedTier != ChargingSpeedTier.DISCHARGING
+
+    val chipTint = when (speedTier) {
+        ChargingSpeedTier.SUPER_FAST -> lerp(accent, Color(0xFF00E5FF), 0.35f)
+        ChargingSpeedTier.FAST -> accent
+        ChargingSpeedTier.STANDARD -> accent
+        ChargingSpeedTier.DISCHARGING -> accent
+    }
+    val fillAlpha = when (speedTier) {
+        ChargingSpeedTier.SUPER_FAST -> 0.26f
+        ChargingSpeedTier.FAST -> 0.20f
+        else -> 0.14f
+    }
+    val borderAlpha = when (speedTier) {
+        ChargingSpeedTier.SUPER_FAST -> 0.78f
+        ChargingSpeedTier.FAST -> 0.56f
+        else -> 0.36f
+    }
+    val isLongBadge = text.length > 14
+
     Surface(
         shape = CircleShape,
-        color = accent.copy(alpha = 0.14f),
-        border = BorderStroke(0.9.dp, accent.copy(alpha = 0.36f)),
+        color = chipTint.copy(alpha = fillAlpha),
+        border = BorderStroke(if (isSuperFast) 1.15.dp else 0.9.dp, chipTint.copy(alpha = borderAlpha)),
         modifier = modifier,
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = if (compactMode) 6.dp else 10.dp,
+                horizontal = if (compactMode) 5.dp else if (isLongBadge) 8.dp else 10.dp,
                 vertical = if (compactMode) 1.5.dp else 3.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 3.dp),
         ) {
             if (isCharging) {
-                Icon(
-                    imageVector = Icons.Rounded.Bolt,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(if (compactMode) 9.dp else 12.dp),
-                )
+                if (isSuperFast) {
+                    // Dual overlapping lightning bolts for Super Fast Charging (>= 25W)
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = chipTint,
+                            modifier = Modifier.size(if (compactMode) 8.5.dp else 12.dp),
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier
+                                .offset(x = if (compactMode) 3.5.dp else 5.dp)
+                                .size(if (compactMode) 8.5.dp else 12.dp),
+                        )
+                    }
+                    Box(modifier = Modifier.size(if (compactMode) 3.dp else 4.dp))
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = if (isFast) Color.White.copy(alpha = 0.95f) else chipTint,
+                        modifier = Modifier.size(if (compactMode) 8.5.dp else 12.dp),
+                    )
+                }
             }
             Text(
                 text = text.uppercase(Locale.US),
                 style = MonoLabelStyle.copy(
-                    fontSize = if (compactMode) 7.5.sp else 10.5.sp,
+                    fontSize = when {
+                        compactMode && isLongBadge -> 6.2.sp
+                        compactMode -> 7.2.sp
+                        isLongBadge -> 9.2.sp
+                        else -> 10.2.sp
+                    },
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = if (isLongBadge) 0.2.sp else 0.5.sp,
                 ),
-                color = accent,
+                color = if (isSuperFast) Color.White else chipTint,
                 maxLines = 1,
                 softWrap = false,
             )

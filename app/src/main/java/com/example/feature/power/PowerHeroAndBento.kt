@@ -56,6 +56,9 @@ import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
 import com.example.feature.aod.AodSpeedometerGauge
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LiquidGlassTokens
+import com.example.ui.components.liquidGlass
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
 import java.util.Locale
@@ -144,12 +147,11 @@ fun BentoMetricCard(
         label = "bento_wave_phase_$label",
     )
 
-    Surface(
+    LiquidGlassCard(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = accentColor,
+        elevation = 6.dp,
         modifier = modifier
             .height(114.dp)
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier),
@@ -337,11 +339,14 @@ fun FloatingPillStylePreview(
 ) {
     when (style) {
         FloatingPillStyle.COMPACT_SINGLE_LINE -> {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF0B0E0B),
-                border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.7f)),
-                modifier = modifier,
+            Box(
+                modifier = modifier.liquidGlass(
+                    shape = CircleShape,
+                    selected = false,
+                    accentColor = accentColor,
+                    elevation = 6.dp,
+                    darkGlassColor = LiquidGlassTokens.DarkGlassFill,
+                ),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -358,14 +363,14 @@ fun FloatingPillStylePreview(
                     Text(
                         text = currentText,
                         style = MonoLabelStyle,
-                        color = Color(0xFFE2EAE2),
+                        color = Color(0xFFE6F0F5),
                         maxLines = 1,
                         softWrap = false,
                     )
                     Text(
                         text = tempText,
                         style = MonoLabelStyle,
-                        color = Color(0xFFA7B5A8),
+                        color = Color(0xFFA8BAC9),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -374,11 +379,14 @@ fun FloatingPillStylePreview(
         }
 
         FloatingPillStyle.TWO_ROW_BOXED -> {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0E130E),
-                border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.6f)),
-                modifier = modifier,
+            Box(
+                modifier = modifier.liquidGlass(
+                    shape = RoundedCornerShape(14.dp),
+                    selected = false,
+                    accentColor = accentColor,
+                    elevation = 6.dp,
+                    darkGlassColor = LiquidGlassTokens.DarkGlassFill,
+                ),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -410,7 +418,7 @@ fun FloatingPillStylePreview(
                     Text(
                         text = "$currentText  •  $tempText",
                         style = MonoLabelStyle.copy(fontSize = 10.sp),
-                        color = Color(0xFF9EB0A0),
+                        color = Color(0xFFA2B5C6),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -419,11 +427,14 @@ fun FloatingPillStylePreview(
         }
 
         FloatingPillStyle.GLASS_PILL -> {
-            Surface(
-                shape = CircleShape,
-                color = accentColor.copy(alpha = 0.16f),
-                border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.85f)),
-                modifier = modifier,
+            Box(
+                modifier = modifier.liquidGlass(
+                    shape = CircleShape,
+                    selected = true,
+                    accentColor = accentColor,
+                    elevation = 8.dp,
+                    darkGlassColor = LiquidGlassTokens.DarkGlassSelectedFill,
+                ),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

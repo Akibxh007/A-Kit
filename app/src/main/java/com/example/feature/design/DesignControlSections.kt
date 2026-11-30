@@ -85,10 +85,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.AodDateFormatOption
 import com.example.data.AodDimTimeout
 import com.example.data.AodHideTimeout
+import com.example.data.AodMediaVisibilityMode
 import com.example.data.AodMetricSlot
 import com.example.data.AppPreferences
 import com.example.feature.aod.AodNotificationBridgeService
 import com.example.feature.aod.formatScheduleMinutes
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LiquidGlassPill
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Date
 import java.util.Locale
@@ -117,10 +120,9 @@ fun WhatAppearsOnScreenCard(
         AodNotificationBridgeService.isNotificationAccessEnabled(context)
     }
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    LiquidGlassCard(
+        shape = RoundedCornerShape(24.dp),
+        accentColor = accentColor,
         modifier = modifier.testTag("design_what_appears_card"),
     ) {
         Column(
@@ -275,17 +277,83 @@ fun WhatAppearsOnScreenCard(
 
             SectionDivider()
 
-            DesignToggleRow(
-                icon = Icons.Rounded.MusicNote,
-                title = "Show Media Player Controls",
-                subtitle = "Track info + play/pause/skip bar while music is playing",
-                checked = preferences.showMediaControls,
-                accentColor = accentColor,
-                onCheckedChange = { enabled ->
-                    onUpdatePreferences { it.copy(showMediaControls = enabled) }
-                },
-                testTag = "toggle_media_controls",
-            )
+            // Smart AOD Music Widget Visibility Mode (Auto / Always Show / Hidden)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = if (preferences.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN) {
+                            accentColor
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AOD Music Widget",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = preferences.aodMediaVisibilityMode.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AodMediaVisibilityMode.entries.forEach { mode ->
+                        val selected = preferences.aodMediaVisibilityMode == mode
+                        LiquidGlassPill(
+                            selected = selected,
+                            accentColor = accentColor,
+                            shape = CircleShape,
+                            onClick = {
+                                onUpdatePreferences {
+                                    it.copy(
+                                        aodMediaVisibilityMode = mode,
+                                        showMediaControls = mode != AodMediaVisibilityMode.HIDDEN,
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("aod_media_mode_${mode.storageKey}"),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MonoLabelStyle.copy(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             SectionDivider()
 
@@ -301,8 +369,11 @@ fun WhatAppearsOnScreenCard(
                 testTag = "toggle_aod_notifications",
             )
 
-            // 1-Tap Notification Access prompt whenever Media Controls or AOD Notifications is enabled without permission
-            AnimatedVisibility(visible = (preferences.showMediaControls || preferences.showAodNotifications) && !notificationAccessGranted) {
+            // 1-Tap Notification Access prompt whenever AOD Music Widget or AOD Notifications is active without permission
+            AnimatedVisibility(
+                visible = (preferences.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN || preferences.showAodNotifications) &&
+                    !notificationAccessGranted,
+            ) {
                 Surface(
                     onClick = { AodNotificationBridgeService.openNotificationAccessSettings(context) },
                     shape = RoundedCornerShape(14.dp),
@@ -384,10 +455,9 @@ fun BehaviorControlsCard(
     var editingFromTime by remember { mutableStateOf(false) }
     var editingUntilTime by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    LiquidGlassCard(
+        shape = RoundedCornerShape(24.dp),
+        accentColor = accentColor,
         modifier = modifier.testTag("design_behavior_card"),
     ) {
         Column(
@@ -614,10 +684,9 @@ fun FormatControlsCard(
 ) {
     val sampleDate = remember { Date() }
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    LiquidGlassCard(
+        shape = RoundedCornerShape(24.dp),
+        accentColor = accentColor,
         modifier = modifier.testTag("design_format_card"),
     ) {
         Column(
@@ -875,17 +944,10 @@ fun LockscreenLaunchPermissionsCard(
     }
     val allCoreGranted = overlayGranted && fullScreenIntentGranted && unrestrictedBattery
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (!allCoreGranted) {
-                accentColor.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+    LiquidGlassCard(
+        shape = RoundedCornerShape(24.dp),
+        selected = !allCoreGranted,
+        accentColor = accentColor,
         modifier = modifier.testTag("design_lockscreen_permissions_card"),
     ) {
         Column(

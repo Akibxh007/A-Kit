@@ -183,6 +183,17 @@ enum class AodDateFormatOption(val storageKey: String, val pattern: String, val 
     }
 }
 
+enum class AodMediaVisibilityMode(val storageKey: String, val label: String, val subtitle: String) {
+    AUTO("auto", "Auto", "Visible while playing + 30 min after pause"),
+    ALWAYS_SHOW("always_show", "Always Show", "Always show last active or paused track"),
+    HIDDEN("hidden", "Hidden", "Never show music widget on AOD");
+
+    companion object {
+        fun fromKey(key: String?): AodMediaVisibilityMode =
+            entries.firstOrNull { it.storageKey == key } ?: AUTO
+    }
+}
+
 @Immutable
 data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
@@ -201,7 +212,8 @@ data class AppPreferences(
     val showWattsInsteadOfMa: Boolean = true,
     val percentagePrimaryDisplay: Boolean = true,
     val showMoreInfoButton: Boolean = true,
-    val showMediaControls: Boolean = false,
+    val aodMediaVisibilityMode: AodMediaVisibilityMode = AodMediaVisibilityMode.AUTO,
+    val showMediaControls: Boolean = true,
     val showAodNotifications: Boolean = false,
     val showTorchButton: Boolean = true,
     val showCameraButton: Boolean = true,
@@ -242,6 +254,7 @@ class ThemePreferencesRepository(private val context: Context) {
         val SHOW_WATTS_INSTEAD_OF_MA = booleanPreferencesKey("aod_show_watts_instead_of_ma")
         val PERCENTAGE_PRIMARY_DISPLAY = booleanPreferencesKey("aod_percentage_primary_display")
         val SHOW_MORE_INFO_BUTTON = booleanPreferencesKey("aod_show_more_info_button")
+        val AOD_MEDIA_VISIBILITY_MODE = stringPreferencesKey("aod_media_visibility_mode")
         val SHOW_MEDIA_CONTROLS = booleanPreferencesKey("aod_show_media_controls")
         val SHOW_AOD_NOTIFICATIONS = booleanPreferencesKey("aod_show_notifications")
         val SHOW_TORCH_BUTTON = booleanPreferencesKey("aod_show_torch_button")
@@ -286,7 +299,16 @@ class ThemePreferencesRepository(private val context: Context) {
         showWattsInsteadOfMa = prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] ?: true,
         percentagePrimaryDisplay = prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] ?: true,
         showMoreInfoButton = prefs[Keys.SHOW_MORE_INFO_BUTTON] ?: true,
-        showMediaControls = prefs[Keys.SHOW_MEDIA_CONTROLS] ?: false,
+        aodMediaVisibilityMode = prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
+            ?.let { AodMediaVisibilityMode.fromKey(it) }
+            ?: if (prefs[Keys.SHOW_MEDIA_CONTROLS] == false) {
+                AodMediaVisibilityMode.AUTO
+            } else {
+                AodMediaVisibilityMode.AUTO
+            },
+        showMediaControls = (prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
+            ?.let { AodMediaVisibilityMode.fromKey(it) }
+            ?: AodMediaVisibilityMode.AUTO) != AodMediaVisibilityMode.HIDDEN,
         showAodNotifications = prefs[Keys.SHOW_AOD_NOTIFICATIONS] ?: false,
         showTorchButton = prefs[Keys.SHOW_TORCH_BUTTON] ?: true,
         showCameraButton = prefs[Keys.SHOW_CAMERA_BUTTON] ?: true,
@@ -322,7 +344,8 @@ class ThemePreferencesRepository(private val context: Context) {
             prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] = updated.showWattsInsteadOfMa
             prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] = updated.percentagePrimaryDisplay
             prefs[Keys.SHOW_MORE_INFO_BUTTON] = updated.showMoreInfoButton
-            prefs[Keys.SHOW_MEDIA_CONTROLS] = updated.showMediaControls
+            prefs[Keys.AOD_MEDIA_VISIBILITY_MODE] = updated.aodMediaVisibilityMode.storageKey
+            prefs[Keys.SHOW_MEDIA_CONTROLS] = updated.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN
             prefs[Keys.SHOW_AOD_NOTIFICATIONS] = updated.showAodNotifications
             prefs[Keys.SHOW_TORCH_BUTTON] = updated.showTorchButton
             prefs[Keys.SHOW_CAMERA_BUTTON] = updated.showCameraButton

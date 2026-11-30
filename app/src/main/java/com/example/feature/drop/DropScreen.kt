@@ -102,8 +102,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.ModuleHeroCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.MonoLabelStyle
 import java.io.File
 import java.text.SimpleDateFormat
@@ -614,11 +616,10 @@ fun DropScreen(
         // 2. Local URL & Scannable QR Code Card (Visible when Server is Running)
         item(key = "drop_qr_card_wrapper") {
             AnimatedVisibility(visible = state.isServerRunning) {
-                Surface(
+                LiquidGlassCard(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 3.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+                    accentColor = MaterialTheme.colorScheme.tertiary,
+                    selected = true,
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -843,11 +844,8 @@ fun DropScreen(
         }
 
         item(key = "drop_snippet_composer") {
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
@@ -998,10 +996,8 @@ fun DropScreen(
 
         if (stagedPhoneFiles.isEmpty()) {
             item(key = "drop_files_empty") {
-                Surface(
+                LiquidGlassCard(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -1055,6 +1051,7 @@ fun DropScreen(
         val action = locationPromptForAction
         AlertDialog(
             onDismissRequest = { locationPromptForAction = PendingWifiPermissionAction.NONE },
+            containerColor = liquidGlassModalContainerColor(),
             icon = {
                 Icon(
                     imageVector = Icons.Rounded.LocationOn,
@@ -1236,12 +1233,11 @@ private fun LiveTransferProgressCard(
         label = "drop_transfer_progress_anim",
     )
 
-    Surface(
+    LiquidGlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-        border = BorderStroke(1.2.dp, electricCyan.copy(alpha = 0.6f)),
+        accentColor = electricCyan,
+        selected = true,
     ) {
         Column(
             modifier = Modifier
@@ -1360,14 +1356,13 @@ private fun HostPeerFilesCard(
     modifier: Modifier = Modifier,
 ) {
     val savedGreen = Color(0xFF00E676)
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("drop_host_peer_files_card"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        accentColor = MaterialTheme.colorScheme.primary,
+        selected = true,
     ) {
         Column(
             modifier = Modifier
@@ -1551,14 +1546,12 @@ private fun OfflineHotspotPcGuideCard(
     displayedUrl: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("drop_offline_hotspot_guide_card"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = MaterialTheme.colorScheme.secondary,
     ) {
         Column(
             modifier = Modifier
@@ -1663,21 +1656,13 @@ private fun ConnectedPeerHubCard(
     modifier: Modifier = Modifier,
 ) {
     val connectedGreen = Color(0xFF00E676)
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("drop_connected_peer_hub"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 4.dp,
-        border = BorderStroke(
-            width = 1.5.dp,
-            color = if (state.isPeerConnected) {
-                connectedGreen.copy(alpha = 0.72f)
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            },
-        ),
+        accentColor = if (state.isPeerConnected) connectedGreen else MaterialTheme.colorScheme.primary,
+        selected = true,
     ) {
         Column(
             modifier = Modifier
@@ -2011,14 +1996,11 @@ private fun DropSnippetCard(
     val timeStr = remember(snippet.timestampMs) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(snippet.timestampMs))
     }
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("drop_snippet_${snippet.id}"),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -2100,15 +2082,12 @@ private fun DropFileCard(
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    LiquidGlassCard(
         onClick = onOpen,
         modifier = modifier
             .fillMaxWidth()
             .testTag("drop_file_${fileItem.id}"),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier

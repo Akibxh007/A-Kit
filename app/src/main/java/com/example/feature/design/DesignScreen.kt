@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AccentSwatch
+import com.example.data.AodMediaVisibilityMode
 import com.example.data.AppPreferences
 import com.example.data.BatteryDetailsCardStyle
 import com.example.data.ClockNumberStyle
@@ -83,11 +84,13 @@ import com.example.feature.aod.StyledClockDigitsText
 import com.example.feature.aod.formatAodDate
 import com.example.feature.aod.formatClockTime
 import com.example.feature.aod.resolveAodMetrics
+import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.feature.power.FloatingPillStylePreview
 import com.example.feature.power.PowerMonitorService
 import com.example.feature.power.PowerTelemetryEngine
 import com.example.feature.power.PowerTelemetryState
 import com.example.feature.power.PowerViewModel
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
@@ -213,17 +216,11 @@ fun DesignScreen(
                         )
                     }
 
-                    Surface(
+                    LiquidGlassCard(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (preferences.autoLaunchAodOnPlugIn) {
-                                previewAccent.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
-                        ),
+                        selected = preferences.autoLaunchAodOnPlugIn,
+                        accentColor = previewAccent,
+                        elevation = 6.dp,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("design_trigger_switch_card"),
@@ -417,10 +414,9 @@ fun DesignScreen(
         }
 
         item(key = "design_color_brightness_card") {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            LiquidGlassCard(
+                shape = RoundedCornerShape(24.dp),
+                accentColor = previewAccent,
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth(),
@@ -752,7 +748,12 @@ private fun LivePhoneMockupPreview(
                 }
             }
 
-            // Live 12-Style Speedometer Gauge with Brightness Alpha
+            // Live 14-Style Speedometer Gauge with Brightness Alpha & Dynamic Charging Tier Badge
+            val (previewSpeedBadge, _) = resolveChargingSpeedBadge(
+                isCharging = previewCharging,
+                watts = previewWatts,
+                dischargingLabel = "IDLE",
+            )
             AodSpeedometerGauge(
                 levelPercent = previewPercent,
                 wattage = previewWatts,
@@ -768,10 +769,10 @@ private fun LivePhoneMockupPreview(
                 percentagePrimaryDisplay = preferences.percentagePrimaryDisplay,
                 showWattsInsteadOfMa = preferences.showWattsInsteadOfMa,
                 powerSavingSlowAnim = preferences.powerSavingMode,
-                statusBadgeText = if (previewCharging) "CHARGING" else "IDLE",
+                statusBadgeText = previewSpeedBadge,
             )
 
-            // Live 4-Style Battery Details Card Row
+            // Live 7-Style Battery Details Card Row
             AodBatteryDetailsRow(
                 style = preferences.batteryDetailsStyle,
                 metrics = metrics,
@@ -779,8 +780,8 @@ private fun LivePhoneMockupPreview(
                 compactMode = true,
             )
 
-            // Optional Live Media Bar
-            if (preferences.showMediaControls) {
+            // Optional Live Media Bar (Auto / Always Show vs Hidden)
+            if (preferences.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN) {
                 AodMediaControlsBar(
                     media = media,
                     accent = accentColor,
@@ -896,18 +897,12 @@ private fun VisualStylePickerCard(
     cardWidth: Dp = 176.dp,
     previewContent: @Composable () -> Unit,
 ) {
-    Surface(
+    LiquidGlassCard(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) accentColor else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        selected = selected,
+        accentColor = accentColor,
+        elevation = if (selected) 8.dp else 4.dp,
         modifier = Modifier
             .width(cardWidth)
             .testTag(testTagName),

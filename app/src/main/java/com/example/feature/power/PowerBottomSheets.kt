@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -75,7 +77,7 @@ fun PowerDiagnosticsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("power_diagnostics_sheet"),
     ) {
@@ -95,10 +97,9 @@ fun PowerDiagnosticsSheet(
             )
 
             // Dual-Cell Mode Card
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier
@@ -129,10 +130,9 @@ fun PowerDiagnosticsSheet(
             }
 
             // Temperature Unit Selector
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -189,10 +189,9 @@ fun PowerDiagnosticsSheet(
             }
 
             // Capacity & Health Estimator Card
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -301,7 +300,7 @@ fun FloatingHudConfigSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("floating_hud_config_sheet"),
     ) {
@@ -321,10 +320,10 @@ fun FloatingHudConfigSheet(
             )
 
             // Live Interactive Pill Preview
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                accentColor = settings.hudAccent.composeColor,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -369,10 +368,9 @@ fun FloatingHudConfigSheet(
             }
 
             // Enable Toggle or Permission Request
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 if (!state.overlayPermissionGranted) {
                     Column(
@@ -432,10 +430,9 @@ fun FloatingHudConfigSheet(
             }
 
             // Opacity & Accent Customization
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -497,7 +494,7 @@ fun ChargingAodConfigSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("charging_aod_config_sheet"),
     ) {
@@ -516,10 +513,10 @@ fun ChargingAodConfigSheet(
                 onDismiss = onDismiss,
             )
 
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                accentColor = settings.aodAccent.composeColor,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -660,7 +657,7 @@ fun ProtectionAlarmsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("protection_alarms_sheet"),
     ) {
@@ -826,17 +823,10 @@ private fun AlarmConfigCard(
     onSliderChange: (Float) -> Unit,
     switchTag: String,
 ) {
-    Surface(
+    LiquidGlassCard(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        selected = enabled,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier

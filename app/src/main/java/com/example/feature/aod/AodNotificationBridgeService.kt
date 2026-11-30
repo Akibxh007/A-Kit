@@ -20,6 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
+import com.example.data.AodMediaVisibilityMode
+
+const val AOD_MEDIA_AUTO_PAUSE_GRACE_MS = 30L * 60_000L // 30 minutes
+
 @Immutable
 data class AodMediaSnapshot(
     val title: String,
@@ -31,7 +35,25 @@ data class AodMediaSnapshot(
     val positionMs: Long = 0L,
     val playbackSpeed: Float = 1f,
     val lastPositionUpdateElapsedMs: Long = 0L,
+    val pausedSinceWallMs: Long = 0L,
 )
+
+fun AodMediaSnapshot?.shouldDisplayOnAod(
+    mode: AodMediaVisibilityMode,
+    nowWallMs: Long = System.currentTimeMillis(),
+): Boolean = when (mode) {
+    AodMediaVisibilityMode.HIDDEN -> false
+    AodMediaVisibilityMode.ALWAYS_SHOW -> this != null
+    AodMediaVisibilityMode.AUTO -> {
+        if (this == null) {
+            false
+        } else if (isPlaying) {
+            true
+        } else {
+            pausedSinceWallMs > 0L && (nowWallMs - pausedSinceWallMs) in 0L..AOD_MEDIA_AUTO_PAUSE_GRACE_MS
+        }
+    }
+}
 
 @Immutable
 data class AodNotificationBadge(
@@ -140,8 +162,18 @@ class AodNotificationBridgeService : NotificationListenerService() {
     }
 
     private fun publishMediaState(controller: MediaController?) {
+        val previous = _mediaSnapshot.value
+        val nowWallMs = System.currentTimeMillis()
         if (controller == null) {
-            _mediaSnapshot.value = null
+            // Preserve last played track as paused so Auto (30m grace) and Always Show keep one-tap resume
+            if (previous != null) {
+                val pausedAt = if (previous.pausedSinceWallMs > 0L) previous.pausedSinceWallMs else nowWallMs
+                _mediaSnapshot.value = previous.copy(
+                    isPlaying = false,
+                    playbackSpeed = 0f,
+                    pausedSinceWallMs = pausedAt,
+                )
+            }
             return
         }
         val metadata = controller.metadata
@@ -182,6 +214,12 @@ class AodNotificationBridgeService : NotificationListenerService() {
         val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: if (playing) 1f else 0f
         val updateElapsed = playbackState?.lastPositionUpdateTime?.takeIf { it > 0L }
             ?: SystemClock.elapsedRealtime()
+        val pausedSince = when {
+            playing -> 0L
+            previous != null && !previous.isPlaying && previous.pausedSinceWallMs > 0L &&
+                previous.packageName == controller.packageName && previous.title == title -> previous.pausedSinceWallMs
+            else -> nowWallMs
+        }
 
         _mediaSnapshot.value = AodMediaSnapshot(
             title = title,
@@ -193,6 +231,7 @@ class AodNotificationBridgeService : NotificationListenerService() {
             positionMs = positionMs,
             playbackSpeed = speed,
             lastPositionUpdateElapsedMs = updateElapsed,
+            pausedSinceWallMs = pausedSince,
         )
     }
 

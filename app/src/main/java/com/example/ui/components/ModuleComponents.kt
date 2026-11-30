@@ -73,15 +73,16 @@ fun ModuleHeroCard(
     val gridColor = accentColor.copy(alpha = 0.08f)
     val glowColor = accentColor.copy(alpha = 0.18f)
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 4.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = accentColor.copy(alpha = 0.30f),
-        ),
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlass(
+                shape = RoundedCornerShape(24.dp),
+                selected = false,
+                accentColor = accentColor,
+                elevation = 10.dp,
+                showAmbientGlow = false,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -193,10 +194,9 @@ fun SectionHeader(
                 .weight(1f)
                 .padding(end = 12.dp),
         )
-        Surface(
+        LiquidGlassPill(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            accentColor = MaterialTheme.colorScheme.primary,
         ) {
             Text(
                 text = badgeText,
@@ -219,12 +219,11 @@ fun TelemetryMetricCard(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    LiquidGlassCard(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        accentColor = accentColor,
+        elevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
@@ -271,22 +270,15 @@ fun ReadyToWireModuleCard(
 ) {
     var expanded by rememberSaveable(slot.id) { mutableStateOf(false) }
 
-    Surface(
+    LiquidGlassCard(
         onClick = { expanded = !expanded },
         modifier = modifier
             .fillMaxWidth()
             .testTag("module_slot_${slot.id}"),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = if (expanded) 4.dp else 2.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (expanded) {
-                accentColor.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        selected = expanded,
+        accentColor = accentColor,
+        elevation = if (expanded) 10.dp else 6.dp,
     ) {
         Column(
             modifier = Modifier

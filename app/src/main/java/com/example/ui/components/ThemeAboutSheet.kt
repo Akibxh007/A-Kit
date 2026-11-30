@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -189,7 +190,7 @@ fun SettingsModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = liquidGlassModalContainerColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("settings_modal_sheet"),
     ) {
@@ -236,11 +237,9 @@ fun SettingsModalSheet(
 
             // 1. Appearance Section
             SettingsSectionLabel(text = "APPEARANCE")
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -344,11 +343,9 @@ fun SettingsModalSheet(
 
             // 2. Interactive App Permissions Section
             SettingsSectionLabel(text = "INTERACTIVE APP PERMISSIONS")
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -476,10 +473,9 @@ fun SettingsModalSheet(
 
             // 3. Quick Preferences Section
             SettingsSectionLabel(text = "QUICK PREFERENCES")
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -538,35 +534,26 @@ fun SettingsModalSheet(
                         ) {
                             AKitDestination.entries.forEach { dest ->
                                 val selected = preferences.defaultStartupTab == dest.route
-                                Surface(
+                                LiquidGlassPill(
                                     onClick = { onSelectStartupTab(dest.route) },
+                                    selected = selected,
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    border = BorderStroke(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
-                                    ),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(44.dp)
                                         .testTag("startup_tab_${dest.route}"),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Text(
                                             text = stringResource(dest.labelRes),
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             ),
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
@@ -583,10 +570,9 @@ fun SettingsModalSheet(
 
             // 4. Community & Open Source Section (Separate Telegram & Facebook Cards + GitHub)
             SettingsSectionLabel(text = "COMMUNITY & OPEN SOURCE")
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -637,10 +623,9 @@ fun SettingsModalSheet(
             }
 
             // About Footer Card
-            Surface(
+            LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
@@ -859,6 +844,7 @@ fun SettingsModalSheet(
     if (showRestrictedOverlayGuide) {
         AlertDialog(
             onDismissRequest = { showRestrictedOverlayGuide = false },
+            containerColor = liquidGlassModalContainerColor(),
             icon = {
                 Icon(
                     imageVector = Icons.Rounded.Info,
@@ -953,7 +939,7 @@ private fun InteractivePermissionRow(
 ) {
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
@@ -1055,7 +1041,7 @@ private fun CommunityLinkRow(
 ) {
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
@@ -1114,27 +1100,16 @@ private fun ThemeModeOptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    LiquidGlassPill(
         onClick = onClick,
+        selected = selected,
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
         modifier = modifier.height(66.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(66.dp)
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -1143,7 +1118,7 @@ private fun ThemeModeOptionChip(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -1156,7 +1131,7 @@ private fun ThemeModeOptionChip(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 ),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

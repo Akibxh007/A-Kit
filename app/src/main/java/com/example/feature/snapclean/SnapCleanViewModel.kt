@@ -46,6 +46,7 @@ class SnapCleanViewModel(
             settings = settings,
             mediaPermissionGranted = isMediaPermissionGranted(),
             notificationPermissionGranted = isNotificationPermissionGranted(),
+            allFilesAccessGranted = SnapCleanCoordinator.hasAllFilesAccess(),
             isWatcherServiceRunning = watcherRunning,
             pendingQueue = pending,
             protectedVault = vault,
@@ -57,6 +58,7 @@ class SnapCleanViewModel(
         initialValue = SnapCleanUiState(
             mediaPermissionGranted = isMediaPermissionGranted(),
             notificationPermissionGranted = isNotificationPermissionGranted(),
+            allFilesAccessGranted = SnapCleanCoordinator.hasAllFilesAccess(),
             isWatcherServiceRunning = SnapCleanCoordinator.isWatcherRunning.value,
         ),
     )
@@ -74,6 +76,19 @@ class SnapCleanViewModel(
 
     fun refreshPermissions() {
         permissionTick.value += 1
+        if (SnapCleanCoordinator.hasAllFilesAccess()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val items = repo.getTrackedScreenshotsOnce()
+                val now = System.currentTimeMillis()
+                val hasSilentTargets = items.any {
+                    it.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION ||
+                        (it.status == ScreenshotStatus.PENDING_DELETE && it.expiresAtMs in 1L..now)
+                }
+                if (hasSilentTargets) {
+                    SnapCleanSweepWorker.runImmediateSweep(getApplication())
+                }
+            }
+        }
     }
 
     fun dismissBanner() {

@@ -103,14 +103,18 @@ data class SnapCleanUiState(
     val settings: SnapCleanSettings = SnapCleanSettings(),
     val mediaPermissionGranted: Boolean = false,
     val notificationPermissionGranted: Boolean = false,
+    val allFilesAccessGranted: Boolean = false,
     val isWatcherServiceRunning: Boolean = false,
     val pendingQueue: List<TrackedScreenshot> = emptyList(),
     val protectedVault: List<TrackedScreenshot> = emptyList(),
     val statusBanner: String? = null,
 ) {
     val allRequiredPermissionsReady: Boolean
-        get() = mediaPermissionGranted && notificationPermissionGranted
+        get() = mediaPermissionGranted && notificationPermissionGranted && allFilesAccessGranted
 
     val needsConsentItems: List<TrackedScreenshot>
         get() = pendingQueue.filter { it.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION }
+
+    val showBatchConsentBanner: Boolean
+        get() = !allFilesAccessGranted && needsConsentItems.isNotEmpty()
 }
