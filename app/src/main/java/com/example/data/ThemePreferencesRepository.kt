@@ -11,10 +11,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.safeGetString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -194,10 +194,63 @@ enum class AodMediaVisibilityMode(val storageKey: String, val label: String, val
     }
 }
 
+enum class AppUiStyle(
+    val storageKey: String,
+    val label: String,
+    val shortBadge: String,
+    val subtitle: String,
+) {
+    LIQUID_GLASS("liquid_glass", "Liquid Glass", "iOS 26", "Glossy 3D refractive glass & specular bevels"),
+    GLASSMORPHISM("glassmorphism", "Glassmorphism", "FROST", "Translucent frosted panels & crisp light rims"),
+    NEUMORPHISM("neumorphism", "Neumorphism", "SOFT 3D", "Soft extruded monochromatic dual shadows"),
+    CLAYMORPHISM("claymorphism", "Claymorphism", "PUFFY", "Playful inflated 3D inner-lit rounded clay"),
+    AURORA_UI("aurora_ui", "Aurora UI", "MESH", "Luminous multi-hue ambient gradients & glow"),
+    FLUENT_DESIGN("fluent_design", "Fluent Design", "MICA", "Tinted acrylic depth & clean reveal borders"),
+    MATERIAL_UI("material_ui", "Material UI", "MUI", "Crisp elevated solid cards & bold shadows"),
+    APPLE_HIG("apple_hig", "Apple HIG", "iOS", "Minimal grouped surfaces & hairline dividers"),
+    MATERIAL_YOU("material_you", "Material You", "M3", "Expressive M3 tonal containers & pill accents"),
+    ONE_UI("one_ui", "One UI", "SAMSUNG", "Generous rounded grouped cards & bold rhythm"),
+    CARBON_DESIGN("carbon_design", "Carbon Design", "IBM", "Sharp geometric engineering grid cards");
+
+    companion object {
+        fun fromKey(key: String?): AppUiStyle =
+            entries.firstOrNull { it.storageKey == key } ?: LIQUID_GLASS
+    }
+}
+
+enum class AodBackgroundTheme(
+    val storageKey: String,
+    val label: String,
+    val subtitle: String,
+) {
+    PURE_AMOLED_BLACK("pure_amoled_black", "Pure AMOLED Black", "100% true #000000 • Zero burn-in"),
+    AURORA_SILK("aurora_silk", "Aurora Silk", "Flowing silky aurora ribbons"),
+    LIQUID_MESH("liquid_mesh", "Liquid Mesh", "Slow morphing ambient color orbs"),
+    RISING_ENERGY_ORBS("rising_energy_orbs", "Rising Energy Orbs", "Floating particles scaled by charge speed"),
+    PULSE_RIPPLES("pulse_ripples", "Pulse Ripples", "Concentric waves expanding from gauge"),
+    STARFIELD_DRIFT("starfield_drift", "Starfield Drift", "Gentle deep-space twinkling stars"),
+    CYBER_GRID("cyber_grid", "Cyber Grid", "Subtle glowing perspective horizon grid"),
+    PLASMA_WAVE("plasma_wave", "Plasma Wave", "Smooth animated sine energy waves"),
+    MATRIX_RAIN("matrix_rain", "Matrix Rain", "Minimal subtle falling light streaks"),
+    SOLAR_ECLIPSE("solar_eclipse", "Solar Eclipse", "Warm glowing corona halo ring"),
+    NEBULA_DUST("nebula_dust", "Nebula Dust", "Soft rotating cosmic cloud wisps"),
+    EDGE_HORIZON_GLOW("edge_horizon_glow", "Edge Horizon Glow", "Luminous animated screen perimeter"),
+    QUANTUM_RINGS("quantum_rings", "Quantum Rings", "Intersecting rotating orbit rings"),
+    BREATHE_VIGNETTE("breathe_vignette", "Breathe Vignette", "Calm slow pulsing perimeter glow"),
+    VOLT_SPARKS("volt_sparks", "Volt Sparks", "Minimal subtle electric arc glints");
+
+    companion object {
+        fun fromKey(key: String?): AodBackgroundTheme =
+            entries.firstOrNull { it.storageKey == key } ?: PURE_AMOLED_BLACK
+    }
+}
+
 @Immutable
 data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val dynamicColor: Boolean = false,
+    val uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    val aodBackgroundTheme: AodBackgroundTheme = AodBackgroundTheme.PURE_AMOLED_BLACK,
     val autoLaunchAodOnPlugIn: Boolean = false,
     val defaultStartupTab: String = "power",
     val snapCleanRetentionHours: Int = 72,
@@ -237,9 +290,15 @@ private val Context.akitDataStore: DataStore<Preferences> by preferencesDataStor
 
 class ThemePreferencesRepository(private val context: Context) {
 
+    private val fastPrefs by lazy {
+        context.applicationContext.getSharedPreferences(FAST_STYLE_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val APP_UI_STYLE = stringPreferencesKey("app_ui_style")
+        val AOD_BACKGROUND_THEME = stringPreferencesKey("aod_background_theme")
         val AUTO_LAUNCH_AOD = booleanPreferencesKey("auto_launch_aod_on_plug")
         val DEFAULT_STARTUP_TAB = stringPreferencesKey("default_startup_tab")
         val SNAPCLEAN_RETENTION_HOURS = intPreferencesKey("snapclean_retention_hours")
@@ -273,99 +332,138 @@ class ThemePreferencesRepository(private val context: Context) {
         val USE_24_HOUR_TIME = booleanPreferencesKey("global_use_24_hour_time")
     }
 
+    fun readCachedInitialPreferences(): AppPreferences {
+        return runCatching {
+            val cachedUiStyle = AppUiStyle.fromKey(fastPrefs.safeGetString(KEY_FAST_UI_STYLE, null))
+            val cachedAodBg = AodBackgroundTheme.fromKey(fastPrefs.safeGetString(KEY_FAST_AOD_BG, null))
+            val cachedTheme = ThemeMode.fromKey(fastPrefs.safeGetString(KEY_FAST_THEME_MODE, null))
+            val cachedAccent = AccentSwatch.fromKey(fastPrefs.safeGetString(KEY_FAST_ACCENT, null))
+            AppPreferences(
+                themeMode = cachedTheme,
+                uiStyle = cachedUiStyle,
+                aodBackgroundTheme = cachedAodBg,
+                accentSwatch = cachedAccent,
+            )
+        }.getOrDefault(AppPreferences())
+    }
+
     val preferencesFlow: Flow<AppPreferences> = context.akitDataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
-        }
+        .catch { emit(emptyPreferences()) }
         .map { prefs -> decodePreferences(prefs) }
 
-    private fun decodePreferences(prefs: Preferences): AppPreferences = AppPreferences(
-        themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
-        dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
-        autoLaunchAodOnPlugIn = prefs[Keys.AUTO_LAUNCH_AOD] ?: false,
-        defaultStartupTab = prefs[Keys.DEFAULT_STARTUP_TAB] ?: "power",
-        snapCleanRetentionHours = prefs[Keys.SNAPCLEAN_RETENTION_HOURS] ?: 72,
-        gaugeStyle = GaugeStyle.fromKey(prefs[Keys.GAUGE_STYLE]),
-        floatingPillStyle = FloatingPillStyle.fromKey(prefs[Keys.FLOATING_PILL_STYLE]),
-        clockNumberStyle = ClockNumberStyle.fromKey(prefs[Keys.CLOCK_NUMBER_STYLE]),
-        batteryDetailsStyle = BatteryDetailsCardStyle.fromKey(prefs[Keys.BATTERY_DETAILS_STYLE]),
-        accentSwatch = AccentSwatch.fromKey(prefs[Keys.ACCENT_SWATCH]),
-        speedometerBrightness = (prefs[Keys.SPEEDOMETER_BRIGHTNESS] ?: 1.0f).coerceIn(0.20f, 1.0f),
-        aodSelectedMetrics = AodMetricSlot.decodeList(prefs[Keys.AOD_SELECTED_METRICS]),
-        showWattsInsteadOfMa = prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] ?: true,
-        percentagePrimaryDisplay = prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] ?: true,
-        showMoreInfoButton = prefs[Keys.SHOW_MORE_INFO_BUTTON] ?: true,
-        aodMediaVisibilityMode = prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
-            ?.let { AodMediaVisibilityMode.fromKey(it) }
-            ?: if (prefs[Keys.SHOW_MEDIA_CONTROLS] == false) {
-                AodMediaVisibilityMode.AUTO
-            } else {
-                AodMediaVisibilityMode.AUTO
-            },
-        showMediaControls = (prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
-            ?.let { AodMediaVisibilityMode.fromKey(it) }
-            ?: AodMediaVisibilityMode.AUTO) != AodMediaVisibilityMode.HIDDEN,
-        showAodNotifications = prefs[Keys.SHOW_AOD_NOTIFICATIONS] ?: false,
-        showTorchButton = prefs[Keys.SHOW_TORCH_BUTTON] ?: true,
-        showCameraButton = prefs[Keys.SHOW_CAMERA_BUTTON] ?: true,
-        powerSavingMode = prefs[Keys.POWER_SAVING_MODE] ?: false,
-        dimScreenAfter = AodDimTimeout.fromKey(prefs[Keys.DIM_SCREEN_AFTER]),
-        hideScreenAfter = AodHideTimeout.fromKey(prefs[Keys.HIDE_SCREEN_AFTER]),
-        hideOnScheduleEnabled = prefs[Keys.HIDE_ON_SCHEDULE_ENABLED] ?: false,
-        hideScheduleFromMinutes = (prefs[Keys.HIDE_SCHEDULE_FROM_MINUTES] ?: (22 * 60)).coerceIn(0, 1439),
-        hideScheduleUntilMinutes = (prefs[Keys.HIDE_SCHEDULE_UNTIL_MINUTES] ?: (6 * 60)).coerceIn(0, 1439),
-        doubleTapToExit = prefs[Keys.DOUBLE_TAP_TO_EXIT] ?: true,
-        oledBurnInProtection = prefs[Keys.OLED_BURN_IN_PROTECTION] ?: true,
-        dateFormatOption = AodDateFormatOption.fromKey(prefs[Keys.DATE_FORMAT_OPTION]),
-        use24HourTime = prefs[Keys.USE_24_HOUR_TIME] ?: false,
-    )
+    private fun decodePreferences(prefs: Preferences): AppPreferences {
+        val rawBrightness = prefs[Keys.SPEEDOMETER_BRIGHTNESS]?.takeIf { it.isFinite() } ?: 1.0f
+        val storedUiKey = prefs[Keys.APP_UI_STYLE]
+            ?: runCatching { fastPrefs.safeGetString(KEY_FAST_UI_STYLE, null) }.getOrNull()
+        val storedAodBgKey = prefs[Keys.AOD_BACKGROUND_THEME]
+            ?: runCatching { fastPrefs.safeGetString(KEY_FAST_AOD_BG, null) }.getOrNull()
+
+        return AppPreferences(
+            themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+            uiStyle = AppUiStyle.fromKey(storedUiKey),
+            aodBackgroundTheme = AodBackgroundTheme.fromKey(storedAodBgKey),
+            autoLaunchAodOnPlugIn = prefs[Keys.AUTO_LAUNCH_AOD] ?: false,
+            defaultStartupTab = prefs[Keys.DEFAULT_STARTUP_TAB] ?: "power",
+            snapCleanRetentionHours = (prefs[Keys.SNAPCLEAN_RETENTION_HOURS] ?: 72).coerceIn(1, 720),
+            gaugeStyle = GaugeStyle.fromKey(prefs[Keys.GAUGE_STYLE]),
+            floatingPillStyle = FloatingPillStyle.fromKey(prefs[Keys.FLOATING_PILL_STYLE]),
+            clockNumberStyle = ClockNumberStyle.fromKey(prefs[Keys.CLOCK_NUMBER_STYLE]),
+            batteryDetailsStyle = BatteryDetailsCardStyle.fromKey(prefs[Keys.BATTERY_DETAILS_STYLE]),
+            accentSwatch = AccentSwatch.fromKey(prefs[Keys.ACCENT_SWATCH]),
+            speedometerBrightness = rawBrightness.coerceIn(0.20f, 1.0f),
+            aodSelectedMetrics = AodMetricSlot.decodeList(prefs[Keys.AOD_SELECTED_METRICS]),
+            showWattsInsteadOfMa = prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] ?: true,
+            percentagePrimaryDisplay = prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] ?: true,
+            showMoreInfoButton = prefs[Keys.SHOW_MORE_INFO_BUTTON] ?: true,
+            aodMediaVisibilityMode = prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
+                ?.let { AodMediaVisibilityMode.fromKey(it) }
+                ?: if (prefs[Keys.SHOW_MEDIA_CONTROLS] == false) {
+                    AodMediaVisibilityMode.AUTO
+                } else {
+                    AodMediaVisibilityMode.AUTO
+                },
+            showMediaControls = (prefs[Keys.AOD_MEDIA_VISIBILITY_MODE]
+                ?.let { AodMediaVisibilityMode.fromKey(it) }
+                ?: AodMediaVisibilityMode.AUTO) != AodMediaVisibilityMode.HIDDEN,
+            showAodNotifications = prefs[Keys.SHOW_AOD_NOTIFICATIONS] ?: false,
+            showTorchButton = prefs[Keys.SHOW_TORCH_BUTTON] ?: true,
+            showCameraButton = prefs[Keys.SHOW_CAMERA_BUTTON] ?: true,
+            powerSavingMode = prefs[Keys.POWER_SAVING_MODE] ?: false,
+            dimScreenAfter = AodDimTimeout.fromKey(prefs[Keys.DIM_SCREEN_AFTER]),
+            hideScreenAfter = AodHideTimeout.fromKey(prefs[Keys.HIDE_SCREEN_AFTER]),
+            hideOnScheduleEnabled = prefs[Keys.HIDE_ON_SCHEDULE_ENABLED] ?: false,
+            hideScheduleFromMinutes = (prefs[Keys.HIDE_SCHEDULE_FROM_MINUTES] ?: (22 * 60)).coerceIn(0, 1439),
+            hideScheduleUntilMinutes = (prefs[Keys.HIDE_SCHEDULE_UNTIL_MINUTES] ?: (6 * 60)).coerceIn(0, 1439),
+            doubleTapToExit = prefs[Keys.DOUBLE_TAP_TO_EXIT] ?: true,
+            oledBurnInProtection = prefs[Keys.OLED_BURN_IN_PROTECTION] ?: true,
+            dateFormatOption = AodDateFormatOption.fromKey(prefs[Keys.DATE_FORMAT_OPTION]),
+            use24HourTime = prefs[Keys.USE_24_HOUR_TIME] ?: false,
+        )
+    }
 
     suspend fun updatePreferences(transform: (AppPreferences) -> AppPreferences) {
-        context.akitDataStore.edit { prefs ->
-            val current = decodePreferences(prefs)
-            val updated = transform(current)
-            prefs[Keys.THEME_MODE] = updated.themeMode.storageKey
-            prefs[Keys.DYNAMIC_COLOR] = updated.dynamicColor
-            prefs[Keys.AUTO_LAUNCH_AOD] = updated.autoLaunchAodOnPlugIn
-            prefs[Keys.DEFAULT_STARTUP_TAB] = updated.defaultStartupTab
-            prefs[Keys.SNAPCLEAN_RETENTION_HOURS] = updated.snapCleanRetentionHours
-            prefs[Keys.GAUGE_STYLE] = updated.gaugeStyle.storageKey
-            prefs[Keys.FLOATING_PILL_STYLE] = updated.floatingPillStyle.storageKey
-            prefs[Keys.CLOCK_NUMBER_STYLE] = updated.clockNumberStyle.storageKey
-            prefs[Keys.BATTERY_DETAILS_STYLE] = updated.batteryDetailsStyle.storageKey
-            prefs[Keys.ACCENT_SWATCH] = updated.accentSwatch.storageKey
-            prefs[Keys.SPEEDOMETER_BRIGHTNESS] = updated.speedometerBrightness.coerceIn(0.20f, 1.0f)
+        var latestUpdated: AppPreferences? = null
+        runCatching {
+            context.akitDataStore.edit { prefs ->
+                val current = decodePreferences(prefs)
+                val updated = transform(current)
+                latestUpdated = updated
+                prefs[Keys.THEME_MODE] = updated.themeMode.storageKey
+                prefs[Keys.DYNAMIC_COLOR] = updated.dynamicColor
+                prefs[Keys.APP_UI_STYLE] = updated.uiStyle.storageKey
+                prefs[Keys.AOD_BACKGROUND_THEME] = updated.aodBackgroundTheme.storageKey
+                prefs[Keys.AUTO_LAUNCH_AOD] = updated.autoLaunchAodOnPlugIn
+                prefs[Keys.DEFAULT_STARTUP_TAB] = updated.defaultStartupTab
+                prefs[Keys.SNAPCLEAN_RETENTION_HOURS] = updated.snapCleanRetentionHours
+                prefs[Keys.GAUGE_STYLE] = updated.gaugeStyle.storageKey
+                prefs[Keys.FLOATING_PILL_STYLE] = updated.floatingPillStyle.storageKey
+                prefs[Keys.CLOCK_NUMBER_STYLE] = updated.clockNumberStyle.storageKey
+                prefs[Keys.BATTERY_DETAILS_STYLE] = updated.batteryDetailsStyle.storageKey
+                prefs[Keys.ACCENT_SWATCH] = updated.accentSwatch.storageKey
+                prefs[Keys.SPEEDOMETER_BRIGHTNESS] = updated.speedometerBrightness
+                    .let { if (it.isFinite()) it else 1.0f }
+                    .coerceIn(0.20f, 1.0f)
 
-            prefs[Keys.AOD_SELECTED_METRICS] = AodMetricSlot.encodeList(updated.aodSelectedMetrics)
-            prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] = updated.showWattsInsteadOfMa
-            prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] = updated.percentagePrimaryDisplay
-            prefs[Keys.SHOW_MORE_INFO_BUTTON] = updated.showMoreInfoButton
-            prefs[Keys.AOD_MEDIA_VISIBILITY_MODE] = updated.aodMediaVisibilityMode.storageKey
-            prefs[Keys.SHOW_MEDIA_CONTROLS] = updated.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN
-            prefs[Keys.SHOW_AOD_NOTIFICATIONS] = updated.showAodNotifications
-            prefs[Keys.SHOW_TORCH_BUTTON] = updated.showTorchButton
-            prefs[Keys.SHOW_CAMERA_BUTTON] = updated.showCameraButton
+                prefs[Keys.AOD_SELECTED_METRICS] = AodMetricSlot.encodeList(updated.aodSelectedMetrics)
+                prefs[Keys.SHOW_WATTS_INSTEAD_OF_MA] = updated.showWattsInsteadOfMa
+                prefs[Keys.PERCENTAGE_PRIMARY_DISPLAY] = updated.percentagePrimaryDisplay
+                prefs[Keys.SHOW_MORE_INFO_BUTTON] = updated.showMoreInfoButton
+                prefs[Keys.AOD_MEDIA_VISIBILITY_MODE] = updated.aodMediaVisibilityMode.storageKey
+                prefs[Keys.SHOW_MEDIA_CONTROLS] = updated.aodMediaVisibilityMode != AodMediaVisibilityMode.HIDDEN
+                prefs[Keys.SHOW_AOD_NOTIFICATIONS] = updated.showAodNotifications
+                prefs[Keys.SHOW_TORCH_BUTTON] = updated.showTorchButton
+                prefs[Keys.SHOW_CAMERA_BUTTON] = updated.showCameraButton
 
-            prefs[Keys.POWER_SAVING_MODE] = updated.powerSavingMode
-            prefs[Keys.DIM_SCREEN_AFTER] = updated.dimScreenAfter.storageKey
-            prefs[Keys.HIDE_SCREEN_AFTER] = updated.hideScreenAfter.storageKey
-            prefs[Keys.HIDE_ON_SCHEDULE_ENABLED] = updated.hideOnScheduleEnabled
-            prefs[Keys.HIDE_SCHEDULE_FROM_MINUTES] = updated.hideScheduleFromMinutes.coerceIn(0, 1439)
-            prefs[Keys.HIDE_SCHEDULE_UNTIL_MINUTES] = updated.hideScheduleUntilMinutes.coerceIn(0, 1439)
-            prefs[Keys.DOUBLE_TAP_TO_EXIT] = updated.doubleTapToExit
-            prefs[Keys.OLED_BURN_IN_PROTECTION] = updated.oledBurnInProtection
+                prefs[Keys.POWER_SAVING_MODE] = updated.powerSavingMode
+                prefs[Keys.DIM_SCREEN_AFTER] = updated.dimScreenAfter.storageKey
+                prefs[Keys.HIDE_SCREEN_AFTER] = updated.hideScreenAfter.storageKey
+                prefs[Keys.HIDE_ON_SCHEDULE_ENABLED] = updated.hideOnScheduleEnabled
+                prefs[Keys.HIDE_SCHEDULE_FROM_MINUTES] = updated.hideScheduleFromMinutes.coerceIn(0, 1439)
+                prefs[Keys.HIDE_SCHEDULE_UNTIL_MINUTES] = updated.hideScheduleUntilMinutes.coerceIn(0, 1439)
+                prefs[Keys.DOUBLE_TAP_TO_EXIT] = updated.doubleTapToExit
+                prefs[Keys.OLED_BURN_IN_PROTECTION] = updated.oledBurnInProtection
 
-            prefs[Keys.DATE_FORMAT_OPTION] = updated.dateFormatOption.storageKey
-            prefs[Keys.USE_24_HOUR_TIME] = updated.use24HourTime
+                prefs[Keys.DATE_FORMAT_OPTION] = updated.dateFormatOption.storageKey
+                prefs[Keys.USE_24_HOUR_TIME] = updated.use24HourTime
+            }
+        }
+        latestUpdated?.let { u ->
+            runCatching {
+                fastPrefs.edit()
+                    .putString(KEY_FAST_UI_STYLE, u.uiStyle.storageKey)
+                    .putString(KEY_FAST_AOD_BG, u.aodBackgroundTheme.storageKey)
+                    .putString(KEY_FAST_THEME_MODE, u.themeMode.storageKey)
+                    .putString(KEY_FAST_ACCENT, u.accentSwatch.storageKey)
+                    .apply()
+            }
         }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = updatePreferences { it.copy(themeMode = mode) }
     suspend fun setDynamicColor(enabled: Boolean) = updatePreferences { it.copy(dynamicColor = enabled) }
+    suspend fun setUiStyle(style: AppUiStyle) = updatePreferences { it.copy(uiStyle = style) }
+    suspend fun setAodBackgroundTheme(theme: AodBackgroundTheme) = updatePreferences { it.copy(aodBackgroundTheme = theme) }
     suspend fun setAutoLaunchAodOnPlugIn(enabled: Boolean) = updatePreferences { it.copy(autoLaunchAodOnPlugIn = enabled) }
     suspend fun setDefaultStartupTab(tabRoute: String) = updatePreferences { it.copy(defaultStartupTab = tabRoute) }
     suspend fun setSnapCleanRetentionHours(hours: Int) = updatePreferences { it.copy(snapCleanRetentionHours = hours) }
@@ -373,4 +471,12 @@ class ThemePreferencesRepository(private val context: Context) {
     suspend fun setFloatingPillStyle(style: FloatingPillStyle) = updatePreferences { it.copy(floatingPillStyle = style) }
     suspend fun setClockNumberStyle(style: ClockNumberStyle) = updatePreferences { it.copy(clockNumberStyle = style) }
     suspend fun setAccentSwatch(swatch: AccentSwatch) = updatePreferences { it.copy(accentSwatch = swatch) }
+
+    companion object {
+        private const val FAST_STYLE_PREFS_NAME = "akit_ui_style_prefs"
+        private const val KEY_FAST_UI_STYLE = "app_ui_style"
+        private const val KEY_FAST_AOD_BG = "aod_background_theme"
+        private const val KEY_FAST_THEME_MODE = "theme_mode"
+        private const val KEY_FAST_ACCENT = "accent_swatch"
+    }
 }

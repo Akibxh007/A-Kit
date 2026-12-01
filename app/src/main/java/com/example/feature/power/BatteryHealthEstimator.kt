@@ -5,6 +5,11 @@ import android.content.SharedPreferences
 import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.compose.runtime.Immutable
+import com.example.core.safeFinite
+import com.example.core.safeGetFloat
+import com.example.core.safeGetInt
+import com.example.core.safeGetLong
+import com.example.core.safeGetString
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -75,17 +80,17 @@ class BatteryHealthEstimator(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    // Persisted values loaded into memory
-    private var persistedDesignCapacityMah: Int = prefs.getInt(KEY_DESIGN_CAPACITY_MAH, 0)
+    // Persisted values loaded into memory with ClassCastException safety
+    private var persistedDesignCapacityMah: Int = prefs.safeGetInt(KEY_DESIGN_CAPACITY_MAH, 0)
     private var persistedCalibratedFullMah: Double =
-        prefs.getFloat(KEY_CALIBRATED_FULL_MAH, 0f).toDouble()
+        prefs.safeGetFloat(KEY_CALIBRATED_FULL_MAH, 0f).toDouble().safeFinite(0.0)
     private var persistedHardwareFullMah: Double =
-        prefs.getFloat(KEY_HARDWARE_FULL_MAH, 0f).toDouble()
+        prefs.safeGetFloat(KEY_HARDWARE_FULL_MAH, 0f).toDouble().safeFinite(0.0)
     private var persistedHardwareSource: BatteryHealthSource? =
-        prefs.getString(KEY_HARDWARE_SOURCE, null)?.let { BatteryHealthSource.fromName(it) }
+        prefs.safeGetString(KEY_HARDWARE_SOURCE, null)?.let { BatteryHealthSource.fromName(it) }
             ?.takeIf { it == BatteryHealthSource.HARDWARE_SYSFS || it == BatteryHealthSource.HARDWARE_CHARGE_COUNTER }
-    private var calibrationSessions: Int = prefs.getInt(KEY_CALIBRATION_SESSIONS, 0)
-    private var lastCalibratedAtMs: Long = prefs.getLong(KEY_LAST_CALIBRATED_AT_MS, 0L)
+    private var calibrationSessions: Int = prefs.safeGetInt(KEY_CALIBRATION_SESSIONS, 0).coerceAtLeast(0)
+    private var lastCalibratedAtMs: Long = prefs.safeGetLong(KEY_LAST_CALIBRATED_AT_MS, 0L).coerceAtLeast(0L)
 
     // Cached sysfs probe so we don't hit disk every second
     private var lastSysfsProbeElapsedMs: Long = -SYSFS_PROBE_INTERVAL_MS
@@ -295,14 +300,15 @@ class BatteryHealthEstimator(context: Context) {
 
         // Normalize remaining charge by current battery percentage to obtain Full Charge Capacity
         val levelFraction = osLevelPercent / 100.0
-        var estimatedFullMah = remainingMah / levelFraction
+        if (levelFraction <= 0.0) return null
+        var estimatedFullMah = (remainingMah / levelFraction).safeFinite(0.0)
 
         // Dual-cell (2S) packs sometimes report a single cell's capacity (~50% of pack rating)
         if (effectiveDualCell && estimatedFullMah < safeDesignMah * 0.62) {
             estimatedFullMah *= 2.0
         }
 
-        return estimatedFullMah.takeIf { it in minValidMah..maxValidMah }
+        return estimatedFullMah.takeIf { it.isFinite() && it in minValidMah..maxValidMah }
     }
 
     private fun stabilizeHardwareCounterEstimate(
@@ -310,15 +316,16 @@ class BatteryHealthEstimator(context: Context) {
         minValidMah: Double,
         maxValidMah: Double,
     ): Double {
+        val safeFresh = freshMah.safeFinite(minValidMah)
         val previous = persistedHardwareFullMah
-        if (previous !in minValidMah..maxValidMah) {
-            return freshMah
+        if (!previous.isFinite() || previous <= 0.0 || previous !in minValidMah..maxValidMah) {
+            return safeFresh
         }
         // Smooth gently so ±1% integer OS level rounding never causes SoH to jump
         // as charge moves from 20% -> 59% -> 83%.
-        val deltaRatio = abs(freshMah - previous) / previous
+        val deltaRatio = (abs(safeFresh - previous) / previous).safeFinite(0.0)
         val alpha = if (deltaRatio > 0.06) 0.05 else 0.12
-        return (previous * (1.0 - alpha)) + (freshMah * alpha)
+        return ((previous * (1.0 - alpha)) + (safeFresh * alpha)).safeFinite(safeFresh)
     }
 
     private fun updateCoulombIntegrationCalibration(
@@ -461,8 +468,10 @@ class BatteryHealthEstimator(context: Context) {
         designMah: Int,
         source: BatteryHealthSource,
     ): BatteryHealthSnapshot {
+        val safeDesign = designMah.coerceAtLeast(1000)
         val clampedEstMah = estimatedFullMah.coerceAtLeast(500)
-        val healthPct = ((clampedEstMah.toDouble() / designMah.toDouble()) * 100.0)
+        val healthPct = ((clampedEstMah.toDouble() / safeDesign.toDouble()) * 100.0)
+            .safeFinite(100.0)
             .roundToInt()
             .coerceIn(40, 100)
         val activeDeltaPct = if (chargingSessionActive && anchorPercent >= 0) {
@@ -472,12 +481,12 @@ class BatteryHealthEstimator(context: Context) {
         }
         return BatteryHealthSnapshot(
             estimatedFullCapacityMah = clampedEstMah,
-            designCapacityMah = designMah,
+            designCapacityMah = safeDesign,
             healthPercent = healthPct,
             source = source,
             calibrationSessionCount = calibrationSessions,
             activeCalibrationDeltaPct = activeDeltaPct,
-            activeCalibrationDeltaMah = if (chargingSessionActive) accumulatedMah.roundToInt() else 0,
+            activeCalibrationDeltaMah = if (chargingSessionActive) accumulatedMah.safeFinite(0.0).roundToInt() else 0,
             isActivelyCalibrating = chargingSessionActive && source == BatteryHealthSource.BASELINE_PENDING_CALIBRATION,
             lastCalibratedAtMs = lastCalibratedAtMs,
         )

@@ -69,7 +69,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AppUiStyle
 import com.example.ui.components.LiquidGlassTokens
+import com.example.ui.components.akitSurface
+import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.RobotoCondensedFontFamily
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -95,6 +98,7 @@ fun AKitBottomNavigationBar(
     val destinations = AKitDestination.entries
     val selectedIndex = destinations.indexOf(currentDestination).coerceAtLeast(0)
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.45f
+    val uiStyle = LocalAKitDesign.current.uiStyle
     val accentColor = MaterialTheme.colorScheme.primary
     val cyanTint = LiquidGlassTokens.CyanRefraction
     val haptics = LocalHapticFeedback.current
@@ -104,22 +108,23 @@ fun AKitBottomNavigationBar(
     val currentSelectedIndexState by rememberUpdatedState(selectedIndex)
     val onSelectDestinationState by rememberUpdatedState(onSelectDestination)
 
-    val pillShape = RoundedCornerShape(50)
-    val glassBaseColor = if (isDarkTheme) {
-        Color(0xC412161C)
-    } else {
-        Color(0xDCF4F8FC)
+    val navContainerShape = when (uiStyle) {
+        AppUiStyle.CARBON_DESIGN -> RoundedCornerShape(3.dp)
+        AppUiStyle.FLUENT_DESIGN -> RoundedCornerShape(14.dp)
+        AppUiStyle.MATERIAL_UI -> RoundedCornerShape(16.dp)
+        AppUiStyle.APPLE_HIG -> RoundedCornerShape(22.dp)
+        else -> RoundedCornerShape(50)
     }
-    val topSpecularRim = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.28f)
-    } else {
-        Color.White.copy(alpha = 0.88f)
+    val pillShape = when (uiStyle) {
+        AppUiStyle.CARBON_DESIGN -> RoundedCornerShape(2.dp)
+        AppUiStyle.FLUENT_DESIGN -> RoundedCornerShape(10.dp)
+        AppUiStyle.MATERIAL_UI -> RoundedCornerShape(12.dp)
+        AppUiStyle.APPLE_HIG -> RoundedCornerShape(16.dp)
+        else -> RoundedCornerShape(50)
     }
-    val bottomSpecularRim = if (isDarkTheme) {
-        cyanTint.copy(alpha = 0.18f)
-    } else {
-        accentColor.copy(alpha = 0.22f)
-    }
+    val useRefractiveBlur = uiStyle == AppUiStyle.LIQUID_GLASS ||
+        uiStyle == AppUiStyle.GLASSMORPHISM ||
+        uiStyle == AppUiStyle.AURORA_UI
 
     Box(
         modifier = modifier
@@ -133,56 +138,86 @@ fun AKitBottomNavigationBar(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .height(68.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = 0.48f),
-                    spotColor = cyanTint.copy(alpha = 0.16f),
-                )
-                .clip(pillShape)
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            topSpecularRim,
-                            if (isDarkTheme) Color.White.copy(alpha = 0.08f) else accentColor.copy(alpha = 0.08f),
-                            bottomSpecularRim,
-                        ),
-                    ),
-                    shape = pillShape,
+                .then(
+                    if (uiStyle == AppUiStyle.LIQUID_GLASS) {
+                        Modifier
+                            .shadow(
+                                elevation = 18.dp,
+                                shape = navContainerShape,
+                                ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.54f else 0.18f),
+                                spotColor = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.14f),
+                            )
+                            .clip(navContainerShape)
+                            .border(
+                                width = 1.25.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = if (isDarkTheme) {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.44f),
+                                            Color.White.copy(alpha = 0.09f),
+                                            cyanTint.copy(alpha = 0.26f),
+                                        )
+                                    } else {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.96f),
+                                            accentColor.copy(alpha = 0.14f),
+                                            accentColor.copy(alpha = 0.28f),
+                                        )
+                                    },
+                                ),
+                                shape = navContainerShape,
+                            )
+                    } else {
+                        Modifier.akitSurface(
+                            shape = navContainerShape,
+                            selected = false,
+                            accentColor = accentColor,
+                            elevation = 10.dp,
+                            styleOverride = uiStyle,
+                            isPill = true,
+                            showAmbientGlow = uiStyle == AppUiStyle.AURORA_UI,
+                        )
+                    },
                 )
                 .testTag("akit_liquid_glass_bottom_nav_bar"),
         ) {
-            // Layer 1: Translucent Liquid Glass backdrop (Android 12+ blur applied ONLY to static nav backdrop)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(glassBaseColor)
-                    .then(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(18.dp)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = if (isDarkTheme) {
-                                listOf(
-                                    Color.White.copy(alpha = 0.12f),
-                                    Color(0x66121820),
-                                    cyanTint.copy(alpha = 0.07f),
-                                )
+            // Layer 1: Style-aware translucent backdrop (Android 12+ blur ONLY for glass/aurora nav bar)
+            if (useRefractiveBlur) {
+                val glassBaseColor = when (uiStyle) {
+                    AppUiStyle.LIQUID_GLASS -> if (isDarkTheme) Color(0x9E0E1722) else Color(0xCCF6FAFF)
+                    AppUiStyle.GLASSMORPHISM -> if (isDarkTheme) Color(0x88142130) else Color(0xB8FFFFFF)
+                    else -> if (isDarkTheme) Color(0xB4101628) else Color(0xD2F5F4FF)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(glassBaseColor)
+                        .then(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                Modifier.blur(if (uiStyle == AppUiStyle.GLASSMORPHISM) 22.dp else 18.dp)
                             } else {
-                                listOf(
-                                    Color.White.copy(alpha = 0.60f),
-                                    Color(0x55E2EDF5),
-                                    accentColor.copy(alpha = 0.07f),
-                                )
+                                Modifier
                             },
+                        )
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = if (isDarkTheme) {
+                                    listOf(
+                                        Color.White.copy(alpha = if (uiStyle == AppUiStyle.LIQUID_GLASS) 0.18f else 0.11f),
+                                        Color(0x44121820),
+                                        accentColor.copy(alpha = 0.09f),
+                                    )
+                                } else {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.72f),
+                                        Color(0x40E2EDF5),
+                                        accentColor.copy(alpha = 0.08f),
+                                    )
+                                },
+                            ),
                         ),
-                    ),
-            )
+                )
+            }
 
             // Layer 2: Interactive Gesture Surface + Luminous Magnifying Droplet + Tab Icons
             BoxWithConstraints(
@@ -305,10 +340,53 @@ fun AKitBottomNavigationBar(
                             }
                         },
                 ) {
-                    // Luminous Liquid Glass Magnifying Droplet / Lens Pill
+                    // Style-adapted Sliding Active Indicator / Liquid Glass Magnifying Droplet
                     val dropletOffsetX = (activeLensFraction * tabWidthPx).roundToInt()
                     val dropletScaleX = 1f + (0.09f * dragLiftProgress)
                     val dropletScaleY = 1f + (0.06f * dragLiftProgress)
+                    val indicatorFillBrush = when (uiStyle) {
+                        AppUiStyle.LIQUID_GLASS, AppUiStyle.GLASSMORPHISM, AppUiStyle.AURORA_UI -> Brush.verticalGradient(
+                            colors = if (isDarkTheme) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.18f + 0.10f * dragLiftProgress),
+                                    accentColor.copy(alpha = 0.26f + 0.12f * dragLiftProgress),
+                                    cyanTint.copy(alpha = 0.14f + 0.08f * dragLiftProgress),
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.90f),
+                                    accentColor.copy(alpha = 0.24f + 0.10f * dragLiftProgress),
+                                    cyanTint.copy(alpha = 0.14f + 0.08f * dragLiftProgress),
+                                )
+                            },
+                        )
+                        AppUiStyle.CARBON_DESIGN -> Brush.verticalGradient(
+                            listOf(
+                                accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                            ),
+                        )
+                        else -> Brush.verticalGradient(
+                            listOf(
+                                accentColor.copy(alpha = if (isDarkTheme) 0.22f + 0.08f * dragLiftProgress else 0.18f),
+                                accentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.12f),
+                            ),
+                        )
+                    }
+                    val indicatorRimBrush = when (uiStyle) {
+                        AppUiStyle.LIQUID_GLASS, AppUiStyle.GLASSMORPHISM, AppUiStyle.AURORA_UI -> Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDarkTheme) (0.42f + 0.24f * dragLiftProgress) else 0.96f),
+                                accentColor.copy(alpha = if (isDarkTheme) (0.42f + 0.26f * dragLiftProgress) else 0.48f),
+                            ),
+                        )
+                        else -> Brush.verticalGradient(
+                            listOf(
+                                accentColor.copy(alpha = if (isDarkTheme) 0.55f else 0.45f),
+                                accentColor.copy(alpha = if (isDarkTheme) 0.35f else 0.30f),
+                            ),
+                        )
+                    }
 
                     Box(
                         modifier = Modifier
@@ -321,37 +399,20 @@ fun AKitBottomNavigationBar(
                                 scaleY = dropletScaleY
                             }
                             .shadow(
-                                elevation = (4f + 8f * dragLiftProgress).dp,
+                                elevation = if (uiStyle == AppUiStyle.CARBON_DESIGN || uiStyle == AppUiStyle.APPLE_HIG) {
+                                    0.dp
+                                } else {
+                                    (4f + 8f * dragLiftProgress).dp
+                                },
                                 shape = pillShape,
-                                ambientColor = cyanTint.copy(alpha = 0.28f),
-                                spotColor = cyanTint.copy(alpha = 0.45f),
+                                ambientColor = accentColor.copy(alpha = 0.28f),
+                                spotColor = accentColor.copy(alpha = 0.42f),
                             )
                             .clip(pillShape)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = if (isDarkTheme) {
-                                        listOf(
-                                            Color.White.copy(alpha = 0.14f + 0.10f * dragLiftProgress),
-                                            cyanTint.copy(alpha = 0.24f + 0.12f * dragLiftProgress),
-                                            accentColor.copy(alpha = 0.14f + 0.08f * dragLiftProgress),
-                                        )
-                                    } else {
-                                        listOf(
-                                            Color.White.copy(alpha = 0.85f),
-                                            accentColor.copy(alpha = 0.22f + 0.10f * dragLiftProgress),
-                                            cyanTint.copy(alpha = 0.14f + 0.08f * dragLiftProgress),
-                                        )
-                                    },
-                                ),
-                            )
+                            .background(brush = indicatorFillBrush)
                             .border(
                                 width = (1f + 0.45f * dragLiftProgress).dp,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = if (isDarkTheme) (0.36f + 0.24f * dragLiftProgress) else 0.92f),
-                                        cyanTint.copy(alpha = if (isDarkTheme) (0.38f + 0.28f * dragLiftProgress) else 0.45f),
-                                    ),
-                                ),
+                                brush = indicatorRimBrush,
                                 shape = pillShape,
                             ),
                     )

@@ -66,13 +66,16 @@ fun ChargingPowerByLevelCard(
     currentWatts: Float,
     modifier: Modifier = Modifier,
 ) {
+    val safeCurrentWatts = if (currentWatts.isFinite()) currentWatts.coerceAtLeast(0f) else 0f
+    val maxBracketWatt = brackets.maxOfOrNull {
+        val avg = if (it.avgWatts.isFinite()) it.avgWatts else 0f
+        val peak = if (it.peakWatts.isFinite()) it.peakWatts else 0f
+        max(avg, peak)
+    } ?: 0f
     val maxWattScale = max(
         10f,
-        max(
-            brackets.maxOfOrNull { max(it.avgWatts, it.peakWatts) } ?: 0f,
-            currentWatts,
-        ) * 1.18f,
-    )
+        max(maxBracketWatt, safeCurrentWatts) * 1.18f,
+    ).coerceAtLeast(10f)
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
@@ -130,15 +133,17 @@ fun ChargingPowerByLevelCard(
 
             // Animated bar fractions
             val animatedFractions = brackets.map { b ->
-                val displayWatts = if (b.sampleCount > 0) {
+                val rawDisplay = if (b.sampleCount > 0) {
                     b.avgWatts
                 } else if (currentLevelPercent in b.minPercent..b.maxPercent) {
-                    currentWatts
+                    safeCurrentWatts
                 } else {
                     0f
                 }
+                val displayWatts = if (rawDisplay.isFinite()) rawDisplay.coerceAtLeast(0f) else 0f
+                val targetFrac = (displayWatts / maxWattScale).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
                 animateFloatAsState(
-                    targetValue = (displayWatts / maxWattScale).coerceIn(0f, 1f),
+                    targetValue = targetFrac,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessLow,
@@ -720,30 +725,33 @@ private fun smoothAndWindowSeries(
     maxPoints: Int,
     emaAlpha: Float,
 ): List<Float> {
-    if (raw.isEmpty()) return emptyList()
-    if (raw.size == 1) return raw
+    val clean = raw.filter { it.isFinite() }
+    if (clean.isEmpty()) return emptyList()
+    if (clean.size == 1) return clean
 
     // 1. Exponential Moving Average pass
-    val ema = ArrayList<Float>(raw.size)
-    var current = raw.first()
+    val ema = ArrayList<Float>(clean.size)
+    var current = clean.first()
     ema.add(current)
-    for (i in 1 until raw.size) {
-        current = emaAlpha * raw[i] + (1f - emaAlpha) * current
+    for (i in 1 until clean.size) {
+        current = (emaAlpha * clean[i] + (1f - emaAlpha) * current).let { if (it.isFinite()) it else current }
         ema.add(current)
     }
 
     // 2. Bucket-average downsampling if exceeding rolling window cap
-    if (ema.size <= maxPoints) return ema
+    val safeMaxPoints = maxPoints.coerceAtLeast(2)
+    if (ema.size <= safeMaxPoints) return ema
 
-    val bucketSize = ema.size.toFloat() / maxPoints
-    return List(maxPoints) { idx ->
+    val bucketSize = ema.size.toFloat() / safeMaxPoints
+    return List(safeMaxPoints) { idx ->
         val start = (idx * bucketSize).toInt().coerceIn(0, ema.lastIndex)
         val end = (((idx + 1) * bucketSize).toInt()).coerceIn(start + 1, ema.size)
         var sum = 0f
         for (j in start until end) {
             sum += ema[j]
         }
-        sum / (end - start)
+        val denom = (end - start).coerceAtLeast(1)
+        (sum / denom).let { if (it.isFinite()) it else 0f }
     }
 }
 

@@ -21,14 +21,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Install AndroidX SplashScreen before super.onCreate so cold start renders pure #000000 immediately
-        installSplashScreen()
+        runCatching { installSplashScreen() }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
 
         preferencesRepository = ThemePreferencesRepository(applicationContext)
-        pendingDropUrl = extractDropUrl(intent)
-        pendingOpenPowerTab = intent?.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false) == true
-        pendingOpenUpdateDialog = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false) == true
+        pendingDropUrl = runCatching { extractDropUrl(intent) }.getOrNull()
+        pendingOpenPowerTab = runCatching {
+            intent?.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false) == true
+        }.getOrDefault(false)
+        pendingOpenUpdateDialog = runCatching {
+            intent?.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false) == true
+        }.getOrDefault(false)
 
         // Render initial Compose frame immediately (< 150ms); all IO, DataStore, and service starts run async
         setContent {
@@ -47,21 +51,25 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractDropUrl(intent)?.let { url ->
-            pendingDropUrl = url
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false)) {
-            pendingOpenPowerTab = true
-        }
-        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false)) {
-            pendingOpenUpdateDialog = true
+        runCatching {
+            extractDropUrl(intent)?.let { url ->
+                pendingDropUrl = url
+            }
+            if (intent.getBooleanExtra(EXTRA_OPEN_POWER_TAB, false)) {
+                pendingOpenPowerTab = true
+            }
+            if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false)) {
+                pendingOpenUpdateDialog = true
+            }
         }
     }
 
     private fun extractDropUrl(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_VIEW) return null
         val raw = intent.dataString ?: return null
-        return if (DropUrlParser.parseQrPayload(raw) != null) raw else null
+        return runCatching {
+            if (DropUrlParser.parseQrPayload(raw) != null) raw else null
+        }.getOrNull()
     }
 
     companion object {

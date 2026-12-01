@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.data.AccentSwatch
+import com.example.data.AodBackgroundTheme
+import com.example.data.AppUiStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -27,6 +29,9 @@ import com.example.data.ThemeMode
 
 @Immutable
 data class AKitDesignTokens(
+    val uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    val aodBackgroundTheme: AodBackgroundTheme = AodBackgroundTheme.PURE_AMOLED_BLACK,
+    val isAmoledMode: Boolean = false,
     val gaugeStyle: GaugeStyle = GaugeStyle.MINIMAL_THIN_ARC,
     val floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
     val clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
@@ -191,6 +196,8 @@ private fun ColorScheme.withAccentSwatch(swatch: AccentSwatch, darkTheme: Boolea
 fun AKitTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
+    uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    aodBackgroundTheme: AodBackgroundTheme = AodBackgroundTheme.PURE_AMOLED_BLACK,
     gaugeStyle: GaugeStyle = GaugeStyle.MINIMAL_THIN_ARC,
     floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
     clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
@@ -244,6 +251,9 @@ fun AKitTheme(
     }
 
     val designTokens = AKitDesignTokens(
+        uiStyle = uiStyle,
+        aodBackgroundTheme = aodBackgroundTheme,
+        isAmoledMode = useAmoledSurface,
         gaugeStyle = gaugeStyle,
         floatingPillStyle = floatingPillStyle,
         clockNumberStyle = clockNumberStyle,

@@ -46,9 +46,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.graphics.Color
 import com.example.core.ServiceWatchdogWorker
 import com.example.data.AccentSwatch
+import com.example.data.AodBackgroundTheme
 import com.example.data.AppPreferences
+import com.example.data.AppUiStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -69,6 +72,7 @@ import com.example.feature.update.UpdateCheckWorker
 import com.example.feature.update.UpdateModalSheet
 import com.example.ui.components.AKitSplashOverlay
 import com.example.ui.components.AKitTopBar
+import com.example.ui.components.AkitStyleBackdrop
 import com.example.ui.components.SettingsModalSheet
 import com.example.ui.navigation.AKitBottomNavigationBar
 import com.example.ui.navigation.AKitDestination
@@ -94,7 +98,7 @@ class AKitAppViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = AppPreferences(),
+            initialValue = preferencesRepository.readCachedInitialPreferences(),
         )
 
     fun setThemeMode(mode: ThemeMode) {
@@ -106,6 +110,18 @@ class AKitAppViewModel(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setDynamicColor(enabled)
+        }
+    }
+
+    fun setUiStyle(style: AppUiStyle) {
+        viewModelScope.launch {
+            preferencesRepository.setUiStyle(style)
+        }
+    }
+
+    fun setAodBackgroundTheme(theme: AodBackgroundTheme) {
+        viewModelScope.launch {
+            preferencesRepository.setAodBackgroundTheme(theme)
         }
     }
 
@@ -428,6 +444,8 @@ fun AKitApp(
     AKitTheme(
         themeMode = preferences.themeMode,
         dynamicColor = preferences.dynamicColor,
+        uiStyle = preferences.uiStyle,
+        aodBackgroundTheme = preferences.aodBackgroundTheme,
         gaugeStyle = preferences.gaugeStyle,
         floatingPillStyle = preferences.floatingPillStyle,
         clockNumberStyle = preferences.clockNumberStyle,
@@ -436,6 +454,13 @@ fun AKitApp(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useNavigationRail = maxWidth >= 840.dp
+
+            // Reactive style-aware full-screen backdrop (Liquid Glass ambient mesh, Aurora, Neumorphic flat canvas, etc.)
+            AkitStyleBackdrop(
+                style = preferences.uiStyle,
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxSize(),
+            )
 
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavigationRail) {
@@ -447,7 +472,7 @@ fun AKitApp(
 
                 Scaffold(
                     modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         AKitTopBar(
@@ -534,6 +559,7 @@ fun AKitApp(
                     updateState = updateState,
                     onSelectThemeMode = appViewModel::setThemeMode,
                     onToggleDynamicColor = appViewModel::setDynamicColor,
+                    onSelectUiStyle = appViewModel::setUiStyle,
                     onToggleAutoLaunchAod = appViewModel::setAutoLaunchAodOnPlugIn,
                     onSelectStartupTab = appViewModel::setDefaultStartupTab,
                     onCheckForUpdates = { appViewModel.checkForUpdates(silent = false) },

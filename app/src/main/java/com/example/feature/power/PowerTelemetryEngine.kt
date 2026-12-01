@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.example.core.safeFinite
 import com.example.data.AccentSwatch
 import com.example.data.AppPreferences
 import com.example.data.ClockNumberStyle
@@ -173,7 +174,16 @@ object PowerTelemetryEngine {
             }
         }
 
-        val sticky = app.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val sticky = runCatching {
+            ContextCompat.registerReceiver(
+                app,
+                batteryReceiver,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.getOrElse {
+            runCatching { app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+        }
         if (sticky != null) {
             lastIntent = sticky
             val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
@@ -368,12 +378,18 @@ object PowerTelemetryEngine {
     }
 
     private fun processReading(intent: Intent, recordSample: Boolean) {
+        runCatching {
+            processReadingInternal(intent, recordSample)
+        }
+    }
+
+    private fun processReadingInternal(intent: Intent, recordSample: Boolean) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-        val percent = if (level >= 0 && scale > 0) ((level * 100) / scale).coerceIn(0, 100) else 0
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val percent = if (level >= 0) ((level * 100) / scale).coerceIn(0, 100) else 0
 
         val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
-        val tempC = tempTenths / 10f
+        val tempC = (tempTenths / 10f).safeFinite(25f).coerceIn(-40f, 120f)
 
         val rawVoltageExtra = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
         val normalizedVoltageMv = when {
@@ -465,14 +481,16 @@ object PowerTelemetryEngine {
 
         // Keep displayed voltage strictly as actual single-cell battery voltage (e.g. 3.98 V).
         // Apply the 2x multiplier ONLY to charging current & wattage when Dual-Cell (2S) is enabled.
-        val effectiveVoltageMv = normalizedVoltageMv
+        val effectiveVoltageMv = normalizedVoltageMv.coerceIn(0, 20_000)
         val chargeCurrentMultiplier = if (effectiveDualCell && isCharging) 2f else 1f
-        val calibratedAbsMaFloat = absMaFloat * chargeCurrentMultiplier
+        val calibratedAbsMaFloat = (absMaFloat * chargeCurrentMultiplier).safeFinite(0f).coerceIn(0f, 50_000f)
         val calibratedAbsMaInt = calibratedAbsMaFloat.roundToInt()
         val signedMa = if (isCharging) calibratedAbsMaInt else -calibratedAbsMaInt
 
         // Accurate real-time wattage: Single-Cell Voltage (V) * Calibrated Current (A)
-        val watts = (effectiveVoltageMv / 1000f) * (calibratedAbsMaFloat / 1000f)
+        val watts = ((effectiveVoltageMv / 1000f) * (calibratedAbsMaFloat / 1000f))
+            .safeFinite(0f)
+            .coerceIn(0f, 300f)
 
         val now = System.currentTimeMillis()
 
@@ -638,39 +656,52 @@ object PowerTelemetryEngine {
         effectiveDualCell: Boolean,
         nowMs: Long,
     ): Float {
-        if (osPercent >= 100 && isCharging) {
+        val safeOsPercent = osPercent.coerceIn(0, 100)
+        val safeFullMah = effectiveFullMah.safeFinite(5000f).coerceAtLeast(1000f)
+
+        if (safeOsPercent >= 100) {
             lastOsLevelPercent = 100
-            smoothExactPercent = 100.00f
+            smoothExactPercent = if (isCharging) {
+                100.00f
+            } else {
+                // At 100% unplugged, never create an inverted [100f, 99.99f] range
+                val dtMs = if (lastIntegrationMs > 0L) (nowMs - lastIntegrationMs).coerceIn(0L, 15_000L) else 0L
+                val dtHours = dtMs / 3_600_000f
+                val netMa = if (calibratedAbsMaFloat >= 1f) calibratedAbsMaFloat else 0f
+                val delta = ((netMa * dtHours / safeFullMah) * 100f).safeFinite(0f)
+                val base = if (smoothExactPercent in 99.01f..100.00f) smoothExactPercent else 100.00f
+                (base - delta).safeFinite(100f).coerceIn(99.01f, 100.00f)
+            }
             lastIntegrationMs = nowMs
-            return 100.00f
+            return smoothExactPercent
         }
-        if (osPercent <= 0) {
+        if (safeOsPercent <= 0) {
             lastOsLevelPercent = 0
             smoothExactPercent = 0.00f
             lastIntegrationMs = nowMs
             return 0.00f
         }
 
-        if (lastOsLevelPercent == -1 || lastIntegrationMs == 0L) {
+        if (lastOsLevelPercent == -1 || lastIntegrationMs == 0L || !smoothExactPercent.isFinite()) {
             val initialFrac = estimateFractionalOffsetFromCoulomb(
-                osPercent = osPercent,
+                osPercent = safeOsPercent,
                 chargeCounterUah = chargeCounterUah,
-                effectiveFullMah = effectiveFullMah,
+                effectiveFullMah = safeFullMah,
                 effectiveDualCell = effectiveDualCell,
-            )
-            lastOsLevelPercent = osPercent
-            smoothExactPercent = (osPercent + initialFrac).coerceIn(0f, 99.99f)
+            ).safeFinite(0.35f).coerceIn(0f, 0.99f)
+            lastOsLevelPercent = safeOsPercent
+            smoothExactPercent = (safeOsPercent + initialFrac).coerceIn(0f, 99.99f)
             lastIntegrationMs = nowMs
             return smoothExactPercent
         }
 
-        if (osPercent != lastOsLevelPercent) {
-            val steppedUp = osPercent > lastOsLevelPercent
-            lastOsLevelPercent = osPercent
+        if (safeOsPercent != lastOsLevelPercent) {
+            val steppedUp = safeOsPercent > lastOsLevelPercent
+            lastOsLevelPercent = safeOsPercent
             smoothExactPercent = if (steppedUp) {
-                osPercent.toFloat() + 0.01f
+                (safeOsPercent.toFloat() + 0.01f).coerceAtMost(99.99f)
             } else {
-                (osPercent.toFloat() + 0.96f).coerceAtMost(99.99f)
+                (safeOsPercent.toFloat() + 0.96f).coerceAtMost(99.99f)
             }
             lastIntegrationMs = nowMs
             return smoothExactPercent
@@ -678,19 +709,19 @@ object PowerTelemetryEngine {
 
         val dtMs = (nowMs - lastIntegrationMs).coerceIn(0L, 15_000L)
         lastIntegrationMs = nowMs
-        if (dtMs <= 0L) return smoothExactPercent
+        if (dtMs <= 0L) return smoothExactPercent.safeFinite(safeOsPercent.toFloat()).coerceIn(0f, 100f)
 
         val dtHours = dtMs / 3_600_000f
         val netCurrentMa = if (calibratedAbsMaFloat > 20f) calibratedAbsMaFloat else if (isCharging) 350f else 180f
-        val deltaPct = (netCurrentMa * dtHours / effectiveFullMah) * 100f
+        val deltaPct = ((netCurrentMa * dtHours / safeFullMah) * 100f).safeFinite(0f).coerceIn(0f, 1f)
 
-        val lowerBound = osPercent.toFloat()
-        val upperBound = (osPercent + 0.99f).coerceAtMost(99.99f)
+        val lowerBound = safeOsPercent.toFloat().coerceIn(0f, 99.0f)
+        val upperBound = (safeOsPercent + 0.99f).coerceIn(lowerBound, 99.99f)
 
         smoothExactPercent = if (isCharging) {
-            (smoothExactPercent + deltaPct).coerceIn(lowerBound, upperBound)
+            (smoothExactPercent + deltaPct).safeFinite(lowerBound).coerceIn(lowerBound, upperBound)
         } else {
-            (smoothExactPercent - deltaPct).coerceIn(lowerBound, upperBound)
+            (smoothExactPercent - deltaPct).safeFinite(lowerBound).coerceIn(lowerBound, upperBound)
         }
         return smoothExactPercent
     }
@@ -701,17 +732,18 @@ object PowerTelemetryEngine {
         effectiveFullMah: Float,
         effectiveDualCell: Boolean,
     ): Float {
-        if (chargeCounterUah == null || effectiveFullMah <= 0f) return 0.42f
+        val safeFull = effectiveFullMah.safeFinite(5000f)
+        if (chargeCounterUah == null || safeFull <= 100f) return 0.42f
         val rawMah = chargeCounterUah / 1000f
-        val adjustedMah = if (effectiveDualCell && rawMah < effectiveFullMah * 0.62f) rawMah * 2f else rawMah
-        val rawPct = (adjustedMah / effectiveFullMah) * 100f
+        val adjustedMah = if (effectiveDualCell && rawMah < safeFull * 0.62f) rawMah * 2f else rawMah
+        val rawPct = ((adjustedMah / safeFull) * 100f).safeFinite(osPercent.toFloat())
         val diff = rawPct - osPercent
-        return if (diff in 0.0f..0.99f) diff else 0.35f
+        return if (diff.isFinite() && diff in 0.0f..0.99f) diff else 0.35f
     }
 
     /**
      * Computes remaining charge/discharge time using pack Watt-Hours (Wh = mAh/1000 * 3.85V)
-     * divided by actual net charging wattage (W), avoiding any double-counting of the 2x multiplier.
+     * divided by actual net charging wattage (W), safely guarded against 100% full, 0 mA, and NaN.
      */
     private fun computeTimeEstimate(
         bm: BatteryManager?,
@@ -722,21 +754,39 @@ object PowerTelemetryEngine {
         calibratedAbsMaFloat: Float,
         effectiveFullMah: Float,
     ): Pair<String, String> {
-        val packEnergyWh = (effectiveFullMah / 1000f) * NOMINAL_CELL_VOLTAGE_V
+        val safePercent = osPercent.coerceIn(0, 100)
+        val safeExact = exactPercent.safeFinite(safePercent.toFloat()).coerceIn(0f, 100f)
+        val safeWatts = watts.safeFinite(0f).coerceAtLeast(0f)
+        val safeMa = calibratedAbsMaFloat.safeFinite(0f).coerceAtLeast(0f)
+        val safeFullMah = effectiveFullMah.safeFinite(5000f).coerceAtLeast(1000f)
+        val packEnergyWh = (safeFullMah / 1000f) * NOMINAL_CELL_VOLTAGE_V
 
         if (isCharging) {
-            if (osPercent >= 100) return "Fully Charged" to "Full"
+            if (safePercent >= 100 || (100f - safeExact) <= 0.01f) {
+                return "Fully Charged" to "Full"
+            }
 
-            val totalMinutes = if (watts >= 1.2f) {
-                val remainingFraction = ((100f - exactPercent).coerceAtLeast(0.5f)) / 100f
+            if (safeMa < 1f && safeWatts < 0.05f) {
+                val osMillis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    runCatching { bm?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
+                } else {
+                    -1L
+                }
+                if (osMillis <= 60_000L) {
+                    return "Trickle / Idle" to "--"
+                }
+            }
+
+            val totalMinutes = if (safeWatts >= 1.2f) {
+                val remainingFraction = ((100f - safeExact).coerceAtLeast(0.5f)) / 100f
                 val remainingWh = packEnergyWh * remainingFraction
-                // Gentle lithium-ion CV taper factor above 80%
                 val taperFactor = when {
-                    osPercent >= 90 -> 1.22f
-                    osPercent >= 80 -> 1.12f
+                    safePercent >= 90 -> 1.22f
+                    safePercent >= 80 -> 1.12f
                     else -> 1.03f
                 }
-                ((remainingWh / watts) * 60f * taperFactor).roundToInt().coerceIn(1, 999)
+                val rawMins = ((remainingWh / safeWatts) * 60f * taperFactor).safeFinite(60f)
+                rawMins.roundToInt().coerceIn(1, 999)
             } else {
                 val osMillis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     runCatching { bm?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
@@ -746,9 +796,10 @@ object PowerTelemetryEngine {
                 if (osMillis > 60_000L) {
                     (osMillis / 60_000L).toInt().coerceIn(1, 999)
                 } else {
-                    val netMa = calibratedAbsMaFloat.coerceAtLeast(200f)
-                    val remainingMah = effectiveFullMah * ((100f - exactPercent).coerceAtLeast(0.5f) / 100f)
-                    ((remainingMah / netMa) * 60f * 1.05f).roundToInt().coerceIn(1, 999)
+                    val netMa = safeMa.coerceAtLeast(200f)
+                    val remainingMah = safeFullMah * ((100f - safeExact).coerceAtLeast(0.5f) / 100f)
+                    val rawMins = ((remainingMah / netMa) * 60f * 1.05f).safeFinite(60f)
+                    rawMins.roundToInt().coerceIn(1, 999)
                 }
             }
 
@@ -761,14 +812,17 @@ object PowerTelemetryEngine {
             }
             return "$shortStr Estimate" to shortStr
         } else {
-            val remainingFraction = (exactPercent.coerceAtLeast(1f)) / 100f
-            val totalMinutes = if (watts >= 0.4f) {
+            if (safePercent <= 0) return "Battery Critical" to "--"
+            if (safeMa < 1f && safeWatts < 0.05f) return "Standby Idle" to "--"
+
+            val remainingFraction = (safeExact.coerceAtLeast(1f)) / 100f
+            val totalMinutes = if (safeWatts >= 0.4f) {
                 val remainingWh = packEnergyWh * remainingFraction
-                ((remainingWh / watts) * 60f).roundToInt().coerceIn(5, 72 * 60)
+                ((remainingWh / safeWatts) * 60f).safeFinite(240f).roundToInt().coerceIn(5, 72 * 60)
             } else {
-                val drawMa = calibratedAbsMaFloat.coerceAtLeast(160f)
-                val remainingMah = effectiveFullMah * remainingFraction
-                ((remainingMah / drawMa) * 60f).roundToInt().coerceIn(5, 72 * 60)
+                val drawMa = safeMa.coerceAtLeast(160f)
+                val remainingMah = safeFullMah * remainingFraction
+                ((remainingMah / drawMa) * 60f).safeFinite(240f).roundToInt().coerceIn(5, 72 * 60)
             }
             val hours = totalMinutes / 60
             val mins = totalMinutes % 60

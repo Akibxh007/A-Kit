@@ -64,12 +64,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AccentSwatch
+import com.example.data.AodBackgroundTheme
 import com.example.data.AodMediaVisibilityMode
 import com.example.data.AppPreferences
+import com.example.data.AppUiStyle
 import com.example.data.BatteryDetailsCardStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
+import com.example.feature.aod.AodAnimatedBackground
 import com.example.feature.aod.AodBatteryDetailsRow
 import com.example.feature.aod.AodClockDisplay
 import com.example.feature.aod.AodMediaControlsBar
@@ -78,6 +81,7 @@ import com.example.feature.aod.AodNotificationBadge
 import com.example.feature.aod.AodNotificationBridgeService
 import com.example.feature.aod.AodNotificationIconsRow
 import com.example.feature.aod.AodSpeedometerGauge
+import com.example.feature.aod.MiniAodBackgroundPreview
 import com.example.feature.aod.MiniGaugeStyleThumbnail
 import com.example.feature.aod.ResolvedAodMetric
 import com.example.feature.aod.StyledClockDigitsText
@@ -92,6 +96,7 @@ import com.example.feature.power.PowerTelemetryState
 import com.example.feature.power.PowerViewModel
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.UiStylePreviewCard
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
@@ -281,6 +286,97 @@ fun DesignScreen(
                     .widthIn(max = 640.dp)
                     .fillMaxWidth(),
             )
+        }
+
+        // 2B. App-Wide UI Design Style Picker (11 Live Switchable Design Languages)
+        item(key = "design_app_ui_style_header") {
+            SectionHeader(
+                title = "App UI Style",
+                badgeText = "11 STYLES",
+                modifier = Modifier.widthIn(max = 640.dp),
+            )
+        }
+
+        item(key = "design_app_ui_style_row") {
+            LazyRow(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .testTag("design_ui_style_picker_row"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                    UiStylePreviewCard(
+                        style = style,
+                        selected = preferences.uiStyle == style,
+                        accentColor = previewAccent,
+                        onClick = { onUpdatePreferences { it.copy(uiStyle = style) } },
+                    )
+                }
+            }
+        }
+
+        // 2C. Dynamic Charging AOD Background Theme Picker (15 Animated Canvas Themes)
+        item(key = "design_aod_bg_header") {
+            SectionHeader(
+                title = "AOD Background Theme",
+                badgeText = "15 THEMES",
+                modifier = Modifier.widthIn(max = 640.dp),
+            )
+        }
+
+        item(key = "design_aod_bg_row") {
+            LazyRow(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .testTag("design_aod_bg_picker_row"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(AodBackgroundTheme.entries, key = { it.storageKey }) { bgTheme ->
+                    val selected = preferences.aodBackgroundTheme == bgTheme
+                    VisualStylePickerCard(
+                        title = bgTheme.label,
+                        subtitle = bgTheme.subtitle,
+                        selected = selected,
+                        accentColor = previewAccent,
+                        onClick = { onUpdatePreferences { it.copy(aodBackgroundTheme = bgTheme) } },
+                        testTagName = "aod_bg_theme_${bgTheme.storageKey}",
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.Black),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MiniAodBackgroundPreview(
+                                theme = bgTheme,
+                                accentColor = previewAccent,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "12:45",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                    ),
+                                    color = Color.White,
+                                )
+                                Text(
+                                    text = if (bgTheme == AodBackgroundTheme.PURE_AMOLED_BLACK) "OLED 0%" else "74.20%",
+                                    style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                    color = previewAccent,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // 3. Clock Style Picker (9 Styles: Off + 8 distinct typography styles)
@@ -708,15 +804,28 @@ private fun LivePhoneMockupPreview(
             .width(238.dp)
             .testTag("design_live_preview_box"),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .padding(7.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color.Black)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .background(Color.Black),
         ) {
+            AodAnimatedBackground(
+                theme = preferences.aodBackgroundTheme,
+                accentColor = accentColor,
+                chargingSpeedMultiplier = (0.85f + abs(previewWatts) / 22f).coerceIn(0.75f, 2.2f),
+                compactMode = true,
+                powerSavingSlowAnim = preferences.powerSavingMode,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             // Punch-hole camera / speaker cutout
             Box(
                 modifier = Modifier
@@ -881,6 +990,7 @@ private fun LivePhoneMockupPreview(
                 } else {
                     Spacer(modifier = Modifier.size(22.dp))
                 }
+            }
             }
         }
     }

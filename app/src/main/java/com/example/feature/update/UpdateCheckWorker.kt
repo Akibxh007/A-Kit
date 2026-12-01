@@ -19,6 +19,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.BuildConfig
 import com.example.MainActivity
+import com.example.core.safeGetString
 import java.util.concurrent.TimeUnit
 
 /**
@@ -38,7 +39,7 @@ class UpdateCheckWorker(
         if (result is AppUpdateManager.CheckResult.UpdateAvailable) {
             val release = result.release
             val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val lastNotifiedTag = prefs.getString(KEY_LAST_NOTIFIED_TAG, null)
+            val lastNotifiedTag = prefs.safeGetString(KEY_LAST_NOTIFIED_TAG, null)
 
             if (release.tagName != lastNotifiedTag) {
                 val posted = postMinimalUpdateNotification(applicationContext, release.tagName)

@@ -124,7 +124,9 @@ fun AodSpeedometerGauge(
     animateFromZeroOnLaunch: Boolean = false,
     sweepReady: Boolean = true,
 ) {
-    val clampedBrightness = brightnessAlpha.coerceIn(0.20f, 1.0f)
+    val safeLevelPercent = if (levelPercent.isFinite()) levelPercent.coerceIn(0f, 100f) else 0f
+    val safeWattage = if (wattage.isFinite()) wattage.coerceIn(-300f, 300f) else 0f
+    val clampedBrightness = (if (brightnessAlpha.isFinite()) brightnessAlpha else 1.0f).coerceIn(0.20f, 1.0f)
 
     var hasEntered by remember { mutableStateOf(!animateFromZeroOnLaunch) }
     LaunchedEffect(animateFromZeroOnLaunch, sweepReady) {
@@ -133,7 +135,7 @@ fun AodSpeedometerGauge(
         }
     }
 
-    val liveTargetProgress = (levelPercent / 100f).coerceIn(0.01f, 1f)
+    val liveTargetProgress = (safeLevelPercent / 100f).coerceIn(0.01f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = if (hasEntered) liveTargetProgress else 0f,
         animationSpec = if (animateFromZeroOnLaunch) {
@@ -200,12 +202,12 @@ fun AodSpeedometerGauge(
     }
     val numberFontFamily = clockFontFamilyFor(effectiveFontStyle)
 
-    val formattedExact = String.format(Locale.US, "%.2f", levelPercent.coerceIn(0f, 100f))
+    val formattedExact = String.format(Locale.US, "%.2f", safeLevelPercent)
     val integerPart = formattedExact.substringBefore(".")
     val decimalPart = "." + formattedExact.substringAfter(".")
 
     val powerReadoutValue = if (showWattsInsteadOfMa) {
-        String.format(Locale.US, "%.1f", abs(wattage))
+        String.format(Locale.US, "%.1f", abs(safeWattage))
     } else {
         "${abs(currentNowMa)}"
     }
@@ -213,7 +215,7 @@ fun AodSpeedometerGauge(
 
     val (resolvedTierLabel, speedTier) = resolveChargingSpeedBadge(
         isCharging = isCharging,
-        watts = wattage,
+        watts = safeWattage,
     )
     val effectiveStatusBadgeText = statusBadgeText ?: resolvedTierLabel
 
@@ -232,12 +234,12 @@ fun AodSpeedometerGauge(
     }
     val subLineText = if (percentagePrimaryDisplay) {
         if (showWattsInsteadOfMa) {
-            String.format(Locale.US, "%s%.1f W", if (isCharging) "+" else "-", abs(wattage))
+            String.format(Locale.US, "%s%.1f W", if (isCharging) "+" else "-", abs(safeWattage))
         } else {
             "${if (currentNowMa >= 0) "+" else ""}$currentNowMa mA"
         }
     } else {
-        String.format(Locale.US, "%.2f%%", levelPercent.coerceIn(0f, 100f))
+        String.format(Locale.US, "%.2f%%", safeLevelPercent)
     }
 
     // Special horizontal layout for Vertical Battery Pill so percentage sits cleanly beside the liquid capsule
@@ -637,16 +639,22 @@ private fun DrawScope.drawGaugeCanvasStyle(
     phase: Float,
     compactMode: Boolean,
 ) {
+    if (size.width <= 4f || size.height <= 4f) return
+    val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val safePhase = if (phase.isFinite()) phase else 0f
     val center = Offset(size.width / 2f, size.height / 2f)
     val startAngle = 135f
     val totalSweep = 270f
-    val activeSweep = totalSweep * progress
+    val activeSweep = (totalSweep * safeProgress).coerceIn(0f, totalSweep)
 
     when (style) {
         GaugeStyle.MINIMAL_THIN_ARC -> {
             val strokePx = if (compactMode) 4.dp.toPx() else 9.dp.toPx()
             val inset = strokePx + if (compactMode) 3.dp.toPx() else 6.dp.toPx()
-            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val arcSize = Size(
+                (size.width - inset * 2f).coerceAtLeast(4f),
+                (size.height - inset * 2f).coerceAtLeast(4f),
+            )
             val topLeft = Offset(inset, inset)
 
             drawArc(trackColor, startAngle, totalSweep, false, topLeft, arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
@@ -1026,10 +1034,13 @@ private fun DrawScope.drawGaugeCanvasStyle(
             // Thick inner glowing progress arc
             val arcStroke = if (compactMode) 5.5.dp.toPx() else 12.5.dp.toPx()
             val innerInset = outerInset + (if (compactMode) 6.5.dp.toPx() else 15.dp.toPx())
-            val arcSize = Size(size.width - innerInset * 2f, size.height - innerInset * 2f)
+            val arcSize = Size(
+                (size.width - innerInset * 2f).coerceAtLeast(4f),
+                (size.height - innerInset * 2f).coerceAtLeast(4f),
+            )
             val arcTopLeft = Offset(innerInset, innerInset)
             val arcStart = -90f
-            val sweepDeg = 360f * progress
+            val sweepDeg = (360f * safeProgress).coerceIn(0f, 360f)
 
             drawArc(
                 color = innerTrackColor,
@@ -1112,7 +1123,7 @@ private fun DrawScope.drawGaugeCanvasStyle(
                 .coerceAtLeast(10f)
             val waveCycles = 12f
             val totalSteps = if (compactMode) 144 else 260
-            val activeSteps = (totalSteps * progress).roundToInt().coerceIn(2, totalSteps)
+            val activeSteps = (totalSteps * safeProgress).roundToInt().coerceIn(2, totalSteps)
             val darkTealTrack = lerp(Color(0xFF0A242B), accent, 0.22f).copy(alpha = 0.72f)
             val brightStrandColor = lerp(accent, Color.White, 0.24f)
 
@@ -1121,7 +1132,7 @@ private fun DrawScope.drawGaugeCanvasStyle(
                     for (i in 0..stepCount) {
                         val frac = i.toFloat() / totalSteps
                         val theta = -PI / 2.0 + frac * 2.0 * PI
-                        val wave = sin(waveCycles * (frac * 2.0 * PI) + phase + phaseShift).toFloat()
+                        val wave = sin(waveCycles * (frac * 2.0 * PI) + safePhase + phaseShift).toFloat()
                         val r = baseRadius + amp * wave
                         val x = center.x + (r * cos(theta)).toFloat()
                         val y = center.y + (r * sin(theta)).toFloat()

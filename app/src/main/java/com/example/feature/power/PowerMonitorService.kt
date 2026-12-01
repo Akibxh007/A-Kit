@@ -37,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.data.AccentSwatch
 import com.example.data.FloatingPillStyle
@@ -141,10 +142,13 @@ class PowerMonitorService : Service() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(powerConnectionReceiver, powerFilter, Context.RECEIVER_EXPORTED)
-        } else {
-            registerReceiver(powerConnectionReceiver, powerFilter)
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                powerConnectionReceiver,
+                powerFilter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
 
         // Hydrate Design Studio & Auto-Launch AOD preferences directly from DataStore so
@@ -225,21 +229,28 @@ class PowerMonitorService : Service() {
 
     private fun startForegroundSafely(state: PowerTelemetryState) {
         val notification = buildOngoingNotification(state, autoLaunchAodEnabled)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceCompat.startForeground(
-                this,
-                ONGOING_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(ONGOING_NOTIFICATION_ID, notification)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceCompat.startForeground(
+                    this,
+                    ONGOING_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(ONGOING_NOTIFICATION_ID, notification)
+            }
+        }.onFailure {
+            shouldStayPersistent = false
+            runCatching { stopSelf() }
         }
     }
 
     private fun updateForegroundNotification(state: PowerTelemetryState, autoAod: Boolean) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        nm.notify(ONGOING_NOTIFICATION_ID, buildOngoingNotification(state, autoAod))
+        runCatching {
+            nm.notify(ONGOING_NOTIFICATION_ID, buildOngoingNotification(state, autoAod))
+        }
     }
 
     private fun buildOngoingNotification(state: PowerTelemetryState, autoAod: Boolean): Notification {

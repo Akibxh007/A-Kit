@@ -42,10 +42,9 @@ class PowerPreferencesStore(private val context: Context) {
     }
 
     val settingsFlow: Flow<PowerSettings> = context.powerSuiteDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
+        .catch { emit(emptyPreferences()) }
         .map { p ->
+            val rawOpacity = p[Keys.HUD_OPACITY]?.takeIf { it.isFinite() } ?: 0.88f
             PowerSettings(
                 tempUnit = TempUnit.fromKey(p[Keys.TEMP_UNIT]),
                 dualCellMode = if (p[Keys.DUAL_CELL_USER_OVERRIDDEN] == true) {
@@ -54,9 +53,10 @@ class PowerPreferencesStore(private val context: Context) {
                     false
                 },
                 dualCellUserOverridden = p[Keys.DUAL_CELL_USER_OVERRIDDEN] ?: false,
-                designCapacityMah = p[Keys.DESIGN_CAPACITY_MAH] ?: detectHardwareDesignCapacity(context),
+                designCapacityMah = (p[Keys.DESIGN_CAPACITY_MAH] ?: detectHardwareDesignCapacity(context))
+                    .coerceIn(1000, 20000),
                 hudEnabled = p[Keys.HUD_ENABLED] ?: false,
-                hudOpacity = (p[Keys.HUD_OPACITY] ?: 0.88f).coerceIn(0.4f, 1.0f),
+                hudOpacity = rawOpacity.coerceIn(0.4f, 1.0f),
                 hudAccent = PowerAccentPreset.fromKey(p[Keys.HUD_ACCENT]),
                 aodStyle = AodVisualStyle.fromKey(p[Keys.AOD_STYLE]),
                 aodAccent = PowerAccentPreset.fromKey(p[Keys.AOD_ACCENT]),
@@ -70,15 +70,11 @@ class PowerPreferencesStore(private val context: Context) {
         }
 
     val sessionHistoryFlow: Flow<List<ChargingSessionRecord>> = context.powerSuiteDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
+        .catch { emit(emptyPreferences()) }
         .map { p -> decodeSessions(p[Keys.SESSION_HISTORY_RAW].orEmpty()) }
 
     val bracketStatsFlow: Flow<List<LevelBracketStat>> = context.powerSuiteDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
+        .catch { emit(emptyPreferences()) }
         .map { p -> decodeBrackets(p[Keys.BRACKET_STATS_RAW].orEmpty()) }
 
     suspend fun updateSettings(transform: (PowerSettings) -> PowerSettings) {
@@ -171,9 +167,9 @@ class PowerPreferencesStore(private val context: Context) {
                     endedAtMs = parts[2].toLong(),
                     startPercent = parts[3].toInt(),
                     endPercent = parts[4].toInt(),
-                    peakWatts = parts[5].toFloat(),
-                    avgWatts = parts[6].toFloat(),
-                    maxTempCelsius = parts[7].toFloat(),
+                    peakWatts = parts[5].toFloat().takeIf { it.isFinite() } ?: 0f,
+                    avgWatts = parts[6].toFloat().takeIf { it.isFinite() } ?: 0f,
+                    maxTempCelsius = parts[7].toFloat().takeIf { it.isFinite() } ?: 25f,
                     isDualCell = parts[8].toBoolean(),
                 )
             }.getOrNull()
@@ -192,7 +188,10 @@ class PowerPreferencesStore(private val context: Context) {
             val p = line.split("|")
             if (p.size < 4) return@mapNotNull null
             runCatching {
-                p[0] to Triple(p[1].toFloat(), p[2].toFloat(), p[3].toInt())
+                val avg = p[1].toFloat().takeIf { it.isFinite() } ?: 0f
+                val peak = p[2].toFloat().takeIf { it.isFinite() } ?: 0f
+                val count = p[3].toInt().coerceAtLeast(0)
+                p[0] to Triple(avg, peak, count)
             }.getOrNull()
         }.toMap()
         return defaults.map { base ->

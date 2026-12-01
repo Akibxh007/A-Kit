@@ -192,9 +192,11 @@ class DropViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             refreshNetwork()
             runCatching {
-                getApplication<Application>().registerReceiver(
+                androidx.core.content.ContextCompat.registerReceiver(
+                    getApplication(),
                     wifiStateReceiver,
                     IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
                 )
             }
             runCatching {

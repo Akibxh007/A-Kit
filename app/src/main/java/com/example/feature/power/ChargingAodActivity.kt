@@ -142,10 +142,13 @@ class ChargingAodActivity : ComponentActivity() {
             addAction(ACTION_DISMISS_AOD)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(dismissReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(dismissReceiver, filter)
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                dismissReceiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
 
         setContent {
@@ -154,6 +157,8 @@ class ChargingAodActivity : ComponentActivity() {
             AKitTheme(
                 themeMode = ThemeMode.AMOLED,
                 dynamicColor = false,
+                uiStyle = prefs.uiStyle,
+                aodBackgroundTheme = prefs.aodBackgroundTheme,
                 gaugeStyle = prefs.gaugeStyle,
                 floatingPillStyle = prefs.floatingPillStyle,
                 clockNumberStyle = prefs.clockNumberStyle,
@@ -430,6 +435,17 @@ private fun ChargingAodScreen(
             }
             .testTag("charging_aod_root"),
     ) {
+        com.example.feature.aod.AodAnimatedBackground(
+            theme = prefs.aodBackgroundTheme,
+            accentColor = accent,
+            chargingSpeedMultiplier = (0.85f + (abs(state.wattage) / 22f)).coerceIn(0.75f, 2.3f),
+            compactMode = false,
+            powerSavingSlowAnim = isPowerSavingIdle || prefs.powerSavingMode,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = screenDimAlpha },
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +89,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -94,11 +97,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppPreferences
+import com.example.data.AppUiStyle
 import com.example.data.ThemeMode
 import com.example.feature.update.AppUpdateState
 import com.example.feature.update.UpdateCheckStatus
 import com.example.ui.navigation.AKitDestination
 import com.example.ui.theme.AmoledBrandBlack
+import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 
 private data class InteractivePermissionStatus(
@@ -152,6 +157,7 @@ fun SettingsModalSheet(
     preferences: AppPreferences,
     updateState: AppUpdateState,
     onSelectThemeMode: (ThemeMode) -> Unit,
+    onSelectUiStyle: (AppUiStyle) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onToggleAutoLaunchAod: (Boolean) -> Unit,
     onSelectStartupTab: (String) -> Unit,
@@ -293,6 +299,59 @@ fun SettingsModalSheet(
                                 .weight(1f)
                                 .testTag("theme_option_amoled"),
                         )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    // App UI Style Picker (11 Live Switchable Design Languages)
+                    val styleAccent = LocalAKitDesign.current.chargingAccent
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "App UI Style",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${preferences.uiStyle.label} • ${preferences.uiStyle.subtitle}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = styleAccent.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = "11 STYLES",
+                                style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = styleAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_ui_style_picker_row"),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                            UiStylePreviewCard(
+                                style = style,
+                                selected = preferences.uiStyle == style,
+                                accentColor = styleAccent,
+                                onClick = { onSelectUiStyle(style) },
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))

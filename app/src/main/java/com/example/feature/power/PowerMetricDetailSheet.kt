@@ -136,16 +136,16 @@ fun PowerMetricDetailSheet(
     }
 
     val rawSeries = remember(filteredSamples, metricType, settings.tempUnit, state) {
-        extractMetricSeries(filteredSamples, metricType, state)
+        extractMetricSeries(filteredSamples, metricType, state).filter { it.isFinite() }
     }
 
     val chartPoints = remember(rawSeries) {
         downsampleSeries(rawSeries, maxPoints = 64)
     }
 
-    val minVal = rawSeries.minOrNull()
-    val avgVal = if (rawSeries.isNotEmpty()) rawSeries.average().toFloat() else null
-    val maxVal = rawSeries.maxOrNull()
+    val minVal = rawSeries.minOrNull()?.takeIf { it.isFinite() }
+    val avgVal = if (rawSeries.isNotEmpty()) rawSeries.average().toFloat().takeIf { it.isFinite() } else null
+    val maxVal = rawSeries.maxOrNull()?.takeIf { it.isFinite() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -882,14 +882,17 @@ private fun formatStatValue(
     type: PowerMetricType,
     value: Float,
     tempUnit: TempUnit,
-): String = when (type) {
-    PowerMetricType.VOLTAGE -> "${value.roundToInt()} mV"
-    PowerMetricType.CURRENT -> "${value.roundToInt()} mA"
-    PowerMetricType.WATTAGE -> String.format(Locale.US, "%.1f W", value)
-    PowerMetricType.TEMPERATURE -> String.format(Locale.US, "%.1f%s", value, tempUnit.symbol)
-    PowerMetricType.HEALTH -> "${value.roundToInt()}%"
-    PowerMetricType.PLUGGED -> String.format(Locale.US, "%.1f W", value)
-    PowerMetricType.MAX_CAPACITY -> "${value.roundToInt()} mAh"
+): String {
+    if (!value.isFinite()) return "--"
+    return when (type) {
+        PowerMetricType.VOLTAGE -> "${value.roundToInt()} mV"
+        PowerMetricType.CURRENT -> "${value.roundToInt()} mA"
+        PowerMetricType.WATTAGE -> String.format(Locale.US, "%.1f W", value)
+        PowerMetricType.TEMPERATURE -> String.format(Locale.US, "%.1f%s", value, tempUnit.symbol)
+        PowerMetricType.HEALTH -> "${value.roundToInt()}%"
+        PowerMetricType.PLUGGED -> String.format(Locale.US, "%.1f W", value)
+        PowerMetricType.MAX_CAPACITY -> "${value.roundToInt()} mAh"
+    }
 }
 
 private fun downsampleSeries(values: List<Float>, maxPoints: Int): List<Float> {

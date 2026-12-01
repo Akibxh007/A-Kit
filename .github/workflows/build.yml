@@ -57,8 +57,8 @@ jobs:
 
       - name: Prepare Signed Release APK
         run: |
-          VERSION_NAME=${GITHUB_REF_NAME:-v1.6.0}
-          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.6.0"; fi
+          VERSION_NAME=${GITHUB_REF_NAME:-v1.7.0}
+          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.7.0"; fi
           mkdir -p release-apk
           cp app/build/outputs/apk/release/app-release.apk "release-apk/A-Kit-${VERSION_NAME}.apk"
 
@@ -71,14 +71,13 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.6.0' }}
-          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.6.0' }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.0' }}
+          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.0' }}"
           body: |
-            ### A-Kit v1.6.0 — Unified Liquid Glass UI, Interactive Sliding Nav Bar, Smart AOD & Zero-Confirmation SnapClean
-            - **App-Wide Liquid Glass & Interactive Sliding Nav Bar:** Frosted translucent glass surfaces with specular top-to-bottom rim borders across all tabs, plus a RedotPay/iOS 26-style touch-and-drag magnifying droplet navigation bar with haptic tab ticks.
-            - **2-Decimal AOD Precision & Dynamic Charging Tiers:** Full `XX.xx%` precision on Circular Progress Ring & Wavy Ring gauges, plus automatic `CHARGING` / `FAST CHARGING` / `SUPER FAST CHARGING` badges.
-            - **Smart AOD Music Visibility:** Added `Auto` (active + 30-min pause retention), `Always Show`, and `Hidden` modes in Design Studio.
-            - **Zero-Confirmation SnapClean:** Optional All Files Access (`MANAGE_EXTERNAL_STORAGE`) enables completely silent background auto-deletion of expired screenshots.
+            ### A-Kit v1.7.0 — Crash-Free Telemetry, 11-Style UI Engine & 15 Animated Charging AOD Themes
+            - **Critical Crash Fixes (100% Battery & Cold Start):** Eliminated divide-by-zero/bounds crashes at 100% charge, sanitized all Canvas/telemetry math against NaN/Infinity, and hardened cold-start WorkManager, SharedPreferences, and Android 14+ foreground service/broadcast receiver initialization.
+            - **11-Style Multi-Style UI Engine:** Switch seamlessly across Liquid Glass, Glassmorphism, Neumorphism, Claymorphism, Aurora UI, Fluent Design, Material UI, Apple HIG, Material You, One UI, and Carbon Design with live miniature previews in Settings and Design Studio.
+            - **15 Dynamic Animated Charging AOD Background Themes:** Pure AMOLED Black (0% burn-in) plus 14 smooth 60fps procedural Canvas animations including Aurora Silk, Liquid Mesh, Rising Energy Orbs, Pulse Ripples, Starfield Drift, Cyber Grid, Plasma Wave, Matrix Rain, Solar Eclipse, Nebula Dust, Edge Horizon Glow, Quantum Rings, Breathe Vignette, and Volt Sparks.
           files: release-apk/*.apk
           draft: false
           prerelease: false
