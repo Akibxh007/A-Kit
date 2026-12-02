@@ -2,20 +2,29 @@ package com.example
 
 import android.app.Application
 import android.util.Log
+import com.example.core.SafePrefs
 import com.example.core.ServiceWatchdogWorker
 import com.example.feature.snapclean.SnapCleanSweepWorker
 import com.example.feature.update.UpdateCheckWorker
 
 /**
- * Custom Application entry point with hardened startup initialization guards.
- * Ensures cold-start execution never crashes on OEM restrictions, storage errors,
- * or background WorkManager scheduling edge cases across Android 10–15+.
+ * Custom Application entry point with hardened startup initialization & update-migration guards.
+ * Ensures cold-start execution and version-to-version upgrades never crash on schema changes,
+ * OEM restrictions, storage errors, or background WorkManager scheduling edge cases across Android 10–15+.
  */
 class AKitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // All non-critical startup work is defensively guarded so cold start can never fail
+
+        // 1. Run crash-proof preference schema migration before any repository or UI reads prefs
+        runCatching {
+            SafePrefs.runSchemaMigrationIfNeeded(applicationContext)
+        }.onFailure { err ->
+            Log.w(TAG, "Schema migration guard warning: ${err.message}")
+        }
+
+        // 2. All non-critical startup work is defensively guarded so cold start can never fail
         runCatching {
             SnapCleanSweepWorker.ensureScheduled(applicationContext)
         }.onFailure { err ->

@@ -66,10 +66,12 @@ class SnapCleanViewModel(
     init {
         // Offload WorkManager & DataStore startup completely off the main thread for zero cold-start jank
         viewModelScope.launch(Dispatchers.IO) {
-            SnapCleanSweepWorker.ensureScheduled(getApplication())
-            val settings = repo.getSettingsOnce()
-            if (settings.autoWatchEnabled && isMediaPermissionGranted()) {
-                SnapCleanWatcherService.start(getApplication())
+            runCatching { SnapCleanSweepWorker.ensureScheduled(getApplication()) }
+            runCatching {
+                val settings = repo.getSettingsOnce()
+                if (settings.autoWatchEnabled && isMediaPermissionGranted()) {
+                    SnapCleanWatcherService.start(getApplication())
+                }
             }
         }
     }

@@ -69,6 +69,7 @@ import com.example.data.AodMediaVisibilityMode
 import com.example.data.AppPreferences
 import com.example.data.AppUiStyle
 import com.example.data.BatteryDetailsCardStyle
+import com.example.data.ChargingSpeedMeterStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -81,8 +82,10 @@ import com.example.feature.aod.AodNotificationBadge
 import com.example.feature.aod.AodNotificationBridgeService
 import com.example.feature.aod.AodNotificationIconsRow
 import com.example.feature.aod.AodSpeedometerGauge
+import com.example.feature.aod.ChargingSpeedMeter
 import com.example.feature.aod.MiniAodBackgroundPreview
 import com.example.feature.aod.MiniGaugeStyleThumbnail
+import com.example.feature.aod.MiniSpeedMeterThumbnail
 import com.example.feature.aod.ResolvedAodMetric
 import com.example.feature.aod.StyledClockDigitsText
 import com.example.feature.aod.formatAodDate
@@ -316,11 +319,11 @@ fun DesignScreen(
             }
         }
 
-        // 2C. Dynamic Charging AOD Background Theme Picker (15 Animated Canvas Themes)
+        // 2C. Dynamic Charging AOD Background Animation Picker (7 High-Craft Canvas Animations)
         item(key = "design_aod_bg_header") {
             SectionHeader(
-                title = "AOD Background Theme",
-                badgeText = "15 THEMES",
+                title = "AOD Background Animation",
+                badgeText = "7 ANIMATIONS",
                 modifier = Modifier.widthIn(max = 640.dp),
             )
         }
@@ -333,25 +336,26 @@ fun DesignScreen(
                     .testTag("design_aod_bg_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(AodBackgroundTheme.entries, key = { it.storageKey }) { bgTheme ->
-                    val selected = preferences.aodBackgroundTheme == bgTheme
+                items(AodBackgroundTheme.entries, key = { it.storageKey }) { bgAnim ->
+                    val selected = preferences.aodBackgroundTheme == bgAnim
                     VisualStylePickerCard(
-                        title = bgTheme.label,
-                        subtitle = bgTheme.subtitle,
+                        title = bgAnim.label,
+                        subtitle = bgAnim.subtitle,
                         selected = selected,
                         accentColor = previewAccent,
-                        onClick = { onUpdatePreferences { it.copy(aodBackgroundTheme = bgTheme) } },
-                        testTagName = "aod_bg_theme_${bgTheme.storageKey}",
+                        onClick = { onUpdatePreferences { it.copy(aodBackgroundTheme = bgAnim) } },
+                        testTagName = "aod_bg_anim_${bgAnim.storageKey}",
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
+                                .height(84.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.Black),
                             contentAlignment = Alignment.Center,
                         ) {
                             MiniAodBackgroundPreview(
-                                theme = bgTheme,
+                                theme = bgAnim,
                                 accentColor = previewAccent,
                                 modifier = Modifier.matchParentSize(),
                             )
@@ -368,7 +372,7 @@ fun DesignScreen(
                                     color = Color.White,
                                 )
                                 Text(
-                                    text = if (bgTheme == AodBackgroundTheme.PURE_AMOLED_BLACK) "OLED 0%" else "74.20%",
+                                    text = if (bgAnim == AodBackgroundTheme.PURE_AMOLED_BLACK) "OLED 0%" else "62.40%",
                                     style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                                     color = previewAccent,
                                 )
@@ -379,11 +383,11 @@ fun DesignScreen(
             }
         }
 
-        // 3. Clock Style Picker (9 Styles: Off + 8 distinct typography styles)
+        // 3. AOD Clock Style Picker (13 Styles incl. Minimal Digital, Bold Stacked, Retro Flip, Analog Hybrid)
         item(key = "design_clock_header") {
             SectionHeader(
-                title = "Clock Style",
-                badgeText = "9 STYLES",
+                title = "AOD Clock Style",
+                badgeText = "13 STYLES",
                 modifier = Modifier.widthIn(max = 640.dp),
             )
         }
@@ -410,6 +414,52 @@ fun DesignScreen(
                             style = style,
                             accentColor = previewAccent,
                         )
+                    }
+                }
+            }
+        }
+
+        // 3B. Charging Speed Meter Style Picker (3 Live Wattage Meter Styles for AOD & Power Tab)
+        item(key = "design_speed_meter_header") {
+            SectionHeader(
+                title = "Charging Speed Meter Style",
+                badgeText = "3 STYLES",
+                modifier = Modifier.widthIn(max = 640.dp),
+            )
+        }
+
+        item(key = "design_speed_meter_row") {
+            LazyRow(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .testTag("design_speed_meter_picker_row"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(ChargingSpeedMeterStyle.entries, key = { it.storageKey }) { meterStyle ->
+                    val selected = preferences.chargingSpeedMeterStyle == meterStyle
+                    VisualStylePickerCard(
+                        title = meterStyle.label,
+                        subtitle = meterStyle.subtitle,
+                        selected = selected,
+                        accentColor = previewAccent,
+                        onClick = { onUpdatePreferences { it.copy(chargingSpeedMeterStyle = meterStyle) } },
+                        testTagName = "speed_meter_style_${meterStyle.storageKey}",
+                        cardWidth = 196.dp,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF06090D)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MiniSpeedMeterThumbnail(
+                                style = meterStyle,
+                                accentColor = previewAccent,
+                            )
+                        }
                     }
                 }
             }
@@ -813,6 +863,9 @@ private fun LivePhoneMockupPreview(
             AodAnimatedBackground(
                 theme = preferences.aodBackgroundTheme,
                 accentColor = accentColor,
+                batteryLevelPercent = previewPercent,
+                wattage = previewWatts,
+                isCharging = previewCharging,
                 chargingSpeedMultiplier = (0.85f + abs(previewWatts) / 22f).coerceIn(0.75f, 2.2f),
                 compactMode = true,
                 powerSavingSlowAnim = preferences.powerSavingMode,
@@ -879,6 +932,17 @@ private fun LivePhoneMockupPreview(
                 showWattsInsteadOfMa = preferences.showWattsInsteadOfMa,
                 powerSavingSlowAnim = preferences.powerSavingMode,
                 statusBadgeText = previewSpeedBadge,
+            )
+
+            // Live 3-Style Charging Speed Meter
+            ChargingSpeedMeter(
+                style = preferences.chargingSpeedMeterStyle,
+                liveWatts = previewWatts,
+                peakWatts = if (powerState.hasLiveReading) powerState.peakSessionWatts else 33.0f,
+                isCharging = previewCharging,
+                accentColor = accentColor,
+                compactMode = true,
+                onDarkSurface = true,
             )
 
             // Live 7-Style Battery Details Card Row
@@ -1095,7 +1159,7 @@ private fun MiniClockStyleThumbnail(
     accentColor: Color,
 ) {
     Column(
-        modifier = Modifier.height(64.dp),
+        modifier = Modifier.height(74.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1116,12 +1180,18 @@ private fun MiniClockStyleThumbnail(
             val previewFontSize = when (style) {
                 ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> 22.sp
                 ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> 30.sp
+                ClockNumberStyle.BOLD_STACKED -> 32.sp
+                ClockNumberStyle.RETRO_FLIP -> 26.sp
+                ClockNumberStyle.ANALOG_HYBRID -> 26.sp
                 else -> 27.sp
             }
             val previewDigits = when (style) {
                 ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> "7:19"
                 ClockNumberStyle.BOLD_ROUNDED_SANS -> "7:20"
                 ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> "7:21"
+                ClockNumberStyle.BOLD_STACKED -> "12:45"
+                ClockNumberStyle.RETRO_FLIP -> "12:45"
+                ClockNumberStyle.ANALOG_HYBRID -> "10:10"
                 else -> "7:20"
             }
             StyledClockDigitsText(
@@ -1132,13 +1202,15 @@ private fun MiniClockStyleThumbnail(
                 primaryColor = MaterialTheme.colorScheme.onSurface,
                 accent = accentColor,
             )
-            Text(
-                text = "Thu, Nov 26",
-                style = MonoLabelStyle.copy(fontSize = 9.5.sp),
-                color = accentColor,
-                maxLines = 1,
-                softWrap = false,
-            )
+            if (style != ClockNumberStyle.BOLD_STACKED && style != ClockNumberStyle.ANALOG_HYBRID) {
+                Text(
+                    text = "Thu, Nov 26",
+                    style = MonoLabelStyle.copy(fontSize = 9.5.sp),
+                    color = accentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

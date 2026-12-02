@@ -158,7 +158,9 @@ class ChargingAodActivity : ComponentActivity() {
                 themeMode = ThemeMode.AMOLED,
                 dynamicColor = false,
                 uiStyle = prefs.uiStyle,
+                appFontFamily = prefs.appFontFamily,
                 aodBackgroundTheme = prefs.aodBackgroundTheme,
+                chargingSpeedMeterStyle = prefs.chargingSpeedMeterStyle,
                 gaugeStyle = prefs.gaugeStyle,
                 floatingPillStyle = prefs.floatingPillStyle,
                 clockNumberStyle = prefs.clockNumberStyle,
@@ -438,6 +440,9 @@ private fun ChargingAodScreen(
         com.example.feature.aod.AodAnimatedBackground(
             theme = prefs.aodBackgroundTheme,
             accentColor = accent,
+            batteryLevelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
+            wattage = if (state.hasLiveReading) state.wattage else 18.5f,
+            isCharging = if (state.hasLiveReading) state.isCharging else true,
             chargingSpeedMultiplier = (0.85f + (abs(state.wattage) / 22f)).coerceIn(0.75f, 2.3f),
             compactMode = false,
             powerSavingSlowAnim = isPowerSavingIdle || prefs.powerSavingMode,
@@ -514,6 +519,17 @@ private fun ChargingAodScreen(
                     showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
                     powerSavingSlowAnim = isPowerSavingIdle,
                     statusBadgeText = aodSpeedBadgeText,
+                )
+
+                com.example.feature.aod.ChargingSpeedMeter(
+                    style = prefs.chargingSpeedMeterStyle,
+                    liveWatts = effectiveWatts,
+                    peakWatts = if (state.hasLiveReading) state.peakSessionWatts else 33.0f,
+                    isCharging = effectiveIsCharging,
+                    accentColor = accent,
+                    compactMode = true,
+                    onDarkSurface = true,
+                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
 
                 AodBatteryDetailsRow(

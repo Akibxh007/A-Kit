@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import java.io.File
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -18,6 +19,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.safeGet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,13 +27,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 private val Context.snapCleanDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "akit_snapclean_local_store",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 class SnapCleanRepository(private val context: Context) {
@@ -46,29 +48,33 @@ class SnapCleanRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<SnapCleanSettings> = context.snapCleanDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
+        .catch { emit(emptyPreferences()) }
         .map { p ->
-            SnapCleanSettings(
-                autoWatchEnabled = p[Keys.AUTO_WATCH_ENABLED] ?: false,
-                defaultRetentionHours = p[Keys.DEFAULT_RETENTION_HOURS]
-                    ?: RetentionPolicyOption.THREE_DAYS.hours,
-                totalDeletedCount = p[Keys.TOTAL_DELETED_COUNT] ?: 0,
-                totalReclaimedBytes = p[Keys.TOTAL_RECLAIMED_BYTES] ?: 0L,
-                lastSweepAtMs = p[Keys.LAST_SWEEP_AT_MS] ?: 0L,
-            )
+            runCatching {
+                SnapCleanSettings(
+                    autoWatchEnabled = p.safeGet(Keys.AUTO_WATCH_ENABLED, false),
+                    defaultRetentionHours = p.safeGet(
+                        Keys.DEFAULT_RETENTION_HOURS,
+                        RetentionPolicyOption.THREE_DAYS.hours,
+                    ).coerceAtLeast(1),
+                    totalDeletedCount = p.safeGet(Keys.TOTAL_DELETED_COUNT, 0).coerceAtLeast(0),
+                    totalReclaimedBytes = p.safeGet(Keys.TOTAL_RECLAIMED_BYTES, 0L).coerceAtLeast(0L),
+                    lastSweepAtMs = p.safeGet(Keys.LAST_SWEEP_AT_MS, 0L).coerceAtLeast(0L),
+                )
+            }.getOrDefault(SnapCleanSettings())
         }
+        .catch { emit(SnapCleanSettings()) }
 
     val trackedScreenshotsFlow: Flow<List<TrackedScreenshot>> = context.snapCleanDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
-        .map { p -> decodeItems(p[Keys.TRACKED_ITEMS_RAW].orEmpty()) }
+        .catch { emit(emptyPreferences()) }
+        .map { p -> runCatching { decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, "")) }.getOrDefault(emptyList()) }
+        .catch { emit(emptyList()) }
 
-    suspend fun getSettingsOnce(): SnapCleanSettings = settingsFlow.first()
+    suspend fun getSettingsOnce(): SnapCleanSettings =
+        runCatching { settingsFlow.first() }.getOrDefault(SnapCleanSettings())
 
-    suspend fun getTrackedScreenshotsOnce(): List<TrackedScreenshot> = trackedScreenshotsFlow.first()
+    suspend fun getTrackedScreenshotsOnce(): List<TrackedScreenshot> =
+        runCatching { trackedScreenshotsFlow.first() }.getOrDefault(emptyList())
 
     suspend fun setAutoWatchEnabled(enabled: Boolean) {
         context.snapCleanDataStore.edit { p ->

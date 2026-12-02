@@ -67,6 +67,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.feature.aod.ChargingSpeedMeter
 import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
@@ -278,6 +279,18 @@ fun PowerScreen(
                         gaugeSize = 232.dp,
                         animateFromZeroOnLaunch = true,
                         sweepReady = entranceVisible,
+                    )
+
+                    // Live Charging Speed Meter (Tachometer Arc / Cyber Segmented Bar / Linear Boost Gauge)
+                    ChargingSpeedMeter(
+                        style = design.chargingSpeedMeterStyle,
+                        liveWatts = state.wattage,
+                        peakWatts = state.peakSessionWatts,
+                        isCharging = state.isCharging,
+                        accentColor = heroAccent,
+                        compactMode = false,
+                        onDarkSurface = false,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
 
                     // Compact Hardware Calibration Strip

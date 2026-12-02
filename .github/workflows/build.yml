@@ -57,8 +57,8 @@ jobs:
 
       - name: Prepare Signed Release APK
         run: |
-          VERSION_NAME=${GITHUB_REF_NAME:-v1.7.0}
-          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.7.0"; fi
+          VERSION_NAME=${GITHUB_REF_NAME:-v1.7.1}
+          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.7.1"; fi
           mkdir -p release-apk
           cp app/build/outputs/apk/release/app-release.apk "release-apk/A-Kit-${VERSION_NAME}.apk"
 
@@ -71,13 +71,14 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.0' }}
-          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.0' }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.1' }}
+          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.1' }}"
           body: |
-            ### A-Kit v1.7.0 — Crash-Free Telemetry, 11-Style UI Engine & 15 Animated Charging AOD Themes
-            - **Critical Crash Fixes (100% Battery & Cold Start):** Eliminated divide-by-zero/bounds crashes at 100% charge, sanitized all Canvas/telemetry math against NaN/Infinity, and hardened cold-start WorkManager, SharedPreferences, and Android 14+ foreground service/broadcast receiver initialization.
-            - **11-Style Multi-Style UI Engine:** Switch seamlessly across Liquid Glass, Glassmorphism, Neumorphism, Claymorphism, Aurora UI, Fluent Design, Material UI, Apple HIG, Material You, One UI, and Carbon Design with live miniature previews in Settings and Design Studio.
-            - **15 Dynamic Animated Charging AOD Background Themes:** Pure AMOLED Black (0% burn-in) plus 14 smooth 60fps procedural Canvas animations including Aurora Silk, Liquid Mesh, Rising Energy Orbs, Pulse Ripples, Starfield Drift, Cyber Grid, Plasma Wave, Matrix Rain, Solar Eclipse, Nebula Dust, Edge Horizon Glow, Quantum Rings, Breathe Vignette, and Volt Sparks.
+            ### A-Kit v1.7.1 — Bulletproof Update-Migration, 7 High-Craft AOD Animations, New Clocks/Meters & 11 Offline Fonts
+            - **Bulletproof Update-Migration & Cold-Start Safety:** Added `PREF_SCHEMA_VERSION` migration guard, `ReplaceFileCorruptionHandler`, type-safe DataStore/SharedPreferences reads (`SafePrefs`), and safe enum fallbacks so upgrading from older versions never crashes after splash.
+            - **7 High-Craft AOD Background Animations:** Replaced placeholder themes with Pure AMOLED Black, Power Stream (USB-C Flow), Liquid Charge Level (synced to live %), Electric Flux Arcs, Cinematic Aurora Ribbon, Orbital Energy Core, and Sonic Pulse Waves.
+            - **New AOD Clocks & Charging Speed Meters:** Added Minimal Digital, Bold Stacked, Retro Flip, and Analog Hybrid clocks plus Tachometer Arc, Cyber Segmented Bar, and Linear Boost Gauge wattage meters for AOD and the Power tab.
+            - **11 Offline Bundled Font Families:** Switch live across System Default, Inter, Outfit, Space Grotesk, Poppins, Plus Jakarta Sans, JetBrains Mono, Montserrat, Sora, Manrope, and Syne right from Settings with 100% offline bundled fonts.
           files: release-apk/*.apk
           draft: false
           prerelease: false

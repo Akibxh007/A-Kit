@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.core.SafePrefs
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.drop.DropUrlParser
 
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         runCatching { installSplashScreen() }
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
+        runCatching { SafePrefs.runSchemaMigrationIfNeeded(applicationContext) }
 
         preferencesRepository = ThemePreferencesRepository(applicationContext)
         pendingDropUrl = runCatching { extractDropUrl(intent) }.getOrNull()

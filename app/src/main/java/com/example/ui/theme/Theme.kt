@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -21,7 +22,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.data.AccentSwatch
 import com.example.data.AodBackgroundTheme
+import com.example.data.AppFontFamily
 import com.example.data.AppUiStyle
+import com.example.data.ChargingSpeedMeterStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -30,7 +33,9 @@ import com.example.data.ThemeMode
 @Immutable
 data class AKitDesignTokens(
     val uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    val appFontFamily: AppFontFamily = AppFontFamily.SYSTEM_DEFAULT,
     val aodBackgroundTheme: AodBackgroundTheme = AodBackgroundTheme.PURE_AMOLED_BLACK,
+    val chargingSpeedMeterStyle: ChargingSpeedMeterStyle = ChargingSpeedMeterStyle.TACHOMETER_ARC,
     val isAmoledMode: Boolean = false,
     val gaugeStyle: GaugeStyle = GaugeStyle.MINIMAL_THIN_ARC,
     val floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
@@ -197,7 +202,9 @@ fun AKitTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
     uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    appFontFamily: AppFontFamily = AppFontFamily.SYSTEM_DEFAULT,
     aodBackgroundTheme: AodBackgroundTheme = AodBackgroundTheme.PURE_AMOLED_BLACK,
+    chargingSpeedMeterStyle: ChargingSpeedMeterStyle = ChargingSpeedMeterStyle.TACHOMETER_ARC,
     gaugeStyle: GaugeStyle = GaugeStyle.MINIMAL_THIN_ARC,
     floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
     clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
@@ -250,9 +257,13 @@ fun AKitTheme(
         else -> if (useDarkTheme) CoralPeach else PeachLight
     }
 
+    val resolvedTypography = remember(appFontFamily) { buildAKitTypography(appFontFamily) }
+
     val designTokens = AKitDesignTokens(
         uiStyle = uiStyle,
+        appFontFamily = appFontFamily,
         aodBackgroundTheme = aodBackgroundTheme,
+        chargingSpeedMeterStyle = chargingSpeedMeterStyle,
         isAmoledMode = useAmoledSurface,
         gaugeStyle = gaugeStyle,
         floatingPillStyle = floatingPillStyle,
@@ -276,7 +287,7 @@ fun AKitTheme(
     CompositionLocalProvider(LocalAKitDesign provides designTokens) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = AKitTypography,
+            typography = resolvedTypography,
             shapes = AKitShapes,
             content = content,
         )

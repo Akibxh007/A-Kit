@@ -50,8 +50,10 @@ import androidx.compose.ui.graphics.Color
 import com.example.core.ServiceWatchdogWorker
 import com.example.data.AccentSwatch
 import com.example.data.AodBackgroundTheme
+import com.example.data.AppFontFamily
 import com.example.data.AppPreferences
 import com.example.data.AppUiStyle
+import com.example.data.ChargingSpeedMeterStyle
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -119,9 +121,21 @@ class AKitAppViewModel(
         }
     }
 
+    fun setAppFontFamily(font: AppFontFamily) {
+        viewModelScope.launch {
+            preferencesRepository.setAppFontFamily(font)
+        }
+    }
+
     fun setAodBackgroundTheme(theme: AodBackgroundTheme) {
         viewModelScope.launch {
             preferencesRepository.setAodBackgroundTheme(theme)
+        }
+    }
+
+    fun setChargingSpeedMeterStyle(style: ChargingSpeedMeterStyle) {
+        viewModelScope.launch {
+            preferencesRepository.setChargingSpeedMeterStyle(style)
         }
     }
 
@@ -445,7 +459,9 @@ fun AKitApp(
         themeMode = preferences.themeMode,
         dynamicColor = preferences.dynamicColor,
         uiStyle = preferences.uiStyle,
+        appFontFamily = preferences.appFontFamily,
         aodBackgroundTheme = preferences.aodBackgroundTheme,
+        chargingSpeedMeterStyle = preferences.chargingSpeedMeterStyle,
         gaugeStyle = preferences.gaugeStyle,
         floatingPillStyle = preferences.floatingPillStyle,
         clockNumberStyle = preferences.clockNumberStyle,
@@ -558,8 +574,9 @@ fun AKitApp(
                     preferences = preferences,
                     updateState = updateState,
                     onSelectThemeMode = appViewModel::setThemeMode,
-                    onToggleDynamicColor = appViewModel::setDynamicColor,
                     onSelectUiStyle = appViewModel::setUiStyle,
+                    onSelectAppFont = appViewModel::setAppFontFamily,
+                    onToggleDynamicColor = appViewModel::setDynamicColor,
                     onToggleAutoLaunchAod = appViewModel::setAutoLaunchAodOnPlugIn,
                     onSelectStartupTab = appViewModel::setDefaultStartupTab,
                     onCheckForUpdates = { appViewModel.checkForUpdates(silent = false) },

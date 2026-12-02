@@ -96,6 +96,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.AppFontFamily
 import com.example.data.AppPreferences
 import com.example.data.AppUiStyle
 import com.example.data.ThemeMode
@@ -105,6 +106,7 @@ import com.example.ui.navigation.AKitDestination
 import com.example.ui.theme.AmoledBrandBlack
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
+import com.example.ui.theme.resolveAppFontFamily
 
 private data class InteractivePermissionStatus(
     val notificationsGranted: Boolean,
@@ -158,6 +160,7 @@ fun SettingsModalSheet(
     updateState: AppUpdateState,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSelectUiStyle: (AppUiStyle) -> Unit,
+    onSelectAppFont: (AppFontFamily) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onToggleAutoLaunchAod: (Boolean) -> Unit,
     onSelectStartupTab: (String) -> Unit,
@@ -351,6 +354,132 @@ fun SettingsModalSheet(
                                 accentColor = styleAccent,
                                 onClick = { onSelectUiStyle(style) },
                             )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    // App-Wide Offline Font Family Picker (11 Bundled Offline Fonts with Live Preview)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Font Family",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${preferences.appFontFamily.label} • 100% offline bundled typography",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = styleAccent.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = "11 FONTS",
+                                style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = styleAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_font_family_picker_row"),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(AppFontFamily.entries, key = { it.storageKey }) { fontOption ->
+                            val isSelected = preferences.appFontFamily == fontOption
+                            val previewFamily = remember(fontOption) { resolveAppFontFamily(fontOption) }
+                            LiquidGlassCard(
+                                onClick = { onSelectAppFont(fontOption) },
+                                shape = RoundedCornerShape(18.dp),
+                                selected = isSelected,
+                                accentColor = styleAccent,
+                                elevation = if (isSelected) 6.dp else 2.dp,
+                                modifier = Modifier
+                                    .width(144.dp)
+                                    .testTag("font_option_${fontOption.storageKey}"),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isSelected) {
+                                                styleAccent.copy(alpha = 0.18f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                            },
+                                        ) {
+                                            Text(
+                                                text = fontOption.categoryTag,
+                                                style = MonoLabelStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                                color = if (isSelected) styleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = "Active font",
+                                                tint = styleAccent,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = "Aa 45.2W",
+                                        fontFamily = previewFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        color = if (isSelected) styleAccent else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+
+                                    Text(
+                                        text = fontOption.label,
+                                        fontFamily = previewFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+
+                                    Text(
+                                        text = fontOption.sampleText,
+                                        fontFamily = previewFamily,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
 

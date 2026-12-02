@@ -2,6 +2,7 @@ package com.example.feature.power
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,13 +11,15 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.safeGet
+import com.example.core.safeGetOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 private val Context.powerSuiteDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "akit_power_suite_prefs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 class PowerPreferencesStore(private val context: Context) {
@@ -41,102 +44,92 @@ class PowerPreferencesStore(private val context: Context) {
         val BRACKET_STATS_RAW = stringPreferencesKey("bracket_stats_raw")
     }
 
+    private fun decodeSettings(p: Preferences): PowerSettings {
+        val rawOpacity = p.safeGet(Keys.HUD_OPACITY, 0.88f).takeIf { it.isFinite() } ?: 0.88f
+        val userOverridden = p.safeGet(Keys.DUAL_CELL_USER_OVERRIDDEN, false)
+        return PowerSettings(
+            tempUnit = TempUnit.fromKey(p.safeGetOrNull(Keys.TEMP_UNIT)),
+            dualCellMode = if (userOverridden) p.safeGet(Keys.DUAL_CELL, false) else false,
+            dualCellUserOverridden = userOverridden,
+            designCapacityMah = p.safeGet(Keys.DESIGN_CAPACITY_MAH, detectHardwareDesignCapacity(context))
+                .coerceIn(1000, 20000),
+            hudEnabled = p.safeGet(Keys.HUD_ENABLED, false),
+            hudOpacity = rawOpacity.coerceIn(0.4f, 1.0f),
+            hudAccent = PowerAccentPreset.fromKey(p.safeGetOrNull(Keys.HUD_ACCENT)),
+            aodStyle = AodVisualStyle.fromKey(p.safeGetOrNull(Keys.AOD_STYLE)),
+            aodAccent = PowerAccentPreset.fromKey(p.safeGetOrNull(Keys.AOD_ACCENT)),
+            highChargeAlarmEnabled = p.safeGet(Keys.HIGH_ALARM_ENABLED, false),
+            highChargeThreshold = p.safeGet(Keys.HIGH_ALARM_THRESHOLD, 85).coerceIn(60, 100),
+            lowBatteryAlarmEnabled = p.safeGet(Keys.LOW_ALARM_ENABLED, false),
+            lowBatteryThreshold = p.safeGet(Keys.LOW_ALARM_THRESHOLD, 20).coerceIn(5, 45),
+            overheatAlarmEnabled = p.safeGet(Keys.OVERHEAT_ALARM_ENABLED, false),
+            overheatThresholdC = p.safeGet(Keys.OVERHEAT_ALARM_THRESHOLD, 42).coerceIn(35, 52),
+        )
+    }
+
     val settingsFlow: Flow<PowerSettings> = context.powerSuiteDataStore.data
         .catch { emit(emptyPreferences()) }
-        .map { p ->
-            val rawOpacity = p[Keys.HUD_OPACITY]?.takeIf { it.isFinite() } ?: 0.88f
-            PowerSettings(
-                tempUnit = TempUnit.fromKey(p[Keys.TEMP_UNIT]),
-                dualCellMode = if (p[Keys.DUAL_CELL_USER_OVERRIDDEN] == true) {
-                    p[Keys.DUAL_CELL] ?: false
-                } else {
-                    false
-                },
-                dualCellUserOverridden = p[Keys.DUAL_CELL_USER_OVERRIDDEN] ?: false,
-                designCapacityMah = (p[Keys.DESIGN_CAPACITY_MAH] ?: detectHardwareDesignCapacity(context))
-                    .coerceIn(1000, 20000),
-                hudEnabled = p[Keys.HUD_ENABLED] ?: false,
-                hudOpacity = rawOpacity.coerceIn(0.4f, 1.0f),
-                hudAccent = PowerAccentPreset.fromKey(p[Keys.HUD_ACCENT]),
-                aodStyle = AodVisualStyle.fromKey(p[Keys.AOD_STYLE]),
-                aodAccent = PowerAccentPreset.fromKey(p[Keys.AOD_ACCENT]),
-                highChargeAlarmEnabled = p[Keys.HIGH_ALARM_ENABLED] ?: false,
-                highChargeThreshold = (p[Keys.HIGH_ALARM_THRESHOLD] ?: 85).coerceIn(60, 100),
-                lowBatteryAlarmEnabled = p[Keys.LOW_ALARM_ENABLED] ?: false,
-                lowBatteryThreshold = (p[Keys.LOW_ALARM_THRESHOLD] ?: 20).coerceIn(5, 45),
-                overheatAlarmEnabled = p[Keys.OVERHEAT_ALARM_ENABLED] ?: false,
-                overheatThresholdC = (p[Keys.OVERHEAT_ALARM_THRESHOLD] ?: 42).coerceIn(35, 52),
-            )
-        }
+        .map { p -> runCatching { decodeSettings(p) }.getOrDefault(PowerSettings()) }
+        .catch { emit(PowerSettings()) }
 
     val sessionHistoryFlow: Flow<List<ChargingSessionRecord>> = context.powerSuiteDataStore.data
         .catch { emit(emptyPreferences()) }
-        .map { p -> decodeSessions(p[Keys.SESSION_HISTORY_RAW].orEmpty()) }
+        .map { p -> runCatching { decodeSessions(p.safeGet(Keys.SESSION_HISTORY_RAW, "")) }.getOrDefault(emptyList()) }
+        .catch { emit(emptyList()) }
 
     val bracketStatsFlow: Flow<List<LevelBracketStat>> = context.powerSuiteDataStore.data
         .catch { emit(emptyPreferences()) }
-        .map { p -> decodeBrackets(p[Keys.BRACKET_STATS_RAW].orEmpty()) }
+        .map { p -> runCatching { decodeBrackets(p.safeGet(Keys.BRACKET_STATS_RAW, "")) }.getOrDefault(defaultBracketStats()) }
+        .catch { emit(defaultBracketStats()) }
 
     suspend fun updateSettings(transform: (PowerSettings) -> PowerSettings) {
-        context.powerSuiteDataStore.edit { p ->
-            val current = PowerSettings(
-                tempUnit = TempUnit.fromKey(p[Keys.TEMP_UNIT]),
-                dualCellMode = if (p[Keys.DUAL_CELL_USER_OVERRIDDEN] == true) {
-                    p[Keys.DUAL_CELL] ?: false
-                } else {
-                    false
-                },
-                dualCellUserOverridden = p[Keys.DUAL_CELL_USER_OVERRIDDEN] ?: false,
-                designCapacityMah = p[Keys.DESIGN_CAPACITY_MAH] ?: detectHardwareDesignCapacity(context),
-                hudEnabled = p[Keys.HUD_ENABLED] ?: false,
-                hudOpacity = (p[Keys.HUD_OPACITY] ?: 0.88f).coerceIn(0.4f, 1.0f),
-                hudAccent = PowerAccentPreset.fromKey(p[Keys.HUD_ACCENT]),
-                aodStyle = AodVisualStyle.fromKey(p[Keys.AOD_STYLE]),
-                aodAccent = PowerAccentPreset.fromKey(p[Keys.AOD_ACCENT]),
-                highChargeAlarmEnabled = p[Keys.HIGH_ALARM_ENABLED] ?: false,
-                highChargeThreshold = p[Keys.HIGH_ALARM_THRESHOLD] ?: 85,
-                lowBatteryAlarmEnabled = p[Keys.LOW_ALARM_ENABLED] ?: false,
-                lowBatteryThreshold = p[Keys.LOW_ALARM_THRESHOLD] ?: 20,
-                overheatAlarmEnabled = p[Keys.OVERHEAT_ALARM_ENABLED] ?: false,
-                overheatThresholdC = p[Keys.OVERHEAT_ALARM_THRESHOLD] ?: 42,
-            )
-            val updated = transform(current)
-            p[Keys.TEMP_UNIT] = updated.tempUnit.key
-            p[Keys.DUAL_CELL] = updated.dualCellMode
-            p[Keys.DUAL_CELL_USER_OVERRIDDEN] = updated.dualCellUserOverridden
-            p[Keys.DESIGN_CAPACITY_MAH] = updated.designCapacityMah
-            p[Keys.HUD_ENABLED] = updated.hudEnabled
-            p[Keys.HUD_OPACITY] = updated.hudOpacity
-            p[Keys.HUD_ACCENT] = updated.hudAccent.key
-            p[Keys.AOD_STYLE] = updated.aodStyle.key
-            p[Keys.AOD_ACCENT] = updated.aodAccent.key
-            p[Keys.HIGH_ALARM_ENABLED] = updated.highChargeAlarmEnabled
-            p[Keys.HIGH_ALARM_THRESHOLD] = updated.highChargeThreshold
-            p[Keys.LOW_ALARM_ENABLED] = updated.lowBatteryAlarmEnabled
-            p[Keys.LOW_ALARM_THRESHOLD] = updated.lowBatteryThreshold
-            p[Keys.OVERHEAT_ALARM_ENABLED] = updated.overheatAlarmEnabled
-            p[Keys.OVERHEAT_ALARM_THRESHOLD] = updated.overheatThresholdC
+        runCatching {
+            context.powerSuiteDataStore.edit { p ->
+                val current = runCatching { decodeSettings(p) }.getOrDefault(PowerSettings())
+                val updated = transform(current)
+                p[Keys.TEMP_UNIT] = updated.tempUnit.key
+                p[Keys.DUAL_CELL] = updated.dualCellMode
+                p[Keys.DUAL_CELL_USER_OVERRIDDEN] = updated.dualCellUserOverridden
+                p[Keys.DESIGN_CAPACITY_MAH] = updated.designCapacityMah.coerceIn(1000, 20000)
+                p[Keys.HUD_ENABLED] = updated.hudEnabled
+                p[Keys.HUD_OPACITY] = updated.hudOpacity.takeIf { it.isFinite() }?.coerceIn(0.4f, 1.0f) ?: 0.88f
+                p[Keys.HUD_ACCENT] = updated.hudAccent.key
+                p[Keys.AOD_STYLE] = updated.aodStyle.key
+                p[Keys.AOD_ACCENT] = updated.aodAccent.key
+                p[Keys.HIGH_ALARM_ENABLED] = updated.highChargeAlarmEnabled
+                p[Keys.HIGH_ALARM_THRESHOLD] = updated.highChargeThreshold.coerceIn(60, 100)
+                p[Keys.LOW_ALARM_ENABLED] = updated.lowBatteryAlarmEnabled
+                p[Keys.LOW_ALARM_THRESHOLD] = updated.lowBatteryThreshold.coerceIn(5, 45)
+                p[Keys.OVERHEAT_ALARM_ENABLED] = updated.overheatAlarmEnabled
+                p[Keys.OVERHEAT_ALARM_THRESHOLD] = updated.overheatThresholdC.coerceIn(35, 52)
+            }
         }
     }
 
     suspend fun saveSession(record: ChargingSessionRecord) {
-        context.powerSuiteDataStore.edit { p ->
-            val existing = decodeSessions(p[Keys.SESSION_HISTORY_RAW].orEmpty())
-            val merged = (listOf(record) + existing).take(15)
-            p[Keys.SESSION_HISTORY_RAW] = encodeSessions(merged)
+        runCatching {
+            context.powerSuiteDataStore.edit { p ->
+                val existing = decodeSessions(p.safeGet(Keys.SESSION_HISTORY_RAW, ""))
+                val merged = (listOf(record) + existing).take(15)
+                p[Keys.SESSION_HISTORY_RAW] = encodeSessions(merged)
+            }
         }
     }
 
     suspend fun clearSessions() {
-        context.powerSuiteDataStore.edit { p ->
-            p.remove(Keys.SESSION_HISTORY_RAW)
-            p.remove(Keys.BRACKET_STATS_RAW)
+        runCatching {
+            context.powerSuiteDataStore.edit { p ->
+                p.remove(Keys.SESSION_HISTORY_RAW)
+                p.remove(Keys.BRACKET_STATS_RAW)
+            }
         }
     }
 
     suspend fun saveBracketStats(stats: List<LevelBracketStat>) {
-        context.powerSuiteDataStore.edit { p ->
-            p[Keys.BRACKET_STATS_RAW] = encodeBrackets(stats)
+        runCatching {
+            context.powerSuiteDataStore.edit { p ->
+                p[Keys.BRACKET_STATS_RAW] = encodeBrackets(stats)
+            }
         }
     }
 

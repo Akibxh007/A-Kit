@@ -22,25 +22,29 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
         // Defer BatteryManager IPC, DataStore reads, and Foreground Service sync off the main thread
         // so the very first Compose frame renders instantaneously with zero cold-start stall.
         viewModelScope.launch(Dispatchers.IO) {
-            PowerTelemetryEngine.ensureInitialized(getApplication())
+            runCatching { PowerTelemetryEngine.ensureInitialized(getApplication()) }
             runCatching {
                 val persistedPrefs = ThemePreferencesRepository(getApplication()).preferencesFlow.first()
                 PowerTelemetryEngine.updateDesignPreferences(persistedPrefs)
                 PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(persistedPrefs.autoLaunchAodOnPlugIn)
             }
 
-            kotlinx.coroutines.flow.combine(
-                PowerTelemetryEngine.state.map { it.settings }.distinctUntilChanged(),
-                PowerTelemetryEngine.autoLaunchAodEnabledFlow,
-            ) { settings, autoAod -> settings to autoAod }
-                .distinctUntilChanged()
-                .collect { (settings, autoAod) ->
-                    PowerMonitorService.syncServiceState(
-                        context = getApplication(),
-                        settings = settings,
-                        autoLaunchAodOnPlugIn = autoAod,
-                    )
-                }
+            runCatching {
+                kotlinx.coroutines.flow.combine(
+                    PowerTelemetryEngine.state.map { it.settings }.distinctUntilChanged(),
+                    PowerTelemetryEngine.autoLaunchAodEnabledFlow,
+                ) { settings, autoAod -> settings to autoAod }
+                    .distinctUntilChanged()
+                    .collect { (settings, autoAod) ->
+                        runCatching {
+                            PowerMonitorService.syncServiceState(
+                                context = getApplication(),
+                                settings = settings,
+                                autoLaunchAodOnPlugIn = autoAod,
+                            )
+                        }
+                    }
+            }
         }
     }
 

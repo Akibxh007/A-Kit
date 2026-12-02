@@ -1,6 +1,7 @@
 package com.example.feature.aod
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -38,17 +39,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -62,15 +68,22 @@ import com.example.ui.theme.AbrilFatfaceFontFamily
 import com.example.ui.theme.BodoniModaFontFamily
 import com.example.ui.theme.CleanDateSansFontFamily
 import com.example.ui.theme.FredokaFontFamily
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.JostFontFamily
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
 import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.RobotoCondensedFontFamily
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.StardosStencilFontFamily
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class ResolvedAodMetric(
     val slot: AodMetricSlot,
@@ -102,6 +115,10 @@ fun formatScheduleMinutes(minutesFromMidnight: Int, use24Hour: Boolean): String 
 }
 
 fun clockFontFamilyFor(style: ClockNumberStyle): FontFamily = when (style) {
+    ClockNumberStyle.MINIMAL_DIGITAL -> InterFontFamily
+    ClockNumberStyle.BOLD_STACKED -> OutfitFontFamily
+    ClockNumberStyle.RETRO_FLIP -> RobotoCondensedFontFamily
+    ClockNumberStyle.ANALOG_HYBRID -> SpaceGroteskFontFamily
     ClockNumberStyle.OFF -> MontserratAlternatesFontFamily
     ClockNumberStyle.EDITORIAL_SERIF -> BodoniModaFontFamily
     ClockNumberStyle.MONTSERRAT_BOLD -> MontserratAlternatesFontFamily
@@ -122,6 +139,30 @@ fun buildClockTextStyle(
     val density = LocalDensity.current
     val strokePx = with(density) { strokeWidthDp.toPx() }
     return when (style) {
+        ClockNumberStyle.MINIMAL_DIGITAL -> TextStyle(
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Light,
+            fontSize = fontSize,
+            letterSpacing = (-1.0).sp,
+        )
+        ClockNumberStyle.BOLD_STACKED -> TextStyle(
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = fontSize,
+            letterSpacing = (-1.5).sp,
+        )
+        ClockNumberStyle.RETRO_FLIP -> TextStyle(
+            fontFamily = RobotoCondensedFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = fontSize,
+            letterSpacing = 0.5.sp,
+        )
+        ClockNumberStyle.ANALOG_HYBRID -> TextStyle(
+            fontFamily = SpaceGroteskFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = fontSize,
+            letterSpacing = 0.8.sp,
+        )
         ClockNumberStyle.OFF -> TextStyle(
             fontFamily = MontserratAlternatesFontFamily,
             fontWeight = FontWeight.Bold,
@@ -179,10 +220,16 @@ fun buildClockTextStyle(
     }
 }
 
+private fun splitHourMinute(timeText: String): Pair<String, String> {
+    val parts = timeText.trim().split(":")
+    val hour = parts.getOrNull(0)?.padStart(2, '0') ?: "12"
+    val minute = parts.getOrNull(1)?.take(2)?.padStart(2, '0') ?: "00"
+    return hour to minute
+}
+
 /**
- * Shared digit renderer supporting authentic high-contrast ornate vintage display serif numerals
- * with delicate inline accents for [ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF] and crisp hollow
- * outlines for [ClockNumberStyle.OUTLINE_DIGITAL].
+ * Shared digit renderer supporting all 13 [ClockNumberStyle]s including Minimal Digital,
+ * Bold Stacked, Retro Flip, Analog Hybrid, ornate vintage display serif, and hollow outlines.
  */
 @Composable
 fun StyledClockDigitsText(
@@ -194,63 +241,292 @@ fun StyledClockDigitsText(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val compact = fontSize.value <= 42f
+    val (hourStr, minStr) = splitHourMinute(timeText)
     val baseStyle = buildClockTextStyle(
         style = clockStyle,
         fontSize = fontSize,
         strokeWidthDp = strokeWidthDp,
     )
-    if (clockStyle == ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF) {
-        val density = LocalDensity.current
-        val inlineStrokePx = with(density) { (strokeWidthDp * 0.42f).toPx() }
-        val outerHaloPx = with(density) { (strokeWidthDp * 0.85f).toPx() }
-        Box(
-            modifier = modifier,
-            contentAlignment = Alignment.Center,
-        ) {
-            // Subtle outer vintage luminance edge
+
+    when (clockStyle) {
+        ClockNumberStyle.MINIMAL_DIGITAL -> {
+            val annotated = buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primaryColor)) {
+                    append(timeText.substringBefore(":"))
+                }
+                withStyle(SpanStyle(fontWeight = FontWeight.Light, color = accent)) {
+                    append(":")
+                }
+                withStyle(SpanStyle(fontWeight = FontWeight.Light, color = primaryColor.copy(alpha = 0.88f))) {
+                    append(timeText.substringAfter(":", "00"))
+                }
+            }
             Text(
-                text = timeText,
-                style = baseStyle.copy(
-                    drawStyle = Stroke(width = outerHaloPx, join = StrokeJoin.Round),
-                ),
-                color = accent.copy(alpha = 0.16f),
+                text = annotated,
+                style = baseStyle,
                 maxLines = 1,
                 softWrap = false,
+                modifier = modifier,
             )
-            // Primary high-contrast Abril Fatface display serif fill
+        }
+
+        ClockNumberStyle.BOLD_STACKED -> {
+            val lineSize = (fontSize.value * (if (compact) 0.72f else 0.78f)).sp
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) (-6).dp else (-12).dp),
+            ) {
+                Text(
+                    text = hourStr,
+                    style = baseStyle.copy(
+                        fontSize = lineSize,
+                        lineHeight = lineSize,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = primaryColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = minStr,
+                    style = baseStyle.copy(
+                        fontSize = lineSize,
+                        lineHeight = lineSize,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        ClockNumberStyle.RETRO_FLIP -> {
+            val tileSize = if (compact) 26.sp else 54.sp
+            val tileW = if (compact) 40.dp else 82.dp
+            val tileH = if (compact) 38.dp else 78.dp
+            val corner = if (compact) 8.dp else 14.dp
+
+            Row(
+                modifier = modifier,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RetroFlipCardTile(
+                    digits = hourStr,
+                    textSize = tileSize,
+                    tileWidth = tileW,
+                    tileHeight = tileH,
+                    cornerRadius = corner,
+                    primaryColor = primaryColor,
+                    accent = accent,
+                )
+                Text(
+                    text = ":",
+                    style = TextStyle(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 18.sp else 36.sp,
+                    ),
+                    color = accent.copy(alpha = 0.85f),
+                )
+                RetroFlipCardTile(
+                    digits = minStr,
+                    textSize = tileSize,
+                    tileWidth = tileW,
+                    tileHeight = tileH,
+                    cornerRadius = corner,
+                    primaryColor = primaryColor,
+                    accent = accent,
+                )
+            }
+        }
+
+        ClockNumberStyle.ANALOG_HYBRID -> {
+            val dialSize = if (compact) 46.dp else 104.dp
+            val hourVal = hourStr.toIntOrNull()?.coerceIn(0, 23) ?: 12
+            val minVal = minStr.toIntOrNull()?.coerceIn(0, 59) ?: 0
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp),
+            ) {
+                Canvas(modifier = Modifier.size(dialSize)) {
+                    val r = size.minDimension * 0.46f
+                    val c = Offset(size.width * 0.5f, size.height * 0.5f)
+
+                    // Subtle glowing outer dial ring
+                    drawCircle(
+                        color = accent.copy(alpha = 0.14f),
+                        radius = r,
+                        center = c,
+                        style = Stroke(width = if (compact) 2.5.dp.toPx() else 4.dp.toPx()),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.24f),
+                        radius = r,
+                        center = c,
+                        style = Stroke(width = if (compact) 1.dp.toPx() else 1.5.dp.toPx()),
+                    )
+
+                    // 12 precision hour ticks
+                    for (i in 0 until 12) {
+                        val rad = ((i * 30f - 90f) * PI / 180.0).toFloat()
+                        val cardinal = i % 3 == 0
+                        val inner = r * (if (cardinal) 0.76f else 0.85f)
+                        val outer = r * 0.94f
+                        drawLine(
+                            color = if (cardinal) accent else Color.White.copy(alpha = 0.42f),
+                            start = Offset(c.x + inner * cos(rad), c.y + inner * sin(rad)),
+                            end = Offset(c.x + outer * cos(rad), c.y + outer * sin(rad)),
+                            strokeWidth = if (cardinal) (if (compact) 1.6.dp.toPx() else 2.6.dp.toPx()) else 1.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+
+                    // Hour hand
+                    val hourDeg = ((hourVal % 12) + minVal / 60f) * 30f - 90f
+                    val hourRad = (hourDeg * PI / 180.0).toFloat()
+                    drawLine(
+                        color = primaryColor,
+                        start = c,
+                        end = Offset(c.x + r * 0.50f * cos(hourRad), c.y + r * 0.50f * sin(hourRad)),
+                        strokeWidth = if (compact) 2.dp.toPx() else 3.6.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+
+                    // Minute hand
+                    val minDeg = minVal * 6f - 90f
+                    val minRad = (minDeg * PI / 180.0).toFloat()
+                    drawLine(
+                        color = accent,
+                        start = c,
+                        end = Offset(c.x + r * 0.72f * cos(minRad), c.y + r * 0.72f * sin(minRad)),
+                        strokeWidth = if (compact) 1.4.dp.toPx() else 2.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+
+                    // Center jewel hub
+                    drawCircle(color = accent, radius = if (compact) 2.2.dp.toPx() else 4.dp.toPx(), center = c)
+                    drawCircle(color = Color.White, radius = if (compact) 1.dp.toPx() else 1.8.dp.toPx(), center = c)
+                }
+
+                Text(
+                    text = timeText,
+                    style = baseStyle.copy(
+                        fontSize = if (compact) 11.sp else 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = primaryColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> {
+            val density = LocalDensity.current
+            val inlineStrokePx = with(density) { (strokeWidthDp * 0.42f).toPx() }
+            val outerHaloPx = with(density) { (strokeWidthDp * 0.85f).toPx() }
+            Box(
+                modifier = modifier,
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = timeText,
+                    style = baseStyle.copy(
+                        drawStyle = Stroke(width = outerHaloPx, join = StrokeJoin.Round),
+                    ),
+                    color = accent.copy(alpha = 0.16f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = timeText,
+                    style = baseStyle,
+                    color = primaryColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = timeText,
+                    style = baseStyle.copy(
+                        drawStyle = Stroke(width = inlineStrokePx, join = StrokeJoin.Miter),
+                    ),
+                    color = Color(0xFF060C0F).copy(alpha = 0.48f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        else -> {
             Text(
                 text = timeText,
                 style = baseStyle,
-                color = primaryColor,
+                color = if (clockStyle == ClockNumberStyle.OUTLINE_DIGITAL) accent else primaryColor,
                 maxLines = 1,
                 softWrap = false,
-            )
-            // Delicate vintage inline accent stroke
-            Text(
-                text = timeText,
-                style = baseStyle.copy(
-                    drawStyle = Stroke(width = inlineStrokePx, join = StrokeJoin.Miter),
-                ),
-                color = Color(0xFF060C0F).copy(alpha = 0.48f),
-                maxLines = 1,
-                softWrap = false,
+                modifier = modifier,
             )
         }
-    } else {
+    }
+}
+
+@Composable
+private fun RetroFlipCardTile(
+    digits: String,
+    textSize: TextUnit,
+    tileWidth: Dp,
+    tileHeight: Dp,
+    cornerRadius: Dp,
+    primaryColor: Color,
+    accent: Color,
+) {
+    Box(
+        modifier = Modifier
+            .width(tileWidth)
+            .height(tileHeight)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF1B232D), Color(0xFF10151C)),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                color = accent.copy(alpha = 0.34f),
+                shape = RoundedCornerShape(cornerRadius),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
-            text = timeText,
-            style = baseStyle,
-            color = if (clockStyle == ClockNumberStyle.OUTLINE_DIGITAL) accent else primaryColor,
+            text = digits,
+            style = TextStyle(
+                fontFamily = RobotoCondensedFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = textSize,
+                letterSpacing = 0.5.sp,
+            ),
+            color = primaryColor,
             maxLines = 1,
             softWrap = false,
-            modifier = modifier,
+        )
+        // Center mechanical split-flap hinge line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.4.dp)
+                .background(Color.Black.copy(alpha = 0.78f))
+                .align(Alignment.Center),
         )
     }
 }
 
 /**
- * Renders the AOD Clock & Date header in any of the 9 [ClockNumberStyle]s (including true hollow
- * stroke-outlined numerals, vintage ornate Abril Fatface display serif, and OFF mode) for both
+ * Renders the AOD Clock & Date header in any of the 13 [ClockNumberStyle]s for both
  * Full-Screen AOD and the Live Phone Mockup.
  */
 @Composable
@@ -269,6 +545,9 @@ fun AodClockDisplay(
     val clockSize = when (clockStyle) {
         ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> if (compactMode) 30.sp else 66.sp
         ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> if (compactMode) 39.sp else 88.sp
+        ClockNumberStyle.BOLD_STACKED -> if (compactMode) 34.sp else 74.sp
+        ClockNumberStyle.RETRO_FLIP -> if (compactMode) 30.sp else 64.sp
+        ClockNumberStyle.ANALOG_HYBRID -> if (compactMode) 30.sp else 64.sp
         else -> if (compactMode) 36.sp else 78.sp
     }
     val strokeDp = if (compactMode) 1.2.dp else 2.2.dp
