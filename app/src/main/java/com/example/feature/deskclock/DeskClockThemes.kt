@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -33,11 +35,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +60,7 @@ data class DeskClockPalette(
     val cardBottom: Color,
     val cardBorder: Color,
     val hingeColor: Color,
+    val hingeTickColor: Color,
     val digitColor: Color,
     val secondaryTextColor: Color,
     val accentColor: Color,
@@ -65,199 +72,203 @@ fun resolveDeskClockPalette(
     theme: DeskClockTheme,
     appAccentColor: Color,
 ): DeskClockPalette = when (theme) {
-    DeskClockTheme.PURE_AMOLED_BLACK -> DeskClockPalette(
+    DeskClockTheme.AMOLED_PURE_BLACK -> DeskClockPalette(
         bgTop = Color(0xFF000000),
         bgBottom = Color(0xFF000000),
-        cardTop = Color(0xFF121417),
-        cardBottom = Color(0xFF0B0D10),
-        cardBorder = Color(0xFF232830),
+        cardTop = Color(0xFF161618),
+        cardBottom = Color(0xFF121214),
+        cardBorder = Color(0xFF232428),
         hingeColor = Color(0xFF000000),
-        digitColor = Color(0xFFF3F6FA),
-        secondaryTextColor = Color(0xFF8C97A6),
+        hingeTickColor = Color(0xFF2B2C32),
+        digitColor = Color(0xFFF2F2F2),
+        secondaryTextColor = Color(0xFF90949E),
         accentColor = appAccentColor,
-        dockBackground = Color(0xD610141A),
+        dockBackground = Color(0xDD111317),
         isLight = false,
     )
 
     DeskClockTheme.CLASSIC_DARK_SLATE -> DeskClockPalette(
-        bgTop = Color(0xFF14181F),
-        bgBottom = Color(0xFF0B0E13),
-        cardTop = Color(0xFF232933),
-        cardBottom = Color(0xFF191E26),
-        cardBorder = Color(0xFF343D4B),
-        hingeColor = Color(0xFF0A0D12),
-        digitColor = Color(0xFFF2F5F8),
-        secondaryTextColor = Color(0xFF9AA6B5),
+        bgTop = Color(0xFF0D1015),
+        bgBottom = Color(0xFF0A0C11),
+        cardTop = Color(0xFF1E222B),
+        cardBottom = Color(0xFF191D25),
+        cardBorder = Color(0xFF2B313E),
+        hingeColor = Color(0xFF090B0F),
+        hingeTickColor = Color(0xFF343B49),
+        digitColor = Color(0xFFE8ECF2),
+        secondaryTextColor = Color(0xFF8F9AA9),
         accentColor = Color(0xFF7CE7A7),
-        dockBackground = Color(0xD6181F28),
+        dockBackground = Color(0xDD151A22),
         isLight = false,
     )
 
-    DeskClockTheme.CLEAN_LIGHT -> DeskClockPalette(
-        bgTop = Color(0xFFF3F5F8),
-        bgBottom = Color(0xFFE7ECF2),
-        cardTop = Color(0xFFFFFFFF),
-        cardBottom = Color(0xFFF3F6FA),
-        cardBorder = Color(0xFFD2DBE6),
-        hingeColor = Color(0xFFD5DDE8),
-        digitColor = Color(0xFF161D26),
-        secondaryTextColor = Color(0xFF5A6778),
-        accentColor = Color(0xFF1D6CE0),
-        dockBackground = Color(0xE8FFFFFF),
-        isLight = true,
-    )
-
     DeskClockTheme.WARM_CREAM_PAPER -> DeskClockPalette(
-        bgTop = Color(0xFFF6EFE2),
-        bgBottom = Color(0xFFEADFC9),
-        cardTop = Color(0xFFFFFAF0),
-        cardBottom = Color(0xFFF3E8D4),
-        cardBorder = Color(0xFFD8C7AA),
-        hingeColor = Color(0xFFD4C1A3),
-        digitColor = Color(0xFF2C2318),
-        secondaryTextColor = Color(0xFF73624C),
-        accentColor = Color(0xFFB86B28),
-        dockBackground = Color(0xECFCF5E8),
+        bgTop = Color(0xFFF4EDE2),
+        bgBottom = Color(0xFFECE2D2),
+        cardTop = Color(0xFFE8DEC9),
+        cardBottom = Color(0xFFE2D5BE),
+        cardBorder = Color(0xFFD0C1A7),
+        hingeColor = Color(0xFFCBBBA0),
+        hingeTickColor = Color(0xFFB5A285),
+        digitColor = Color(0xFF2A241E),
+        secondaryTextColor = Color(0xFF6E5F4E),
+        accentColor = Color(0xFFB36629),
+        dockBackground = Color(0xEEFBF5EB),
         isLight = true,
     )
 
-    DeskClockTheme.MIDNIGHT_NAVY -> DeskClockPalette(
-        bgTop = Color(0xFF0A1428),
-        bgBottom = Color(0xFF050B17),
-        cardTop = Color(0xFF132240),
-        cardBottom = Color(0xFF0D182F),
-        cardBorder = Color(0xFF284273),
-        hingeColor = Color(0xFF050A14),
-        digitColor = Color(0xFFEBF3FF),
-        secondaryTextColor = Color(0xFF8AA4CF),
-        accentColor = Color(0xFF64B5FF),
-        dockBackground = Color(0xD80F1D38),
+    DeskClockTheme.CLEAN_MINIMAL_LIGHT -> DeskClockPalette(
+        bgTop = Color(0xFFF2F4F8),
+        bgBottom = Color(0xFFEAEFF5),
+        cardTop = Color(0xFFFFFFFF),
+        cardBottom = Color(0xFFF8FAFC),
+        cardBorder = Color(0xFFD5DCE6),
+        hingeColor = Color(0xFFDCE2EB),
+        hingeTickColor = Color(0xFFBFC8D6),
+        digitColor = Color(0xFF1A1D21),
+        secondaryTextColor = Color(0xFF5F6B7A),
+        accentColor = Color(0xFF1D6CE0),
+        dockBackground = Color(0xF0FFFFFF),
+        isLight = true,
+    )
+
+    DeskClockTheme.MOONLIT_FOREST -> DeskClockPalette(
+        bgTop = Color(0xFF07131E),
+        bgBottom = Color(0xFF091B24),
+        cardTop = Color(0xD40E1F26),
+        cardBottom = Color(0xD40A171D),
+        cardBorder = Color(0x3D88C6D6),
+        hingeColor = Color(0xE8040C10),
+        hingeTickColor = Color(0xFF274552),
+        digitColor = Color(0xFFF0F7FA),
+        secondaryTextColor = Color(0xFFB2CDD9),
+        accentColor = Color(0xFF8BD4E8),
+        dockBackground = Color(0xD90A1820),
+        isLight = false,
+    )
+
+    DeskClockTheme.PURPLE_STARRY_CITY -> DeskClockPalette(
+        bgTop = Color(0xFF120B24),
+        bgBottom = Color(0xFF21123A),
+        cardTop = Color(0xD41B122E),
+        cardBottom = Color(0xD4140D23),
+        cardBorder = Color(0x3DB99CFF),
+        hingeColor = Color(0xE80A0614),
+        hingeTickColor = Color(0xFF3E2C61),
+        digitColor = Color(0xFFF3EEFF),
+        secondaryTextColor = Color(0xFFC3B3E3),
+        accentColor = Color(0xFFC4A1FF),
+        dockBackground = Color(0xD9160E26),
+        isLight = false,
+    )
+
+    DeskClockTheme.RED_PINE_DUSK -> DeskClockPalette(
+        bgTop = Color(0xFF220C14),
+        bgBottom = Color(0xFF42151B),
+        cardTop = Color(0xD4261015),
+        cardBottom = Color(0xD41C0B0F),
+        cardBorder = Color(0x3DFF9A85),
+        hingeColor = Color(0xE8100508),
+        hingeTickColor = Color(0xFF52252C),
+        digitColor = Color(0xFFFFF3EC),
+        secondaryTextColor = Color(0xFFE6B6A8),
+        accentColor = Color(0xFFFF906E),
+        dockBackground = Color(0xD9210D12),
+        isLight = false,
+    )
+
+    DeskClockTheme.SNOWY_NIGHT_FOREST -> DeskClockPalette(
+        bgTop = Color(0xFF0A1424),
+        bgBottom = Color(0xFF15273E),
+        cardTop = Color(0xD4122031),
+        cardBottom = Color(0xD40D1826),
+        cardBorder = Color(0x3D9DC8F0),
+        hingeColor = Color(0xE8060D16),
+        hingeTickColor = Color(0xFF314D6B),
+        digitColor = Color(0xFFF2F8FF),
+        secondaryTextColor = Color(0xFFB3CCE3),
+        accentColor = Color(0xFF8CC8FF),
+        dockBackground = Color(0xD90E1B2B),
+        isLight = false,
+    )
+
+    DeskClockTheme.MISTY_BLUE_MOUNTAINS -> DeskClockPalette(
+        bgTop = Color(0xFF132436),
+        bgBottom = Color(0xFF264159),
+        cardTop = Color(0xD4152434),
+        cardBottom = Color(0xD40F1B28),
+        cardBorder = Color(0x3D97BDD9),
+        hingeColor = Color(0xE808111A),
+        hingeTickColor = Color(0xFF34516B),
+        digitColor = Color(0xFFF3F8FC),
+        secondaryTextColor = Color(0xFFBBD1E3),
+        accentColor = Color(0xFF8CC6E8),
+        dockBackground = Color(0xD9101E2B),
+        isLight = false,
+    )
+
+    DeskClockTheme.PEACH_SUNSET_BEACH -> DeskClockPalette(
+        bgTop = Color(0xFF3B2431),
+        bgBottom = Color(0xFF7D4949),
+        cardTop = Color(0xD4281A18),
+        cardBottom = Color(0xD41E1311),
+        cardBorder = Color(0x3DFFC4A8),
+        hingeColor = Color(0xE8120A09),
+        hingeTickColor = Color(0xFF543833),
+        digitColor = Color(0xFFFFF5EB),
+        secondaryTextColor = Color(0xFFF0C9B8),
+        accentColor = Color(0xFFFFB48A),
+        dockBackground = Color(0xD9241715),
+        isLight = false,
+    )
+
+    DeskClockTheme.AURORA_NIGHT -> DeskClockPalette(
+        bgTop = Color(0xFF040B12),
+        bgBottom = Color(0xFF07161E),
+        cardTop = Color(0xD40C171C),
+        cardBottom = Color(0xD4081115),
+        cardBorder = Color(0x3D6CF0C2),
+        hingeColor = Color(0xE803080A),
+        hingeTickColor = Color(0xFF234648),
+        digitColor = Color(0xFFEFFFF9),
+        secondaryTextColor = Color(0xFFA6DDD0),
+        accentColor = Color(0xFF5DF2BE),
+        dockBackground = Color(0xD9081318),
         isLight = false,
     )
 
     DeskClockTheme.RETRO_AMBER -> DeskClockPalette(
-        bgTop = Color(0xFF171008),
-        bgBottom = Color(0xFF0D0804),
-        cardTop = Color(0xFF261A0E),
-        cardBottom = Color(0xFF1B1209),
-        cardBorder = Color(0xFF4D3418),
-        hingeColor = Color(0xFF0B0603),
-        digitColor = Color(0xFFFFB547),
-        secondaryTextColor = Color(0xFFC48B44),
-        accentColor = Color(0xFFFF981A),
-        dockBackground = Color(0xD821150A),
-        isLight = false,
-    )
-
-    DeskClockTheme.CYBER_NEON -> DeskClockPalette(
-        bgTop = Color(0xFF0B061A),
-        bgBottom = Color(0xFF040A16),
-        cardTop = Color(0xFF15102E),
-        cardBottom = Color(0xFF0E1529),
-        cardBorder = Color(0xFF39D9FF),
-        hingeColor = Color(0xFF05040E),
-        digitColor = Color(0xFF7CF7FF),
-        secondaryTextColor = Color(0xFFD28CFF),
-        accentColor = Color(0xFFFF4EDB),
-        dockBackground = Color(0xD8140F2B),
+        bgTop = Color(0xFF090704),
+        bgBottom = Color(0xFF070503),
+        cardTop = Color(0xFF1C160B),
+        cardBottom = Color(0xFF161108),
+        cardBorder = Color(0xFF382A14),
+        hingeColor = Color(0xFF060402),
+        hingeTickColor = Color(0xFF4A371A),
+        digitColor = Color(0xFFFFB300),
+        secondaryTextColor = Color(0xFFC4923A),
+        accentColor = Color(0xFFFFB300),
+        dockBackground = Color(0xDD171108),
         isLight = false,
     )
 
     DeskClockTheme.MATCH_APP_ACCENT -> DeskClockPalette(
-        bgTop = Color(0xFF0E141B),
-        bgBottom = Color(0xFF080C12),
-        cardTop = Color(0xFF19222C),
-        cardBottom = Color(0xFF121922),
-        cardBorder = appAccentColor.copy(alpha = 0.45f),
-        hingeColor = Color(0xFF080B10),
-        digitColor = appAccentColor,
-        secondaryTextColor = Color(0xFFA6B8C9),
+        bgTop = Color(0xFF0B0D12),
+        bgBottom = Color(0xFF080A0E),
+        cardTop = Color(0xFF171B23),
+        cardBottom = Color(0xFF12161D),
+        cardBorder = appAccentColor.copy(alpha = 0.35f),
+        hingeColor = Color(0xFF07090D),
+        hingeTickColor = appAccentColor.copy(alpha = 0.42f),
+        digitColor = Color(
+            red = (appAccentColor.red * 0.45f + 0.55f).coerceIn(0f, 1f),
+            green = (appAccentColor.green * 0.45f + 0.55f).coerceIn(0f, 1f),
+            blue = (appAccentColor.blue * 0.45f + 0.55f).coerceIn(0f, 1f),
+            alpha = 1f,
+        ),
+        secondaryTextColor = Color(0xFF9EAAB8),
         accentColor = appAccentColor,
-        dockBackground = Color(0xD8121A24),
-        isLight = false,
-    )
-
-    DeskClockTheme.MOONLIT_FOREST -> DeskClockPalette(
-        bgTop = Color(0xFF0C1829),
-        bgBottom = Color(0xFF07111C),
-        cardTop = Color(0xCC132234),
-        cardBottom = Color(0xCC0C1726),
-        cardBorder = Color(0x55A7D5FF),
-        hingeColor = Color(0xCC060D16),
-        digitColor = Color(0xFFEFF7FF),
-        secondaryTextColor = Color(0xFFB0C9E2),
-        accentColor = Color(0xFF8CD8FF),
-        dockBackground = Color(0xCC0D1B2C),
-        isLight = false,
-    )
-
-    DeskClockTheme.STARRY_NIGHT -> DeskClockPalette(
-        bgTop = Color(0xFF070B1E),
-        bgBottom = Color(0xFF030510),
-        cardTop = Color(0xCC111936),
-        cardBottom = Color(0xCC0A0F24),
-        cardBorder = Color(0x559BB6FF),
-        hingeColor = Color(0xCC030510),
-        digitColor = Color(0xFFF3F6FF),
-        secondaryTextColor = Color(0xFFA5B5DF),
-        accentColor = Color(0xFFA6C8FF),
-        dockBackground = Color(0xCC0D142E),
-        isLight = false,
-    )
-
-    DeskClockTheme.SUNSET_HORIZON -> DeskClockPalette(
-        bgTop = Color(0xFF2E173B),
-        bgBottom = Color(0xFF1C0E22),
-        cardTop = Color(0xCC3B1D36),
-        cardBottom = Color(0xCC241126),
-        cardBorder = Color(0x66FF9D6C),
-        hingeColor = Color(0xCC150A18),
-        digitColor = Color(0xFFFFEFE3),
-        secondaryTextColor = Color(0xFFFFC19E),
-        accentColor = Color(0xFFFF965E),
-        dockBackground = Color(0xCC2A132C),
-        isLight = false,
-    )
-
-    DeskClockTheme.OCEAN_MIST -> DeskClockPalette(
-        bgTop = Color(0xFF082633),
-        bgBottom = Color(0xFF04141D),
-        cardTop = Color(0xCC0E3342),
-        cardBottom = Color(0xCC09222E),
-        cardBorder = Color(0x556CE6E0),
-        hingeColor = Color(0xCC041118),
-        digitColor = Color(0xFFEAFCFF),
-        secondaryTextColor = Color(0xFF9CD8DE),
-        accentColor = Color(0xFF56E3D7),
-        dockBackground = Color(0xCC092430),
-        isLight = false,
-    )
-
-    DeskClockTheme.AURORA_GLOW -> DeskClockPalette(
-        bgTop = Color(0xFF061621),
-        bgBottom = Color(0xFF050A14),
-        cardTop = Color(0xCC0F2230),
-        cardBottom = Color(0xCC0A1522),
-        cardBorder = Color(0x666BF5C8),
-        hingeColor = Color(0xCC040910),
-        digitColor = Color(0xFFF0FFF9),
-        secondaryTextColor = Color(0xFF9EE4D4),
-        accentColor = Color(0xFF57F2B8),
-        dockBackground = Color(0xCC0A1A26),
-        isLight = false,
-    )
-
-    DeskClockTheme.SAKURA_DUSK -> DeskClockPalette(
-        bgTop = Color(0xFF2A162D),
-        bgBottom = Color(0xFF150B1A),
-        cardTop = Color(0xCC3B1E3E),
-        cardBottom = Color(0xCC231228),
-        cardBorder = Color(0x66FFB2D0),
-        hingeColor = Color(0xCC130917),
-        digitColor = Color(0xFFFFF2F7),
-        secondaryTextColor = Color(0xFFF3B8D1),
-        accentColor = Color(0xFFFF9EC6),
-        dockBackground = Color(0xCC29142E),
+        dockBackground = Color(0xDD12161E),
         isLight = false,
     )
 }
@@ -276,7 +287,7 @@ fun DeskClockBackgroundCanvas(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 16_000, easing = LinearEasing),
+                animation = tween(durationMillis = 20_000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "scenic_phase",
@@ -300,355 +311,683 @@ private fun DrawScope.drawDeskClockThemeScene(
     palette: DeskClockPalette,
     phase: Float,
 ) {
-    // Base backdrop gradient
     drawRect(
         brush = Brush.verticalGradient(listOf(palette.bgTop, palette.bgBottom)),
         size = size,
     )
 
     when (theme) {
-        DeskClockTheme.MATCH_APP_ACCENT -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.accentColor.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.35f),
-                    radius = size.maxDimension * 0.65f,
-                ),
-                radius = size.maxDimension * 0.65f,
-                center = Offset(size.width * 0.5f, size.height * 0.35f),
-            )
-        }
+        DeskClockTheme.AMOLED_PURE_BLACK,
+        DeskClockTheme.CLASSIC_DARK_SLATE,
+        DeskClockTheme.CLEAN_MINIMAL_LIGHT,
+        -> Unit
 
-        DeskClockTheme.CYBER_NEON -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x38FF4EDB), Color.Transparent),
-                    center = Offset(size.width * 0.2f, size.height * 0.25f),
-                    radius = size.maxDimension * 0.55f,
-                ),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x3039D9FF), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.78f),
-                    radius = size.maxDimension * 0.55f,
-                ),
-            )
-        }
-
+        DeskClockTheme.WARM_CREAM_PAPER -> drawWarmCreamPaperTexture()
+        DeskClockTheme.RETRO_AMBER -> drawRetroAmberGlow()
+        DeskClockTheme.MATCH_APP_ACCENT -> drawMatchAccentGlow(palette.accentColor)
         DeskClockTheme.MOONLIT_FOREST -> drawMoonlitForest(phase)
-        DeskClockTheme.STARRY_NIGHT -> drawStarryNight(phase)
-        DeskClockTheme.SUNSET_HORIZON -> drawSunsetHorizon(phase)
-        DeskClockTheme.OCEAN_MIST -> drawOceanMist(phase)
-        DeskClockTheme.AURORA_GLOW -> drawAuroraGlow(phase)
-        DeskClockTheme.SAKURA_DUSK -> drawSakuraDusk(phase)
-        else -> Unit
+        DeskClockTheme.PURPLE_STARRY_CITY -> drawPurpleStarryCity(phase)
+        DeskClockTheme.RED_PINE_DUSK -> drawRedPineDusk(phase)
+        DeskClockTheme.SNOWY_NIGHT_FOREST -> drawSnowyNightForest(phase)
+        DeskClockTheme.MISTY_BLUE_MOUNTAINS -> drawMistyBlueMountains(phase)
+        DeskClockTheme.PEACH_SUNSET_BEACH -> drawPeachSunsetBeach(phase)
+        DeskClockTheme.AURORA_NIGHT -> drawAuroraNight(phase)
     }
 }
 
+private fun DrawScope.drawWarmCreamPaperTexture() {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x38FFFBF2), Color.Transparent),
+            center = Offset(size.width * 0.5f, size.height * 0.35f),
+            radius = size.maxDimension * 0.65f,
+        ),
+        radius = size.maxDimension * 0.65f,
+        center = Offset(size.width * 0.5f, size.height * 0.35f),
+    )
+}
+
+private fun DrawScope.drawRetroAmberGlow() {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x20FFB300), Color(0x0AFF8F00), Color.Transparent),
+            center = Offset(size.width * 0.5f, size.height * 0.5f),
+            radius = size.maxDimension * 0.62f,
+        ),
+        radius = size.maxDimension * 0.62f,
+        center = Offset(size.width * 0.5f, size.height * 0.5f),
+    )
+}
+
+private fun DrawScope.drawMatchAccentGlow(accent: Color) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.05f), Color.Transparent),
+            center = Offset(size.width * 0.5f, size.height * 0.38f),
+            radius = size.maxDimension * 0.68f,
+        ),
+        radius = size.maxDimension * 0.68f,
+        center = Offset(size.width * 0.5f, size.height * 0.38f),
+    )
+}
+
+/**
+ * 5. Moonlit Forest — Deep midnight teal-indigo sky, luminous full moon halo,
+ * and 3 atmospheric depth layers of misty pine silhouettes.
+ */
 private fun DrawScope.drawMoonlitForest(phase: Float) {
     val w = size.width
     val h = size.height
-    val moonCenter = Offset(w * 0.78f, h * 0.22f)
-    val moonRadius = (size.minDimension * 0.085f).coerceAtLeast(10f)
-
-    // Atmospheric moon halo
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x55CFEAFF), Color(0x1889C4FF), Color.Transparent),
-            center = moonCenter,
-            radius = moonRadius * 4.2f,
-        ),
-        radius = moonRadius * 4.2f,
-        center = moonCenter,
-    )
-    drawCircle(color = Color(0xFFF2F9FF), radius = moonRadius, center = moonCenter)
-
-    // Distant ridge
-    val backRidge = Path().apply {
-        moveTo(0f, h)
-        lineTo(0f, h * 0.68f)
-        quadraticTo(w * 0.25f, h * 0.58f, w * 0.52f, h * 0.66f)
-        quadraticTo(w * 0.78f, h * 0.73f, w, h * 0.60f)
-        lineTo(w, h)
-        close()
-    }
-    drawPath(backRidge, color = Color(0xFF0E2136))
-
-    // Subtle mist glow
-    val mistDrift = sin(phase * 2f * PI).toFloat() * w * 0.04f
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color(0x2899D0FF), Color.Transparent),
-            startY = h * 0.58f,
-            endY = h * 0.86f,
+            colors = listOf(Color(0xFF06101B), Color(0xFF0B2230), Color(0xFF102E3B), Color(0xFF07161E)),
         ),
-        topLeft = Offset(mistDrift, h * 0.58f),
-        size = size.copy(height = h * 0.28f),
+        size = size,
     )
 
-    // Pine tree silhouettes along bottom horizon
-    val treeCount = 16
-    val step = w / treeCount
-    val treeColor = Color(0xFF050D17)
-    for (i in 0..treeCount) {
-        val cx = i * step + (if (i % 2 == 0) step * 0.2f else -step * 0.1f)
-        val treeH = h * (0.14f + ((i * 37) % 10) * 0.014f)
-        val treeW = step * (0.85f + ((i * 19) % 5) * 0.1f)
-        val treePath = Path().apply {
-            moveTo(cx, h - treeH)
-            lineTo(cx - treeW * 0.55f, h)
-            lineTo(cx + treeW * 0.55f, h)
-            close()
-        }
-        drawPath(treePath, color = treeColor)
+    // Delicate faint stars in upper sky
+    for (i in 0 until 24) {
+        val sx = (((i * 67 + 13) % 96) + 2) / 100f * w
+        val sy = (((i * 29 + 7) % 48) + 4) / 100f * h
+        val alpha = 0.22f + 0.35f * sin(phase * 2.0 * PI + i).toFloat()
+        drawCircle(
+            color = Color(0xFFD7EEFF).copy(alpha = alpha.coerceIn(0.12f, 0.55f)),
+            radius = (0.9f + (i % 2) * 0.6f) * (size.minDimension / 420f).coerceIn(0.6f, 1.5f),
+            center = Offset(sx, sy),
+        )
     }
+
+    // Glowing full moon in upper right sky
+    val moonCenter = Offset(w * 0.78f, h * 0.22f)
+    val moonR = (size.minDimension * 0.075f).coerceAtLeast(8f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x52D8F2FF), Color(0x208AC8E0), Color.Transparent),
+            center = moonCenter,
+            radius = moonR * 4.8f,
+        ),
+        radius = moonR * 4.8f,
+        center = moonCenter,
+    )
+    drawCircle(color = Color(0xFFF3FAFF), radius = moonR, center = moonCenter)
+
+    // Layer 1 (far misty ridge + pines)
+    drawPineForestLayer(
+        baseY = h * 0.72f,
+        treeHeightScale = 0.14f,
+        count = 22,
+        seed = 11,
+        color = Color(0xFF12303D),
+    )
+
+    // Atmospheric low valley mist
+    val drift = sin(phase * 2.0 * PI).toFloat() * w * 0.03f
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0x2EAADCEB), Color.Transparent),
+            startY = h * 0.62f,
+            endY = h * 0.90f,
+        ),
+        topLeft = Offset(drift, h * 0.62f),
+        size = Size(w, h * 0.28f),
+    )
+
+    // Layer 2 (mid-ground pines)
+    drawPineForestLayer(
+        baseY = h * 0.81f,
+        treeHeightScale = 0.17f,
+        count = 17,
+        seed = 23,
+        color = Color(0xFF0A1D26),
+    )
+
+    // Layer 3 (foreground dark silhouettes)
+    drawPineForestLayer(
+        baseY = h * 0.91f,
+        treeHeightScale = 0.21f,
+        count = 13,
+        seed = 37,
+        color = Color(0xFF040D12),
+    )
 }
 
-private fun DrawScope.drawStarryNight(phase: Float) {
+/**
+ * 6. Purple Starry City — Deep violet-indigo twilight, twinkling starfield + crescent moon,
+ * and distant city skyline silhouette with tiny warm glowing window dots.
+ */
+private fun DrawScope.drawPurpleStarryCity(phase: Float) {
     val w = size.width
     val h = size.height
-    // Soft diagonal nebula veil
-    drawLine(
-        brush = Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0x22688CFF), Color(0x1EA67BFF), Color.Transparent),
-            start = Offset(0f, h * 0.8f),
-            end = Offset(w, h * 0.15f),
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF0D071C), Color(0xFF1B1036), Color(0xFF2D194E), Color(0xFF180D2B)),
         ),
-        start = Offset(0f, h * 0.8f),
-        end = Offset(w, h * 0.15f),
-        strokeWidth = size.minDimension * 0.36f,
+        size = size,
     )
 
-    // Deterministic twinkling starfield (44 stars)
-    for (i in 0 until 44) {
-        val sx = (((i * 73 + 19) % 100) / 100f) * w
-        val sy = (((i * 41 + 11) % 100) / 100f) * h * 0.86f
-        val twinkle = 0.45f + 0.55f * sin((phase * 2f * PI + i * 0.7)).toFloat()
-        val r = (1.1f + (i % 3) * 0.75f) * (size.minDimension / 420f).coerceIn(0.6f, 1.8f)
+    // Subtle twilight horizon bloom
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x368D5CE6), Color.Transparent),
+            center = Offset(w * 0.5f, h * 0.86f),
+            radius = size.maxDimension * 0.55f,
+        ),
+        radius = size.maxDimension * 0.55f,
+        center = Offset(w * 0.5f, h * 0.86f),
+    )
+
+    // Twinkling multi-size starfield
+    for (i in 0 until 46) {
+        val sx = (((i * 73 + 17) % 98) + 1) / 100f * w
+        val sy = (((i * 37 + 9) % 72) + 3) / 100f * h
+        val twinkle = 0.35f + 0.65f * sin(phase * 2.0 * PI + i * 0.85).toFloat()
+        val r = (0.9f + (i % 3) * 0.65f) * (size.minDimension / 430f).coerceIn(0.6f, 1.6f)
         drawCircle(
-            color = Color(0xFFE6EEFF).copy(alpha = twinkle.coerceIn(0.2f, 0.95f)),
+            color = Color(0xFFEEE5FF).copy(alpha = twinkle.coerceIn(0.18f, 0.92f)),
             radius = r,
             center = Offset(sx, sy),
         )
     }
+
+    // Thin crescent moon in upper left
+    val moonC = Offset(w * 0.20f, h * 0.20f)
+    val moonR = (size.minDimension * 0.055f).coerceAtLeast(7f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x3CE0CCFF), Color.Transparent),
+            center = moonC,
+            radius = moonR * 3.5f,
+        ),
+        radius = moonR * 3.5f,
+        center = moonC,
+    )
+    drawCircle(color = Color(0xFFF6EEFF), radius = moonR, center = moonC)
+    drawCircle(color = Color(0xFF130B27), radius = moonR * 0.86f, center = Offset(moonC.x + moonR * 0.36f, moonC.y - moonR * 0.14f))
+
+    // Distant skyline layer
+    val backBuildings = 18
+    val backW = w / backBuildings
+    for (i in 0 until backBuildings) {
+        val bh = h * (0.10f + ((i * 29 + 7) % 9) * 0.014f)
+        drawRect(
+            color = Color(0xFF1A0F30),
+            topLeft = Offset(i * backW, h - bh),
+            size = Size(backW + 1f, bh),
+        )
+    }
+
+    // Foreground skyline + tiny warm golden window lights
+    val frontBuildings = 14
+    val frontW = w / frontBuildings
+    for (i in 0 until frontBuildings) {
+        val bh = h * (0.075f + ((i * 41 + 3) % 8) * 0.015f)
+        val bx = i * frontW
+        val by = h - bh
+        drawRect(
+            color = Color(0xFF0C0617),
+            topLeft = Offset(bx, by),
+            size = Size(frontW + 1f, bh),
+        )
+        // Warm window dots
+        val cols = 3
+        val rows = (bh / (h * 0.025f)).toInt().coerceIn(2, 6)
+        val winW = (frontW * 0.11f).coerceIn(1.5f, 4.5f)
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                if ((i * 7 + r * 5 + c * 3) % 3 == 0) {
+                    val wx = bx + frontW * (0.20f + c * 0.26f)
+                    val wy = by + bh * (0.18f + r * (0.72f / rows))
+                    drawRect(
+                        color = Color(0xFFFFD891).copy(alpha = 0.55f),
+                        topLeft = Offset(wx, wy),
+                        size = Size(winW, winW * 1.15f),
+                    )
+                }
+            }
+        }
+    }
 }
 
-private fun DrawScope.drawSunsetHorizon(phase: Float) {
+/**
+ * 7. Red Pine Dusk — Crimson, rust & burgundy twilight sky, glowing low sun,
+ * layered mountain ridges and dark pine silhouettes.
+ */
+private fun DrawScope.drawRedPineDusk(phase: Float) {
     val w = size.width
     val h = size.height
-    // Warm dusk sky gradient
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF1F1133),
-                Color(0xFF6B284C),
-                Color(0xFFD9644A),
-                Color(0xFFFFB266),
+                Color(0xFF1E0912),
+                Color(0xFF4D1422),
+                Color(0xFF9C2E32),
+                Color(0xFFD96443),
+                Color(0xFF330E16),
             ),
-            startY = 0f,
-            endY = h * 0.76f,
         ),
         size = size,
     )
 
-    val sunCenter = Offset(w * 0.5f, h * (0.64f + sin(phase * 2f * PI).toFloat() * 0.015f))
-    val sunR = size.minDimension * 0.16f
+    val sunY = h * (0.66f + sin(phase * 2.0 * PI).toFloat() * 0.01f)
+    val sunCenter = Offset(w * 0.5f, sunY)
+    val sunR = size.minDimension * 0.13f
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFE5A8), Color(0xAAFF965E), Color.Transparent),
+            colors = listOf(Color(0xCCFFE1B2), Color(0x66FF7852), Color.Transparent),
             center = sunCenter,
-            radius = sunR * 2.2f,
+            radius = sunR * 2.8f,
         ),
-        radius = sunR * 2.2f,
+        radius = sunR * 2.8f,
         center = sunCenter,
     )
-    drawCircle(color = Color(0xFFFFDF9B), radius = sunR * 0.78f, center = sunCenter)
+    drawCircle(color = Color(0xFFFFD9A0), radius = sunR * 0.72f, center = sunCenter)
 
-    // Layered dusk mountains
-    val backMtn = Path().apply {
-        moveTo(0f, h)
-        lineTo(0f, h * 0.72f)
-        lineTo(w * 0.24f, h * 0.58f)
-        lineTo(w * 0.48f, h * 0.70f)
-        lineTo(w * 0.74f, h * 0.56f)
-        lineTo(w, h * 0.69f)
-        lineTo(w, h)
-        close()
-    }
-    drawPath(backMtn, color = Color(0xFF321633))
+    // Distant ridge
+    drawMountainRidge(
+        baseY = h * 0.72f,
+        peaks = listOf(0.0f to 0.06f, 0.22f to 0.14f, 0.46f to 0.05f, 0.72f to 0.16f, 1.0f to 0.08f),
+        color = Color(0xFF42121D),
+    )
 
-    val frontMtn = Path().apply {
-        moveTo(0f, h)
-        lineTo(0f, h * 0.80f)
-        lineTo(w * 0.30f, h * 0.68f)
-        lineTo(w * 0.62f, h * 0.80f)
-        lineTo(w * 0.88f, h * 0.70f)
-        lineTo(w, h * 0.78f)
-        lineTo(w, h)
-        close()
-    }
-    drawPath(frontMtn, color = Color(0xFF1A0B1F))
+    // Mid-ridge + pine line
+    drawMountainRidge(
+        baseY = h * 0.81f,
+        peaks = listOf(0.0f to 0.08f, 0.30f to 0.04f, 0.58f to 0.12f, 0.86f to 0.06f, 1.0f to 0.10f),
+        color = Color(0xFF280B13),
+    )
+
+    drawPineForestLayer(
+        baseY = h * 0.90f,
+        treeHeightScale = 0.18f,
+        count = 16,
+        seed = 19,
+        color = Color(0xFF130509),
+    )
 }
 
-private fun DrawScope.drawOceanMist(phase: Float) {
+/**
+ * 8. Snowy Night Forest — Deep arctic blue-slate sky, snow-dusted evergreens,
+ * and gentle drifting snowfall bokeh dots.
+ */
+private fun DrawScope.drawSnowyNightForest(phase: Float) {
     val w = size.width
     val h = size.height
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF0A2D3D), Color(0xFF082230), Color(0xFF04121B)),
+            colors = listOf(Color(0xFF08111F), Color(0xFF112338), Color(0xFF1C3852), Color(0xFF0E1E2E)),
         ),
         size = size,
     )
 
-    val layers = listOf(
-        Triple(0.62f, Color(0x3656E3D7), 1.0f),
-        Triple(0.72f, Color(0x4535B8C4), -1.3f),
-        Triple(0.83f, Color(0x66126B82), 1.6f),
+    // Soft moonlight wash from above
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x34A8D8FF), Color.Transparent),
+            center = Offset(w * 0.32f, h * 0.18f),
+            radius = size.maxDimension * 0.55f,
+        ),
+        radius = size.maxDimension * 0.55f,
+        center = Offset(w * 0.32f, h * 0.18f),
     )
-    layers.forEachIndexed { idx, (baseYFrac, color, speed) ->
-        val path = Path().apply {
-            val baseY = h * baseYFrac
-            val amp = h * (0.025f + idx * 0.008f)
-            moveTo(0f, h)
-            lineTo(0f, baseY)
-            val steps = 20
-            for (s in 0..steps) {
-                val x = (s.toFloat() / steps) * w
-                val theta = (s.toFloat() / steps) * 2f * PI + phase * 2f * PI * speed + idx
-                val y = baseY + sin(theta).toFloat() * amp
-                lineTo(x, y)
+
+    // Far snowy hills
+    drawMountainRidge(
+        baseY = h * 0.78f,
+        peaks = listOf(0.0f to 0.04f, 0.28f to 0.09f, 0.62f to 0.04f, 0.88f to 0.08f, 1.0f to 0.05f),
+        color = Color(0xFF1B334B),
+    )
+
+    // Layered evergreen forest with subtle snow-frost top edge
+    drawPineForestLayer(
+        baseY = h * 0.84f,
+        treeHeightScale = 0.16f,
+        count = 19,
+        seed = 29,
+        color = Color(0xFF112436),
+        snowCapColor = Color(0x44CFE8FF),
+    )
+    drawPineForestLayer(
+        baseY = h * 0.93f,
+        treeHeightScale = 0.20f,
+        count = 14,
+        seed = 43,
+        color = Color(0xFF081420),
+        snowCapColor = Color(0x55E2F2FF),
+    )
+
+    // Drifting soft snowfall bokeh dots
+    for (i in 0 until 34) {
+        val baseX = ((i * 59 + 11) % 100) / 100f
+        val baseY = ((i * 37 + 5) % 100) / 100f
+        val y = ((baseY + phase * (0.45f + (i % 3) * 0.18f)) % 1f) * h
+        val x = (baseX * w) + sin(phase * 2.0 * PI + i).toFloat() * 10f
+        val r = (1.4f + (i % 4) * 1.1f) * (size.minDimension / 420f).coerceIn(0.65f, 1.55f)
+        drawCircle(
+            color = Color(0xFFEAF6FF).copy(alpha = 0.24f + (i % 3) * 0.18f),
+            radius = r,
+            center = Offset(x, y),
+        )
+    }
+}
+
+/**
+ * 9. Misty Blue Mountains — Calm layered monochrome steel-blue mountain ranges
+ * receding into luminous atmospheric fog.
+ */
+private fun DrawScope.drawMistyBlueMountains(phase: Float) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF102030), Color(0xFF213C54), Color(0xFF3A5C75), Color(0xFF172B3D)),
+        ),
+        size = size,
+    )
+
+    val drift = sin(phase * 2.0 * PI).toFloat() * w * 0.025f
+
+    // 4 atmospheric mountain ranges separated by soft fog veils
+    drawMountainRidge(
+        baseY = h * 0.56f,
+        peaks = listOf(0.0f to 0.05f, 0.24f to 0.13f, 0.52f to 0.06f, 0.80f to 0.15f, 1.0f to 0.07f),
+        color = Color(0xFF2B4A64),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0x30A6CCE6), Color.Transparent),
+            startY = h * 0.50f,
+            endY = h * 0.68f,
+        ),
+        topLeft = Offset(drift, h * 0.50f),
+        size = Size(w, h * 0.18f),
+    )
+    drawMountainRidge(
+        baseY = h * 0.69f,
+        peaks = listOf(0.0f to 0.09f, 0.18f to 0.04f, 0.44f to 0.14f, 0.70f to 0.07f, 0.92f to 0.12f, 1.0f to 0.08f),
+        color = Color(0xFF1E374D),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0x2899C2DE), Color.Transparent),
+            startY = h * 0.64f,
+            endY = h * 0.82f,
+        ),
+        topLeft = Offset(-drift, h * 0.64f),
+        size = Size(w, h * 0.18f),
+    )
+    drawMountainRidge(
+        baseY = h * 0.82f,
+        peaks = listOf(0.0f to 0.07f, 0.30f to 0.12f, 0.60f to 0.05f, 0.84f to 0.11f, 1.0f to 0.06f),
+        color = Color(0xFF132536),
+    )
+    drawMountainRidge(
+        baseY = h * 0.92f,
+        peaks = listOf(0.0f to 0.06f, 0.25f to 0.03f, 0.55f to 0.08f, 0.85f to 0.04f, 1.0f to 0.07f),
+        color = Color(0xFF0A1622),
+    )
+}
+
+/**
+ * 10. Peach Sunset Beach — Soft pastel peach, coral & golden dusk sky over a calm
+ * reflective twilight ocean horizon with gentle water shimmer.
+ */
+private fun DrawScope.drawPeachSunsetBeach(phase: Float) {
+    val w = size.width
+    val h = size.height
+    val horizonY = h * 0.64f
+
+    // Dusk sky
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF312036),
+                Color(0xFF6B3949),
+                Color(0xFFC46A5E),
+                Color(0xFFF5A97E),
+                Color(0xFFFFD4A3),
+            ),
+            startY = 0f,
+            endY = horizonY,
+        ),
+        size = Size(w, horizonY + 2f),
+    )
+
+    // Soft setting sun on horizon
+    val sunCenter = Offset(w * 0.5f, horizonY - size.minDimension * 0.02f)
+    val sunR = size.minDimension * 0.12f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xDDFFF1D0), Color(0x66FFB284), Color.Transparent),
+            center = sunCenter,
+            radius = sunR * 2.5f,
+        ),
+        radius = sunR * 2.5f,
+        center = sunCenter,
+    )
+    drawCircle(color = Color(0xFFFFEBC4), radius = sunR * 0.68f, center = sunCenter)
+
+    // Calm reflective ocean below horizon
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF5A313D), Color(0xFF301B27), Color(0xFF190F17)),
+            startY = horizonY,
+            endY = h,
+        ),
+        topLeft = Offset(0f, horizonY),
+        size = Size(w, h - horizonY),
+    )
+
+    // Sun reflection shimmer ripples across water
+    for (i in 0 until 11) {
+        val t = i / 10f
+        val ry = horizonY + (h - horizonY) * (0.06f + t * 0.78f)
+        val shimmerShift = sin(phase * 2.0 * PI + i * 0.9).toFloat() * w * 0.015f
+        val barW = w * (0.28f - t * 0.16f).coerceAtLeast(0.06f)
+        val barH = (2.5f + t * 2.2f).coerceIn(2f, 5f)
+        drawRect(
+            color = Color(0xFFFFD5A8).copy(alpha = (0.44f - t * 0.30f).coerceAtLeast(0.08f)),
+            topLeft = Offset(w * 0.5f - barW * 0.5f + shimmerShift, ry),
+            size = Size(barW, barH),
+        )
+    }
+}
+
+/**
+ * 11. Aurora Night — Deep starry night with soft vertical northern-lights curtains
+ * (emerald fading into teal & violet via multi-stop radial blooms — ZERO harsh diagonal bars)
+ * above a dark ridge silhouette.
+ */
+private fun DrawScope.drawAuroraNight(phase: Float) {
+    val w = size.width
+    val h = size.height
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF030812), Color(0xFF06131D), Color(0xFF071B22), Color(0xFF040B10)),
+        ),
+        size = size,
+    )
+
+    // Crisp distant stars
+    for (i in 0 until 32) {
+        val sx = (((i * 71 + 19) % 96) + 2) / 100f * w
+        val sy = (((i * 31 + 11) % 60) + 4) / 100f * h
+        val alpha = 0.25f + 0.45f * sin(phase * 2.0 * PI + i).toFloat()
+        drawCircle(
+            color = Color(0xFFE6FFF8).copy(alpha = alpha.coerceIn(0.15f, 0.72f)),
+            radius = (0.9f + (i % 3) * 0.5f) * (size.minDimension / 420f).coerceIn(0.6f, 1.5f),
+            center = Offset(sx, sy),
+        )
+    }
+
+    // Soft overlapping vertical northern-lights curtains using radial-feathering columns
+    val curtainCount = 9
+    for (i in 0 until curtainCount) {
+        val frac = (i + 0.5f) / curtainCount
+        val sway = sin(phase * 2.0 * PI + i * 0.75).toFloat() * w * 0.035f
+        val cx = w * frac + sway
+        val topY = h * (0.14f + sin(i * 1.15).toFloat() * 0.08f)
+        val height = h * (0.44f + cos(i * 0.9).toFloat() * 0.08f)
+        val colW = w * 0.24f
+
+        val topHue = if (i % 2 == 0) Color(0x36865CFF) else Color(0x323CD2FF)
+        val midHue = Color(0x463AF0B0)
+
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    topHue,
+                    midHue,
+                    Color(0x1E2EE6A8),
+                    Color.Transparent,
+                ),
+                startY = topY,
+                endY = topY + height,
+            ),
+            topLeft = Offset(cx - colW * 0.5f, topY),
+            size = Size(colW, height),
+        )
+    }
+
+    // Soft ambient emerald horizon haze
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x303CF2B8), Color(0x1642B8FF), Color.Transparent),
+            center = Offset(w * 0.5f, h * 0.48f),
+            radius = size.maxDimension * 0.55f,
+        ),
+        radius = size.maxDimension * 0.55f,
+        center = Offset(w * 0.5f, h * 0.48f),
+    )
+
+    // Dark mountain & pine silhouette grounding the horizon
+    drawMountainRidge(
+        baseY = h * 0.84f,
+        peaks = listOf(0.0f to 0.06f, 0.26f to 0.12f, 0.54f to 0.05f, 0.82f to 0.13f, 1.0f to 0.07f),
+        color = Color(0xFF040D12),
+    )
+    drawPineForestLayer(
+        baseY = h * 0.94f,
+        treeHeightScale = 0.14f,
+        count = 16,
+        seed = 53,
+        color = Color(0xFF02070A),
+    )
+}
+
+private fun DrawScope.drawMountainRidge(
+    baseY: Float,
+    peaks: List<Pair<Float, Float>>,
+    color: Color,
+) {
+    val w = size.width
+    val h = size.height
+    val path = Path().apply {
+        moveTo(0f, h)
+        peaks.forEachIndexed { index, (xFrac, heightFrac) ->
+            val px = w * xFrac
+            val py = baseY - h * heightFrac
+            if (index == 0) {
+                lineTo(px, py)
+            } else {
+                val prev = peaks[index - 1]
+                val midX = (w * prev.first + px) * 0.5f
+                val midY = ((baseY - h * prev.second) + py) * 0.5f
+                quadraticTo(w * prev.first, baseY - h * prev.second, midX, midY)
+                lineTo(px, py)
             }
-            lineTo(w, h)
+        }
+        lineTo(w, h)
+        close()
+    }
+    drawPath(path, color = color)
+}
+
+private fun DrawScope.drawPineForestLayer(
+    baseY: Float,
+    treeHeightScale: Float,
+    count: Int,
+    seed: Int,
+    color: Color,
+    snowCapColor: Color? = null,
+) {
+    val w = size.width
+    val h = size.height
+    val step = w / count
+    // Fill ground beneath trees
+    drawRect(
+        color = color,
+        topLeft = Offset(0f, baseY),
+        size = Size(w, (h - baseY).coerceAtLeast(0f)),
+    )
+    for (i in 0..count) {
+        val jitter = ((((i * seed + 7) % 10) - 5) / 10f) * step * 0.35f
+        val cx = i * step + jitter
+        val treeH = h * (treeHeightScale * (0.72f + ((i * 17 + seed) % 7) * 0.08f))
+        val treeW = step * (0.95f + ((i * 13 + seed) % 4) * 0.16f)
+        val topY = baseY - treeH
+
+        // 2-tier natural pine silhouette
+        val path = Path().apply {
+            moveTo(cx, topY)
+            lineTo(cx - treeW * 0.38f, topY + treeH * 0.48f)
+            lineTo(cx - treeW * 0.20f, topY + treeH * 0.44f)
+            lineTo(cx - treeW * 0.58f, baseY + 4f)
+            lineTo(cx + treeW * 0.58f, baseY + 4f)
+            lineTo(cx + treeW * 0.20f, topY + treeH * 0.44f)
+            lineTo(cx + treeW * 0.38f, topY + treeH * 0.48f)
             close()
         }
         drawPath(path, color = color)
+
+        if (snowCapColor != null) {
+            val cap = Path().apply {
+                moveTo(cx, topY)
+                lineTo(cx - treeW * 0.22f, topY + treeH * 0.26f)
+                lineTo(cx + treeW * 0.22f, topY + treeH * 0.26f)
+                close()
+            }
+            drawPath(cap, color = snowCapColor)
+        }
     }
 }
 
-private fun DrawScope.drawAuroraGlow(phase: Float) {
-    val w = size.width
-    val h = size.height
-    val shift = sin(phase * 2f * PI).toFloat() * w * 0.08f
-
-    // Ribbon 1: Emerald -> Cyan
-    val ribbon1 = Path().apply {
-        moveTo(-w * 0.1f, h * 0.42f)
-        cubicTo(
-            w * 0.25f + shift, h * 0.12f,
-            w * 0.65f - shift, h * 0.54f,
-            w * 1.1f, h * 0.20f,
-        )
-        lineTo(w * 1.1f, h * 0.48f)
-        cubicTo(
-            w * 0.65f - shift, h * 0.72f,
-            w * 0.25f + shift, h * 0.34f,
-            -w * 0.1f, h * 0.64f,
-        )
-        close()
-    }
-    drawPath(
-        path = ribbon1,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0x4844F2B5),
-                Color(0x4042C8FF),
-                Color(0x36A56EFF),
-                Color.Transparent,
-            ),
-        ),
-    )
-
-    // Ribbon 2: Violet -> Mint glow
-    val ribbon2 = Path().apply {
-        moveTo(-w * 0.1f, h * 0.24f)
-        cubicTo(
-            w * 0.35f - shift, h * 0.46f,
-            w * 0.70f + shift, h * 0.10f,
-            w * 1.1f, h * 0.36f,
-        )
-        lineTo(w * 1.1f, h * 0.56f)
-        cubicTo(
-            w * 0.70f + shift, h * 0.28f,
-            w * 0.35f - shift, h * 0.66f,
-            -w * 0.1f, h * 0.44f,
-        )
-        close()
-    }
-    drawPath(
-        path = ribbon2,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0x388B68FF),
-                Color(0x444BF5C2),
-                Color.Transparent,
-            ),
-        ),
-    )
-}
-
-private fun DrawScope.drawSakuraDusk(phase: Float) {
-    val w = size.width
-    val h = size.height
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF281330), Color(0xFF471F46), Color(0xFF1A0C20)),
-        ),
-        size = size,
-    )
-    // Soft twilight moon glow
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x40FFC4DE), Color.Transparent),
-            center = Offset(w * 0.24f, h * 0.24f),
-            radius = size.maxDimension * 0.48f,
-        ),
-    )
-    // Drifting sakura petals
-    for (i in 0 until 22) {
-        val baseX = ((i * 53 + 17) % 100) / 100f
-        val baseY = ((i * 31 + 7) % 100) / 100f
-        val px = ((baseX + phase * (0.35f + (i % 3) * 0.12f)) % 1.0f) * w
-        val py = ((baseY + phase * (0.55f + (i % 4) * 0.10f)) % 1.0f) * h
-        val sway = cos((phase * 2f * PI + i)).toFloat() * 8f
-        val petalR = (3.2f + (i % 3) * 1.6f) * (size.minDimension / 420f).coerceIn(0.65f, 1.5f)
-        drawCircle(
-            color = Color(0xFFFFB7D5).copy(alpha = 0.55f + (i % 3) * 0.14f),
-            radius = petalR,
-            center = Offset(px + sway, py),
-        )
-    }
-}
-
+/**
+ * Compact horizontal thumbnail for the Hub quick-strip AND full 16:10 showcase card for the
+ * 2-column full-screen Theme Picker overlay. Renders crisp miniature `23 | 45` matte flip cards
+ * over the theme's live Compose Canvas art.
+ */
 @Composable
 fun DeskClockThemeThumbnail(
     theme: DeskClockTheme,
     selected: Boolean,
     appAccentColor: Color,
     onClick: () -> Unit,
+    fontFamily: FontFamily = FontFamily.SansSerif,
+    largeGridCard: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val palette = resolveDeskClockPalette(theme, appAccentColor)
+    val corner = if (largeGridCard) 20.dp else 16.dp
+
     Column(
         modifier = modifier
-            .width(118.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .let { if (largeGridCard) it.fillMaxWidth() else it.width(136.dp) }
+            .clip(RoundedCornerShape(corner))
             .clickable(onClick = onClick)
             .testTag("desk_clock_theme_${theme.key}"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(78.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .let { if (largeGridCard) it.aspectRatio(1.6f) else it.height(84.dp) }
+                .clip(RoundedCornerShape(corner))
                 .border(
-                    width = if (selected) 2.2.dp else 1.dp,
-                    color = if (selected) appAccentColor else palette.cardBorder.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(18.dp),
+                    width = if (selected) 2.5.dp else 1.dp,
+                    color = if (selected) appAccentColor else Color.White.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(corner),
                 ),
         ) {
             DeskClockBackgroundCanvas(
@@ -657,27 +996,43 @@ fun DeskClockThemeThumbnail(
                 animate = false,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Mini flip cards inside thumbnail
+
+            // Crisp miniature `23 | 45` matte split-flap cards
             Row(
                 modifier = Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (largeGridCard) 8.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf("09", "41").forEach { digits ->
+                val tileW = if (largeGridCard) 54.dp else 40.dp
+                val tileH = if (largeGridCard) 58.dp else 44.dp
+                val digitSp = if (largeGridCard) 28.sp else 20.sp
+                val tileCorner = if (largeGridCard) 11.dp else 9.dp
+
+                listOf("23", "45").forEach { digits ->
                     Box(
                         modifier = Modifier
-                            .size(width = 36.dp, height = 40.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
-                            .border(0.75.dp, palette.cardBorder.copy(alpha = 0.7f), RoundedCornerShape(8.dp)),
+                            .size(width = tileW, height = tileH)
+                            .clip(RoundedCornerShape(tileCorner))
+                            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = digits,
+                            fontFamily = fontFamily,
                             color = palette.digitColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            fontSize = digitSp,
+                            letterSpacing = (-1).sp,
                             maxLines = 1,
+                            softWrap = false,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        )
+                        // Subtle mechanical center split line
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.5.dp)
+                                .background(palette.hingeColor.copy(alpha = if (palette.isLight) 0.72f else 0.90f)),
                         )
                     }
                 }
@@ -687,8 +1042,8 @@ fun DeskClockThemeThumbnail(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(20.dp)
+                        .padding(8.dp)
+                        .size(if (largeGridCard) 24.dp else 20.dp)
                         .clip(CircleShape)
                         .background(appAccentColor),
                     contentAlignment = Alignment.Center,
@@ -696,8 +1051,8 @@ fun DeskClockThemeThumbnail(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Selected theme",
-                        tint = Color.Black,
-                        modifier = Modifier.size(13.dp),
+                        tint = Color(0xFF070C10),
+                        modifier = Modifier.size(if (largeGridCard) 15.dp else 13.dp),
                     )
                 }
             }
@@ -705,9 +1060,15 @@ fun DeskClockThemeThumbnail(
 
         Text(
             text = theme.label,
-            color = if (selected) appAccentColor else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            color = if (selected) {
+                appAccentColor
+            } else if (largeGridCard) {
+                Color(0xFFE6ECF2)
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 11.sp,
+            fontSize = if (largeGridCard) 13.sp else 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

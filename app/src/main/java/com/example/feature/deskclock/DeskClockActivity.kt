@@ -1,11 +1,13 @@
 package com.example.feature.deskclock
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -18,8 +20,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -65,7 +70,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.AppPreferences
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.power.PowerTelemetryEngine
 import com.example.ui.theme.AKitTheme
@@ -76,11 +80,21 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private enum class FullscreenOverlay {
+    NONE,
+    THEME_FONT,
+    SETTINGS,
+    WIDGETS,
+    CITY_PICKER,
+}
+
 /**
  * Fullscreen edge-to-edge Desk Clock Standby Activity.
- * Keeps the screen awake, supports both portrait & landscape seamlessly, includes OLED burn-in
- * pixel shift, Sleep Timer auto-dim/exit, and a tap-to-reveal bottom control dock that auto-hides
- * after 4 seconds of inactivity.
+ * - Solid opaque root backdrop + zero-ghosting activity transitions.
+ * - All pickers/sheets render as in-screen Compose overlays inside the root Box so Android's
+ *   status bar and navigation bar stay strictly hidden (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`).
+ * - Sleek 5-icon floating translucent bottom dock (no tiny text labels) that fades on tap
+ *   and auto-hides after 4 seconds of inactivity.
  */
 class DeskClockActivity : ComponentActivity() {
 
@@ -91,6 +105,7 @@ class DeskClockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        disableTransitionGhosting()
         hideSystemBars()
 
         deskClockRepository = DeskClockRepository(applicationContext)
@@ -153,7 +168,10 @@ class DeskClockActivity : ComponentActivity() {
                             window.attributes = lp
                         }
                     },
-                    onExit = { finish() },
+                    onExit = {
+                        finish()
+                        disableCloseGhosting()
+                    },
                 )
             }
         }
@@ -169,6 +187,28 @@ class DeskClockActivity : ComponentActivity() {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun disableTransitionGhosting() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            } else {
+                overridePendingTransition(0, 0)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun disableCloseGhosting() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                overridePendingTransition(0, 0)
+            }
         }
     }
 
@@ -202,16 +242,14 @@ private fun DeskClockFullscreenContent(
 
     var activeMode by rememberSaveable { mutableStateOf(initialMode) }
     var dockVisible by remember { mutableStateOf(true) }
+    var showModePopover by remember { mutableStateOf(false) }
     var dockInteractionNonce by remember { mutableIntStateOf(0) }
-    var showThemesSheet by remember { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-    var showWidgetsSheet by remember { mutableStateOf(false) }
-    var showCityPicker by remember { mutableStateOf(false) }
-    val anySheetOpen = showThemesSheet || showSettingsSheet || showWidgetsSheet || showCityPicker
+    var activeOverlay by remember { mutableStateOf(FullscreenOverlay.NONE) }
+    val overlayOpen = activeOverlay != FullscreenOverlay.NONE
 
-    // Auto-hide bottom dock after 4 seconds of inactivity (paused while a modal sheet is open)
-    LaunchedEffect(dockVisible, dockInteractionNonce, anySheetOpen) {
-        if (dockVisible && !anySheetOpen) {
+    // Auto-hide bottom dock after 4 seconds of inactivity (paused while an overlay or mode popover is open)
+    LaunchedEffect(dockVisible, dockInteractionNonce, overlayOpen, showModePopover) {
+        if (dockVisible && !overlayOpen && !showModePopover) {
             delay(4_000L)
             dockVisible = false
         }
@@ -265,14 +303,20 @@ private fun DeskClockFullscreenContent(
 
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Solid opaque root container guarantees zero ghosting of the Hub preview behind fullscreen standby
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.bgBottom)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
             ) {
-                dockVisible = !dockVisible
+                if (showModePopover) {
+                    showModePopover = false
+                } else {
+                    dockVisible = !dockVisible
+                }
                 dockInteractionNonce += 1
             }
             .testTag("desk_clock_fullscreen_root"),
@@ -285,11 +329,11 @@ private fun DeskClockFullscreenContent(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Sleep Timer badge (visible with dock)
+        // Optional Sleep Timer badge (only shown when dock is visible)
         AnimatedVisibility(
-            visible = dockVisible && prefs.sleepTimer != DeskClockSleepTimer.OFF && sleepRemainingSec > 0L,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            visible = dockVisible && !overlayOpen && prefs.sleepTimer != DeskClockSleepTimer.OFF && sleepRemainingSec > 0L,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(200)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
@@ -300,7 +344,6 @@ private fun DeskClockFullscreenContent(
             Surface(
                 shape = CircleShape,
                 color = palette.dockBackground,
-                border = BorderStroke(1.dp, palette.cardBorder.copy(alpha = 0.65f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -311,7 +354,7 @@ private fun DeskClockFullscreenContent(
                         imageVector = Icons.Rounded.Bedtime,
                         contentDescription = null,
                         tint = palette.accentColor,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = String.format(Locale.US, "SLEEP %02d:%02d", minsLeft, secsLeft),
@@ -339,27 +382,40 @@ private fun DeskClockFullscreenContent(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 24.dp, vertical = 28.dp),
+                            .padding(vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        // Date & Weekday cleanly ABOVE the flip cards
+                        DeskClockHeaderDateBar(
+                            now = now,
+                            prefs = prefs,
+                            palette = palette,
+                            compact = false,
+                            modifier = Modifier.padding(bottom = 18.dp, start = 20.dp, end = 20.dp),
+                        )
+
+                        // Massive center-sliced cards dominating the screen
                         DeskClockPrimaryDisplay(
                             now = now,
                             prefs = prefs,
                             palette = palette,
                             compactPreview = false,
                             playSound = true,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false),
                         )
-                        Box(modifier = Modifier.padding(top = 18.dp)) {
-                            DeskClockMetadataBar(
-                                now = now,
-                                prefs = prefs,
-                                palette = palette,
-                                powerState = powerState,
-                                compact = false,
-                            )
-                        }
+
+                        // Single airy minimal footer BELOW the cards
+                        DeskClockFooterBar(
+                            now = now,
+                            prefs = prefs,
+                            palette = palette,
+                            powerState = powerState,
+                            compact = false,
+                            modifier = Modifier.padding(top = 18.dp, start = 24.dp, end = 24.dp),
+                        )
                     }
                 }
 
@@ -370,13 +426,12 @@ private fun DeskClockFullscreenContent(
                         palette = palette,
                         onAddCityClick = {
                             dockInteractionNonce += 1
-                            showCityPicker = true
+                            activeOverlay = FullscreenOverlay.CITY_PICKER
                         },
                         onRemoveCity = onRemoveWorldCity,
                         modifier = Modifier
                             .fillMaxSize()
-                            .statusBarsPadding()
-                            .navigationBarsPadding(),
+                            .padding(top = 16.dp, bottom = 76.dp),
                     )
                 }
 
@@ -398,171 +453,251 @@ private fun DeskClockFullscreenContent(
             }
         }
 
-        // Translucent Auto-Hiding Floating Control Dock
+        // Sleek 5-icon translucent bottom dock + compact Mode Switcher popover
         AnimatedVisibility(
-            visible = dockVisible,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
+            visible = dockVisible && !overlayOpen,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 2 },
+            exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(bottom = 18.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = palette.dockBackground,
-                border = BorderStroke(1.dp, palette.cardBorder.copy(alpha = 0.72f)),
-                shadowElevation = 12.dp,
-                modifier = Modifier.testTag("desk_clock_floating_dock"),
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Compact Mode Switcher Popover (Flip Clock / World Clock / Focus Timer / Stopwatch)
+                AnimatedVisibility(
+                    visible = showModePopover,
+                    enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 3 },
+                    exit = fadeOut(tween(150)) + slideOutVertically(tween(160)) { it / 3 },
                 ) {
-                    DockIconButton(
-                        icon = Icons.Rounded.Schedule,
-                        label = "Clock",
-                        selected = activeMode == DeskClockMode.CLOCK,
-                        palette = palette,
-                        onClick = {
-                            activeMode = DeskClockMode.CLOCK
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Public,
-                        label = "World",
-                        selected = activeMode == DeskClockMode.WORLD_CLOCK,
-                        palette = palette,
-                        onClick = {
-                            activeMode = DeskClockMode.WORLD_CLOCK
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.HourglassTop,
-                        label = "Timer",
-                        selected = activeMode == DeskClockMode.FOCUS_TIMER,
-                        palette = palette,
-                        onClick = {
-                            activeMode = DeskClockMode.FOCUS_TIMER
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Timer,
-                        label = "Watch",
-                        selected = activeMode == DeskClockMode.STOPWATCH,
-                        palette = palette,
-                        onClick = {
-                            activeMode = DeskClockMode.STOPWATCH
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Palette,
-                        label = "Themes",
-                        selected = showThemesSheet,
-                        palette = palette,
-                        onClick = {
-                            showThemesSheet = true
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Tune,
-                        label = "Settings",
-                        selected = showSettingsSheet,
-                        palette = palette,
-                        onClick = {
-                            showSettingsSheet = true
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Widgets,
-                        label = "Widgets",
-                        selected = showWidgetsSheet,
-                        palette = palette,
-                        onClick = {
-                            showWidgetsSheet = true
-                            dockInteractionNonce += 1
-                        },
-                    )
-                    DockIconButton(
-                        icon = Icons.Rounded.Close,
-                        label = "Exit",
-                        selected = false,
-                        palette = palette,
-                        onClick = onExit,
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = palette.dockBackground,
+                        border = BorderStroke(1.dp, palette.cardBorder.copy(alpha = 0.45f)),
+                        shadowElevation = 14.dp,
+                        modifier = Modifier.testTag("desk_clock_mode_popover"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DeskClockMode.entries.forEach { mode ->
+                                val selected = activeMode == mode
+                                val icon = when (mode) {
+                                    DeskClockMode.CLOCK -> Icons.Rounded.Schedule
+                                    DeskClockMode.WORLD_CLOCK -> Icons.Rounded.Public
+                                    DeskClockMode.FOCUS_TIMER -> Icons.Rounded.HourglassTop
+                                    DeskClockMode.STOPWATCH -> Icons.Rounded.Timer
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) palette.accentColor.copy(alpha = 0.22f) else Color.Transparent)
+                                        .clickable {
+                                            activeMode = mode
+                                            showModePopover = false
+                                            dockInteractionNonce += 1
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                        .testTag("desk_clock_popover_${mode.key}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = mode.label,
+                                        tint = if (selected) palette.accentColor else palette.digitColor.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = mode.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) palette.accentColor else palette.digitColor.copy(alpha = 0.9f),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 5-Icon Translucent Floating Pill (Zero tiny unreadable labels)
+                Surface(
+                    shape = CircleShape,
+                    color = palette.dockBackground,
+                    border = BorderStroke(1.dp, palette.cardBorder.copy(alpha = 0.45f)),
+                    shadowElevation = 14.dp,
+                    modifier = Modifier.testTag("desk_clock_floating_dock"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val modeIcon = when (activeMode) {
+                            DeskClockMode.CLOCK -> Icons.Rounded.Apps
+                            DeskClockMode.WORLD_CLOCK -> Icons.Rounded.Public
+                            DeskClockMode.FOCUS_TIMER -> Icons.Rounded.HourglassTop
+                            DeskClockMode.STOPWATCH -> Icons.Rounded.Timer
+                        }
+                        CleanDockIconButton(
+                            icon = modeIcon,
+                            contentDescription = "Switch clock mode",
+                            selected = showModePopover || activeMode != DeskClockMode.CLOCK,
+                            palette = palette,
+                            testTag = "dock_btn_mode",
+                            onClick = {
+                                showModePopover = !showModePopover
+                                dockInteractionNonce += 1
+                            },
+                        )
+                        CleanDockIconButton(
+                            icon = Icons.Rounded.Palette,
+                            contentDescription = "Themes and Fonts",
+                            selected = activeOverlay == FullscreenOverlay.THEME_FONT,
+                            palette = palette,
+                            testTag = "dock_btn_themes",
+                            onClick = {
+                                showModePopover = false
+                                activeOverlay = FullscreenOverlay.THEME_FONT
+                                dockInteractionNonce += 1
+                            },
+                        )
+                        CleanDockIconButton(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = "Clock Settings",
+                            selected = activeOverlay == FullscreenOverlay.SETTINGS,
+                            palette = palette,
+                            testTag = "dock_btn_settings",
+                            onClick = {
+                                showModePopover = false
+                                activeOverlay = FullscreenOverlay.SETTINGS
+                                dockInteractionNonce += 1
+                            },
+                        )
+                        CleanDockIconButton(
+                            icon = Icons.Rounded.Widgets,
+                            contentDescription = "Home Screen Widgets",
+                            selected = activeOverlay == FullscreenOverlay.WIDGETS,
+                            palette = palette,
+                            testTag = "dock_btn_widgets",
+                            onClick = {
+                                showModePopover = false
+                                activeOverlay = FullscreenOverlay.WIDGETS
+                                dockInteractionNonce += 1
+                            },
+                        )
+                        CleanDockIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Exit Fullscreen",
+                            selected = false,
+                            palette = palette,
+                            testTag = "dock_btn_exit",
+                            onClick = onExit,
+                        )
+                    }
                 }
             }
         }
-    }
 
-    if (showThemesSheet) {
-        DeskClockThemesSheet(
-            selectedTheme = prefs.theme,
-            appAccentColor = appAccent,
-            onSelectTheme = { theme -> onUpdatePrefs { it.copy(theme = theme) } },
-            onDismiss = { showThemesSheet = false },
-        )
-    }
-    if (showSettingsSheet) {
-        DeskClockSettingsSheet(
-            prefs = prefs,
-            onUpdate = onUpdatePrefs,
-            onDismiss = { showSettingsSheet = false },
-        )
-    }
-    if (showWidgetsSheet) {
-        DeskClockWidgetsSheet(
-            prefs = prefs,
-            onUpdateWidgetDarkStyle = { dark -> onUpdatePrefs { it.copy(widgetDarkStyle = dark) } },
-            onDismiss = { showWidgetsSheet = false },
-        )
-    }
-    if (showCityPicker) {
-        WorldCityPickerSheet(
-            selectedZoneIds = prefs.worldCityZoneIds,
-            use24Hour = prefs.use24HourFormat,
-            onToggleCity = onToggleWorldCity,
-            onDismiss = { showCityPicker = false },
-        )
+        // In-Screen Fullscreen Overlays (zero Android system bar flash!)
+        AnimatedVisibility(
+            visible = activeOverlay == FullscreenOverlay.THEME_FONT,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockThemeFontOverlay(
+                selectedTheme = prefs.theme,
+                selectedFont = prefs.clockFont,
+                appAccentColor = appAccent,
+                onSelectTheme = { theme -> onUpdatePrefs { it.copy(theme = theme) } },
+                onSelectFont = { font -> onUpdatePrefs { it.copy(clockFont = font) } },
+                onDismiss = {
+                    activeOverlay = FullscreenOverlay.NONE
+                    dockInteractionNonce += 1
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = activeOverlay == FullscreenOverlay.SETTINGS,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockSettingsOverlay(
+                prefs = prefs,
+                appAccentColor = appAccent,
+                onUpdate = onUpdatePrefs,
+                onDismiss = {
+                    activeOverlay = FullscreenOverlay.NONE
+                    dockInteractionNonce += 1
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = activeOverlay == FullscreenOverlay.WIDGETS,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockWidgetsOverlay(
+                prefs = prefs,
+                appAccentColor = appAccent,
+                onUpdateWidgetDarkStyle = { dark -> onUpdatePrefs { it.copy(widgetDarkStyle = dark) } },
+                onDismiss = {
+                    activeOverlay = FullscreenOverlay.NONE
+                    dockInteractionNonce += 1
+                },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = activeOverlay == FullscreenOverlay.CITY_PICKER,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            WorldCityPickerOverlay(
+                selectedZoneIds = prefs.worldCityZoneIds,
+                use24Hour = prefs.use24HourFormat,
+                appAccentColor = appAccent,
+                onToggleCity = onToggleWorldCity,
+                onDismiss = {
+                    activeOverlay = FullscreenOverlay.NONE
+                    dockInteractionNonce += 1
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun DockIconButton(
+private fun CleanDockIconButton(
     icon: ImageVector,
-    label: String,
+    contentDescription: String,
     selected: Boolean,
     palette: DeskClockPalette,
+    testTag: String,
     onClick: () -> Unit,
 ) {
-    Column(
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) palette.accentColor.copy(alpha = 0.20f) else Color.Transparent)
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (selected) palette.accentColor.copy(alpha = 0.22f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) palette.accentColor else palette.digitColor.copy(alpha = 0.85f),
-            modifier = Modifier.size(19.dp),
-        )
-        Text(
-            text = label,
-            fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) palette.accentColor else palette.secondaryTextColor,
-            maxLines = 1,
+            contentDescription = contentDescription,
+            tint = if (selected) palette.accentColor else palette.digitColor.copy(alpha = 0.88f),
+            modifier = Modifier.size(22.dp),
         )
     }
 }

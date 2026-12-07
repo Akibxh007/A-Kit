@@ -1,7 +1,12 @@
 package com.example.feature.deskclock
 
+import android.app.ActivityOptions
 import android.app.Application
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -63,12 +67,20 @@ import androidx.lifecycle.viewModelScope
 import com.example.feature.power.PowerTelemetryEngine
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.theme.MonoLabelStyle
+import com.example.ui.theme.resolveAppFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
+
+private enum class HubOverlay {
+    NONE,
+    THEME_FONT,
+    SETTINGS,
+    WIDGETS,
+}
 
 class DeskClockViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DeskClockRepository(application.applicationContext)
@@ -121,6 +133,7 @@ fun DeskClockScreen(
     val powerState by PowerTelemetryEngine.state.collectAsStateWithLifecycle()
     val appAccent = MaterialTheme.colorScheme.primary
     val palette = remember(prefs.theme, appAccent) { resolveDeskClockPalette(prefs.theme, appAccent) }
+    val clockFont = remember(prefs.clockFont) { resolveAppFontFamily(prefs.clockFont) }
 
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -132,9 +145,7 @@ fun DeskClockScreen(
     }
 
     var activeMode by rememberSaveable { mutableStateOf(DeskClockMode.CLOCK) }
-    var showThemesSheet by remember { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-    var showWidgetsSheet by remember { mutableStateOf(false) }
+    var activeOverlay by remember { mutableStateOf(HubOverlay.NONE) }
     var showCityPicker by remember { mutableStateOf(false) }
 
     fun launchFullscreen(startMode: DeskClockMode = activeMode) {
@@ -142,122 +153,160 @@ fun DeskClockScreen(
             val intent = Intent(context, DeskClockActivity::class.java).apply {
                 putExtra(DeskClockActivity.EXTRA_INITIAL_MODE, startMode.key)
             }
-            context.startActivity(intent)
+            val opts = runCatching {
+                ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+            }.getOrNull()
+            if (opts != null) {
+                context.startActivity(intent, opts)
+            } else {
+                context.startActivity(intent)
+            }
         }
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(contentPadding),
-    ) {
-        val isWideLayout = maxWidth >= 600.dp
-        val contentMaxWidth = if (isWideLayout) 1080.dp else 640.dp
-
-        Column(
+    Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isWideLayout) 24.dp else 16.dp)
-                .padding(top = 8.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(contentPadding),
         ) {
+            val isWideLayout = maxWidth >= 600.dp
+            val contentMaxWidth = if (isWideLayout) 1080.dp else 640.dp
+
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = contentMaxWidth),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (isWideLayout) 24.dp else 16.dp)
+                    .padding(top = 8.dp, bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = contentMaxWidth),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Desk Clock Studio",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "Standby Flip Clock • World Clock • Focus Timer • 100% Free & Offline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = "OFFLINE",
-                            style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-
-                // Mode Switcher Bar
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(DeskClockMode.entries, key = { it.key }) { mode ->
-                        val selected = activeMode == mode
-                        val icon = when (mode) {
-                            DeskClockMode.CLOCK -> Icons.Rounded.Schedule
-                            DeskClockMode.WORLD_CLOCK -> Icons.Rounded.Public
-                            DeskClockMode.FOCUS_TIMER -> Icons.Rounded.HourglassTop
-                            DeskClockMode.STOPWATCH -> Icons.Rounded.Timer
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Desk Clock Studio",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Text(
+                                text = "Split-Flap Standby • World Clock • Focus Timer • 100% Free & Offline",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         Surface(
-                            onClick = { activeMode = mode },
                             shape = CircleShape,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            border = BorderStroke(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            ),
-                            modifier = Modifier.testTag("desk_clock_mode_${mode.key}"),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            Text(
+                                text = "OFFLINE",
+                                style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+
+                    // Mode Switcher Bar
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(DeskClockMode.entries, key = { it.key }) { mode ->
+                            val selected = activeMode == mode
+                            val icon = when (mode) {
+                                DeskClockMode.CLOCK -> Icons.Rounded.Schedule
+                                DeskClockMode.WORLD_CLOCK -> Icons.Rounded.Public
+                                DeskClockMode.FOCUS_TIMER -> Icons.Rounded.HourglassTop
+                                DeskClockMode.STOPWATCH -> Icons.Rounded.Timer
+                            }
+                            Surface(
+                                onClick = { activeMode = mode },
+                                shape = CircleShape,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                                modifier = Modifier.testTag("desk_clock_mode_${mode.key}"),
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                // Responsive 2-column hero on tablets/landscape, vertical stack on phones
-                if (isWideLayout) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
+                    // Responsive 2-column hero on tablets/landscape, vertical stack on phones
+                    if (isWideLayout) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            DeskClockLiveStageCard(
+                                now = now,
+                                prefs = prefs,
+                                palette = palette,
+                                powerState = powerState,
+                                activeMode = activeMode,
+                                onLaunchFullscreen = { launchFullscreen(activeMode) },
+                                onAddCityClick = { showCityPicker = true },
+                                onRemoveCity = viewModel::removeWorldCity,
+                                modifier = Modifier.weight(1.25f),
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(0.75f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                LaunchStandbyActionCard(
+                                    themeLabel = prefs.theme.label,
+                                    styleLabel = prefs.clockStyle.label,
+                                    onLaunchClick = { launchFullscreen(activeMode) },
+                                )
+                                QuickToolsColumn(
+                                    prefs = prefs,
+                                    onThemesClick = { activeOverlay = HubOverlay.THEME_FONT },
+                                    onSettingsClick = { activeOverlay = HubOverlay.SETTINGS },
+                                    onWidgetsClick = { activeOverlay = HubOverlay.WIDGETS },
+                                )
+                            }
+                        }
+                    } else {
                         DeskClockLiveStageCard(
                             now = now,
                             prefs = prefs,
@@ -267,138 +316,131 @@ fun DeskClockScreen(
                             onLaunchFullscreen = { launchFullscreen(activeMode) },
                             onAddCityClick = { showCityPicker = true },
                             onRemoveCity = viewModel::removeWorldCity,
-                            modifier = Modifier.weight(1.25f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
 
+                        LaunchStandbyActionCard(
+                            themeLabel = prefs.theme.label,
+                            styleLabel = prefs.clockStyle.label,
+                            onLaunchClick = { launchFullscreen(activeMode) },
+                        )
+
+                        QuickToolsRow(
+                            prefs = prefs,
+                            onThemesClick = { activeOverlay = HubOverlay.THEME_FONT },
+                            onSettingsClick = { activeOverlay = HubOverlay.SETTINGS },
+                            onWidgetsClick = { activeOverlay = HubOverlay.WIDGETS },
+                        )
+                    }
+
+                    // Horizontal Theme Quick-Strip right inside the hub
+                    LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.weight(0.75f),
+                            modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            LaunchStandbyActionCard(
-                                themeLabel = prefs.theme.label,
-                                styleLabel = prefs.clockStyle.label,
-                                onLaunchClick = { launchFullscreen(activeMode) },
-                            )
-                            QuickToolsColumn(
-                                prefs = prefs,
-                                onThemesClick = { showThemesSheet = true },
-                                onSettingsClick = { showSettingsSheet = true },
-                                onWidgetsClick = { showWidgetsSheet = true },
-                            )
-                        }
-                    }
-                } else {
-                    DeskClockLiveStageCard(
-                        now = now,
-                        prefs = prefs,
-                        palette = palette,
-                        powerState = powerState,
-                        activeMode = activeMode,
-                        onLaunchFullscreen = { launchFullscreen(activeMode) },
-                        onAddCityClick = { showCityPicker = true },
-                        onRemoveCity = viewModel::removeWorldCity,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    LaunchStandbyActionCard(
-                        themeLabel = prefs.theme.label,
-                        styleLabel = prefs.clockStyle.label,
-                        onLaunchClick = { launchFullscreen(activeMode) },
-                    )
-
-                    QuickToolsRow(
-                        prefs = prefs,
-                        onThemesClick = { showThemesSheet = true },
-                        onSettingsClick = { showSettingsSheet = true },
-                        onWidgetsClick = { showWidgetsSheet = true },
-                    )
-                }
-
-                // Horizontal Theme Quick-Strip right inside the hub for instant 1-tap switching
-                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column {
-                                Text(
-                                    text = "14 Free Offline Themes",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "Tap any classic or ambient scenic theme to apply instantly",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Surface(
-                                onClick = { showThemesSheet = true },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(
-                                    text = "View All",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
+                                Column {
+                                    Text(
+                                        text = "13 Free Offline Themes",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Tap any atmospheric theme or open the full Theme & Font gallery",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Surface(
+                                    onClick = { activeOverlay = HubOverlay.THEME_FONT },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                ) {
+                                    Text(
+                                        text = "View All",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
-                        }
 
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            items(DeskClockTheme.entries, key = { it.key }) { theme ->
-                                DeskClockThemeThumbnail(
-                                    theme = theme,
-                                    selected = prefs.theme == theme,
-                                    appAccentColor = appAccent,
-                                    onClick = { viewModel.updatePreferences { it.copy(theme = theme) } },
-                                )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                items(DeskClockTheme.entries, key = { it.key }) { theme ->
+                                    DeskClockThemeThumbnail(
+                                        theme = theme,
+                                        selected = prefs.theme == theme,
+                                        appAccentColor = appAccent,
+                                        fontFamily = clockFont,
+                                        largeGridCard = false,
+                                        onClick = { viewModel.updatePreferences { it.copy(theme = theme) } },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    if (showThemesSheet) {
-        DeskClockThemesSheet(
-            selectedTheme = prefs.theme,
-            appAccentColor = appAccent,
-            onSelectTheme = { theme -> viewModel.updatePreferences { it.copy(theme = theme) } },
-            onDismiss = { showThemesSheet = false },
-        )
-    }
-    if (showSettingsSheet) {
-        DeskClockSettingsSheet(
-            prefs = prefs,
-            onUpdate = viewModel::updatePreferences,
-            onDismiss = { showSettingsSheet = false },
-        )
-    }
-    if (showWidgetsSheet) {
-        DeskClockWidgetsSheet(
-            prefs = prefs,
-            onUpdateWidgetDarkStyle = { dark -> viewModel.updatePreferences { it.copy(widgetDarkStyle = dark) } },
-            onDismiss = { showWidgetsSheet = false },
-        )
-    }
-    if (showCityPicker) {
-        WorldCityPickerSheet(
-            selectedZoneIds = prefs.worldCityZoneIds,
-            use24Hour = prefs.use24HourFormat,
-            onToggleCity = viewModel::toggleWorldCity,
-            onDismiss = { showCityPicker = false },
-        )
+        // Full-Screen In-Screen Overlays (identical crisp experience to Fullscreen Standby)
+        AnimatedVisibility(
+            visible = activeOverlay == HubOverlay.THEME_FONT,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockThemeFontOverlay(
+                selectedTheme = prefs.theme,
+                selectedFont = prefs.clockFont,
+                appAccentColor = appAccent,
+                onSelectTheme = { theme -> viewModel.updatePreferences { it.copy(theme = theme) } },
+                onSelectFont = { font -> viewModel.updatePreferences { it.copy(clockFont = font) } },
+                onDismiss = { activeOverlay = HubOverlay.NONE },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = activeOverlay == HubOverlay.SETTINGS,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockSettingsOverlay(
+                prefs = prefs,
+                appAccentColor = appAccent,
+                onUpdate = viewModel::updatePreferences,
+                onDismiss = { activeOverlay = HubOverlay.NONE },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = activeOverlay == HubOverlay.WIDGETS,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            DeskClockWidgetsOverlay(
+                prefs = prefs,
+                appAccentColor = appAccent,
+                onUpdateWidgetDarkStyle = { dark -> viewModel.updatePreferences { it.copy(widgetDarkStyle = dark) } },
+                onDismiss = { activeOverlay = HubOverlay.NONE },
+            )
+        }
+
+        if (showCityPicker) {
+            WorldCityPickerSheet(
+                selectedZoneIds = prefs.worldCityZoneIds,
+                use24Hour = prefs.use24HourFormat,
+                onToggleCity = viewModel::toggleWorldCity,
+                onDismiss = { showCityPicker = false },
+            )
+        }
     }
 }
 
@@ -415,7 +457,7 @@ private fun DeskClockLiveStageCard(
     modifier: Modifier = Modifier,
 ) {
     val stageHeight = when (activeMode) {
-        DeskClockMode.CLOCK -> 320.dp
+        DeskClockMode.CLOCK -> 300.dp
         DeskClockMode.WORLD_CLOCK -> 380.dp
         DeskClockMode.FOCUS_TIMER -> 360.dp
         DeskClockMode.STOPWATCH -> 350.dp
@@ -446,7 +488,7 @@ private fun DeskClockLiveStageCard(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -455,23 +497,16 @@ private fun DeskClockLiveStageCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.dockBackground,
-                            border = BorderStroke(0.8.dp, palette.cardBorder.copy(alpha = 0.6f)),
-                        ) {
-                            Text(
-                                text = prefs.theme.label.uppercase(),
-                                style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                color = palette.secondaryTextColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
+                        DeskClockHeaderDateBar(
+                            now = now,
+                            prefs = prefs,
+                            palette = palette,
+                            compact = true,
+                        )
                         Surface(
                             onClick = onLaunchFullscreen,
                             shape = CircleShape,
                             color = palette.dockBackground,
-                            border = BorderStroke(0.8.dp, palette.accentColor.copy(alpha = 0.6f)),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -499,10 +534,12 @@ private fun DeskClockLiveStageCard(
                         palette = palette,
                         compactPreview = true,
                         playSound = false,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     )
 
-                    DeskClockMetadataBar(
+                    DeskClockFooterBar(
                         now = now,
                         prefs = prefs,
                         palette = palette,
@@ -559,7 +596,7 @@ private fun LaunchStandbyActionCard(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Turns your phone or tablet into a glowing bedside / desk clock ($styleLabel • $themeLabel) with auto-hiding dock & OLED burn-in shift.",
+                text = "Massive edge-to-edge standby clock ($styleLabel • $themeLabel) with true 3D split-flap animation, OLED pixel shift & 5-icon auto-hide dock.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -597,7 +634,7 @@ private fun QuickToolsRow(
         DeskQuickActionTile(
             icon = Icons.Rounded.Palette,
             title = "Themes",
-            subtitle = "14 Free",
+            subtitle = "13 Free",
             onClick = onThemesClick,
             testTag = "desk_clock_open_themes",
             modifier = Modifier.weight(1f),
@@ -634,8 +671,8 @@ private fun QuickToolsColumn(
     ) {
         DeskQuickActionTile(
             icon = Icons.Rounded.Palette,
-            title = "14 Free Themes",
-            subtitle = prefs.theme.label,
+            title = "Themes & Fonts",
+            subtitle = "${prefs.theme.label} • 13 Free",
             onClick = onThemesClick,
             testTag = "desk_clock_open_themes",
             modifier = Modifier.fillMaxWidth(),

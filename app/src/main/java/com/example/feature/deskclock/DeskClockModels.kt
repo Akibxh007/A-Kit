@@ -24,49 +24,77 @@ enum class DeskClockStyle(
     }
 }
 
+/**
+ * 13 high-craft, 100% free & offline Desk Clock themes rendered purely via Jetpack Compose Canvas.
+ * Legacy theme keys from earlier builds safely migrate to their closest visual counterpart.
+ */
 enum class DeskClockTheme(
     val key: String,
     val label: String,
     val isLight: Boolean,
     val isScenic: Boolean,
 ) {
-    PURE_AMOLED_BLACK("pure_amoled_black", "Pure AMOLED Black", false, false),
+    AMOLED_PURE_BLACK("pure_amoled_black", "AMOLED Pure Black", false, false),
     CLASSIC_DARK_SLATE("classic_dark_slate", "Classic Dark Slate", false, false),
-    CLEAN_LIGHT("clean_light", "Clean Light", true, false),
     WARM_CREAM_PAPER("warm_cream_paper", "Warm Cream Paper", true, false),
-    MIDNIGHT_NAVY("midnight_navy", "Midnight Navy", false, false),
-    RETRO_AMBER("retro_amber", "Retro Amber", false, false),
-    CYBER_NEON("cyber_neon", "Cyber Neon", false, false),
-    MATCH_APP_ACCENT("match_app_accent", "Match App Accent", false, false),
+    CLEAN_MINIMAL_LIGHT("clean_minimal_light", "Clean Minimal Light", true, false),
     MOONLIT_FOREST("moonlit_forest", "Moonlit Forest", false, true),
-    STARRY_NIGHT("starry_night", "Starry Night", false, true),
-    SUNSET_HORIZON("sunset_horizon", "Sunset Horizon", false, true),
-    OCEAN_MIST("ocean_mist", "Ocean Mist", false, true),
-    AURORA_GLOW("aurora_glow", "Aurora Glow", false, true),
-    SAKURA_DUSK("sakura_dusk", "Sakura Dusk", false, true);
+    PURPLE_STARRY_CITY("purple_starry_city", "Purple Starry City", false, true),
+    RED_PINE_DUSK("red_pine_dusk", "Red Pine Dusk", false, true),
+    SNOWY_NIGHT_FOREST("snowy_night_forest", "Snowy Night Forest", false, true),
+    MISTY_BLUE_MOUNTAINS("misty_blue_mountains", "Misty Blue Mountains", false, true),
+    PEACH_SUNSET_BEACH("peach_sunset_beach", "Peach Sunset Beach", false, true),
+    AURORA_NIGHT("aurora_night", "Aurora Night", false, true),
+    RETRO_AMBER("retro_amber", "Retro Amber", false, false),
+    MATCH_APP_ACCENT("match_app_accent", "Match App Accent", false, false);
 
     companion object {
-        fun fromKey(key: String?): DeskClockTheme =
-            entries.firstOrNull { it.key == key || it.name == key } ?: CLASSIC_DARK_SLATE
+        fun fromKey(key: String?): DeskClockTheme {
+            if (key.isNullOrBlank()) return CLASSIC_DARK_SLATE
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?.let { return it }
+            return when (key.lowercase(Locale.US)) {
+                "clean_light" -> CLEAN_MINIMAL_LIGHT
+                "midnight_navy" -> SNOWY_NIGHT_FOREST
+                "cyber_neon" -> PURPLE_STARRY_CITY
+                "starry_night" -> PURPLE_STARRY_CITY
+                "sunset_horizon" -> RED_PINE_DUSK
+                "ocean_mist" -> MISTY_BLUE_MOUNTAINS
+                "aurora_glow" -> AURORA_NIGHT
+                "sakura_dusk" -> PEACH_SUNSET_BEACH
+                else -> CLASSIC_DARK_SLATE
+            }
+        }
     }
 }
 
+/**
+ * Date patterns intentionally exclude weekday tokens (`EEE` / `EEEE`) so weekday is never
+ * duplicated when `showWeekday` and `showDate` are both enabled.
+ */
 enum class DeskClockDateFormat(
     val key: String,
     val label: String,
     val pattern: String,
 ) {
-    ISO_SLASH("iso_slash", "YYYY/MM/DD", "yyyy/MM/dd"),
-    SHORT_WEEKDAY("short_weekday", "EEE, MMM d", "EEE, MMM d"),
-    DAY_MONTH_YEAR("day_month_year", "dd MMM yyyy", "dd MMM yyyy");
+    ISO_SLASH("iso_slash", "2026/12/07", "yyyy/MM/dd"),
+    MONTH_DAY_YEAR("month_day_year", "Dec 7, 2026", "MMM d, yyyy"),
+    DAY_MONTH_YEAR("day_month_year", "07 Dec 2026", "dd MMM yyyy");
 
     fun format(dateTime: ZonedDateTime): String =
         runCatching { dateTime.format(DateTimeFormatter.ofPattern(pattern, Locale.US)) }
             .getOrDefault(dateTime.toLocalDate().toString())
 
     companion object {
-        fun fromKey(key: String?): DeskClockDateFormat =
-            entries.firstOrNull { it.key == key || it.name == key } ?: SHORT_WEEKDAY
+        fun fromKey(key: String?): DeskClockDateFormat {
+            if (key.isNullOrBlank()) return ISO_SLASH
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?.let { return it }
+            return when (key.lowercase(Locale.US)) {
+                "short_weekday" -> MONTH_DAY_YEAR
+                else -> ISO_SLASH
+            }
+        }
     }
 }
 
@@ -91,7 +119,7 @@ enum class DeskClockMode(
     val key: String,
     val label: String,
 ) {
-    CLOCK("clock", "Clock"),
+    CLOCK("clock", "Flip Clock"),
     WORLD_CLOCK("world_clock", "World Clock"),
     FOCUS_TIMER("focus_timer", "Focus Timer"),
     STOPWATCH("stopwatch", "Stopwatch");
@@ -104,7 +132,7 @@ data class DeskClockPreferences(
     val clockFont: AppFontFamily = AppFontFamily.SPACE_GROTESK,
     val use24HourFormat: Boolean = false,
     val showLeadingZero: Boolean = true,
-    val dateFormat: DeskClockDateFormat = DeskClockDateFormat.SHORT_WEEKDAY,
+    val dateFormat: DeskClockDateFormat = DeskClockDateFormat.ISO_SLASH,
     val flipAnimationEnabled: Boolean = true,
     val showFlipAxisLine: Boolean = true,
     val showSeconds: Boolean = true,

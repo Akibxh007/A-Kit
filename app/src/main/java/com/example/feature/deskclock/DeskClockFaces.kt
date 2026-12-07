@@ -5,10 +5,8 @@ import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,14 +16,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
@@ -34,7 +29,6 @@ import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -53,10 +47,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +63,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.feature.power.PowerTelemetryState
-import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.resolveAppFontFamily
 import java.time.Instant
 import java.time.ZoneId
@@ -79,8 +75,112 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Mechanical 3D split-flap card with top/bottom hinged halves, specular rim, optional center axis
- * hinge line, and smooth 3D `rotationX` flip animation whenever [value] changes.
+ * Full-height single-digit card face centered mathematically in the full card bounds.
+ * Sliced cleanly at `size.height / 2f` by [FlipDigitCard] so a single giant number is split across
+ * its exact horizontal center with zero duplication and zero vertical clipping.
+ */
+@Composable
+private fun FullCardDigitFace(
+    text: String,
+    palette: DeskClockPalette,
+    fontFamily: FontFamily,
+    digitFontSize: TextUnit,
+    cornerRadius: Dp,
+    badgeBottomStart: String? = null,
+    badgeBottomEnd: String? = null,
+    shadeAlpha: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Black,
+            fontSize = digitFontSize,
+            lineHeight = digitFontSize,
+            letterSpacing = (-2).sp,
+            color = palette.digitColor,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+
+        if (!badgeBottomStart.isNullOrBlank()) {
+            Text(
+                text = badgeBottomStart,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = (digitFontSize.value * 0.145f).coerceIn(11f, 22f).sp,
+                letterSpacing = 1.sp,
+                color = palette.secondaryTextColor.copy(alpha = 0.88f),
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = (cornerRadius.value * 0.72f).coerceIn(10f, 22f).dp, bottom = (cornerRadius.value * 0.62f).coerceIn(8f, 18f).dp),
+            )
+        }
+
+        if (!badgeBottomEnd.isNullOrBlank()) {
+            Text(
+                text = badgeBottomEnd,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = (digitFontSize.value * 0.145f).coerceIn(11f, 22f).sp,
+                letterSpacing = 0.8.sp,
+                color = palette.secondaryTextColor.copy(alpha = 0.88f),
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = (cornerRadius.value * 0.72f).coerceIn(10f, 22f).dp, bottom = (cornerRadius.value * 0.62f).coerceIn(8f, 18f).dp),
+            )
+        }
+
+        if (shadeAlpha > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = shadeAlpha.coerceIn(0f, 0.55f))),
+            )
+        }
+    }
+}
+
+private fun Modifier.clipTopHalf(): Modifier = drawWithContent {
+    clipRect(left = 0f, top = 0f, right = size.width, bottom = size.height / 2f) {
+        this@drawWithContent.drawContent()
+    }
+}
+
+private fun Modifier.clipBottomHalf(): Modifier = drawWithContent {
+    clipRect(left = 0f, top = size.height / 2f, right = size.width, bottom = size.height) {
+        this@drawWithContent.drawContent()
+    }
+}
+
+/**
+ * True single-digit center-sliced 3D mechanical split-flap card.
+ *
+ * Uses a 4-layer aligned stack sharing `TransformOrigin(0.5f, 0.5f)` (exact vertical center hinge):
+ * 1. Static Upper Back (`currentValue` top-half)
+ * 2. Static Lower Back (`previousValue` bottom-half while flipping, `currentValue` at rest)
+ * 3. Animated Upper Flap (`flipProgress <= 0.5f`, `previousValue` top-half rotating `0° -> -90°`)
+ * 4. Animated Lower Flap (`flipProgress > 0.5f`, `currentValue` bottom-half rotating `+90° -> 0°`)
+ *
+ * Matte borderless rounded tile with soft drop shadow and optional 2.5.dp center hinge split gap.
  */
 @Composable
 fun FlipDigitCard(
@@ -91,20 +191,20 @@ fun FlipDigitCard(
     cornerRadius: Dp,
     flipAnimationEnabled: Boolean,
     showAxisLine: Boolean,
-    badgeTopStart: String? = null,
+    badgeBottomStart: String? = null,
     badgeBottomEnd: String? = null,
     playSoundOnFlip: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    var displayedPrev by remember { mutableStateOf(value) }
-    var displayedNext by remember { mutableStateOf(value) }
+    var previousValue by remember { mutableStateOf(value) }
+    var currentValue by remember { mutableStateOf(value) }
     val flipProgress = remember { Animatable(1f) }
     val density = LocalDensity.current.density
 
     LaunchedEffect(value) {
-        if (value == displayedNext) return@LaunchedEffect
-        displayedPrev = displayedNext
-        displayedNext = value
+        if (value == currentValue) return@LaunchedEffect
+        previousValue = currentValue
+        currentValue = value
         if (playSoundOnFlip) {
             DeskClockSoundEngine.playMechanicalFlipClick()
         }
@@ -112,212 +212,189 @@ fun FlipDigitCard(
             flipProgress.snapTo(0f)
             flipProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 390, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
             )
-            displayedPrev = value
+            previousValue = value
         } else {
             flipProgress.snapTo(1f)
-            displayedPrev = value
+            previousValue = value
         }
     }
 
     val p = flipProgress.value.coerceIn(0f, 1f)
+    val isAnimating = p < 0.999f && previousValue != currentValue
     val cardShape = RoundedCornerShape(cornerRadius)
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = if (palette.isLight) 6.dp else 14.dp,
+                elevation = if (palette.isLight) 10.dp else 18.dp,
                 shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = if (palette.isLight) 0.14f else 0.55f),
-                spotColor = Color.Black.copy(alpha = if (palette.isLight) 0.18f else 0.65f),
+                ambientColor = Color.Black.copy(alpha = if (palette.isLight) 0.14f else 0.52f),
+                spotColor = Color.Black.copy(alpha = if (palette.isLight) 0.18f else 0.64f),
             )
-            .clip(cardShape)
-            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
-            .border(1.dp, palette.cardBorder, cardShape),
+            .clip(cardShape),
     ) {
-        // Static Top Half (reveals new digit beneath top falling flap)
-        SplitFlapHalf(
-            text = displayedNext,
-            isTopHalf = true,
+        // 1. Static Upper Back — Top half of `currentValue`
+        FullCardDigitFace(
+            text = currentValue,
             palette = palette,
             fontFamily = fontFamily,
             digitFontSize = digitFontSize,
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.5f)
-                .align(Alignment.TopCenter),
+            cornerRadius = cornerRadius,
+            badgeBottomStart = badgeBottomStart,
+            badgeBottomEnd = badgeBottomEnd,
+            modifier = Modifier.clipTopHalf(),
         )
 
-        // Static Bottom Half (shows previous digit until bottom flap settles)
-        SplitFlapHalf(
-            text = if (p < 0.5f) displayedPrev else displayedNext,
-            isTopHalf = false,
+        // 2. Static Lower Back — Bottom half of `previousValue` during flip, `currentValue` at rest
+        FullCardDigitFace(
+            text = if (isAnimating) previousValue else currentValue,
             palette = palette,
             fontFamily = fontFamily,
             digitFontSize = digitFontSize,
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.5f)
-                .align(Alignment.BottomCenter),
+            cornerRadius = cornerRadius,
+            badgeBottomStart = badgeBottomStart,
+            badgeBottomEnd = badgeBottomEnd,
+            modifier = Modifier.clipBottomHalf(),
         )
 
-        // Animated Top Falling Flap (0f -> 0.5f: rotates 0deg -> -90deg around bottom edge)
-        if (p < 0.5f) {
-            val angle = -(p / 0.5f) * 90f
-            SplitFlapHalf(
-                text = displayedPrev,
-                isTopHalf = true,
+        // 3. Animated Upper Flap (0f..0.5f): top half of `previousValue` folds down 0° -> -90°
+        if (isAnimating && p <= 0.5f) {
+            val local = (p * 2f).coerceIn(0f, 1f)
+            FullCardDigitFace(
+                text = previousValue,
                 palette = palette,
                 fontFamily = fontFamily,
                 digitFontSize = digitFontSize,
-                shadeAlpha = (p / 0.5f) * 0.28f,
+                cornerRadius = cornerRadius,
+                badgeBottomStart = badgeBottomStart,
+                badgeBottomEnd = badgeBottomEnd,
+                shadeAlpha = local * 0.45f,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.5f)
-                    .align(Alignment.TopCenter)
                     .graphicsLayer {
-                        rotationX = angle
+                        rotationX = -local * 90f
                         cameraDistance = 14f * density
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    },
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .clipTopHalf(),
             )
         }
 
-        // Animated Bottom Unfolding Flap (0.5f -> 1f: rotates +90deg -> 0deg around top edge)
-        if (p in 0.5f..0.999f) {
-            val local = (p - 0.5f) / 0.5f
-            val angle = (1f - local) * 90f
-            SplitFlapHalf(
-                text = displayedNext,
-                isTopHalf = false,
+        // 4. Animated Lower Flap (0.5f..1f): bottom half of `currentValue` unfolds +90° -> 0°
+        if (isAnimating && p > 0.5f) {
+            val local = ((p - 0.5f) * 2f).coerceIn(0f, 1f)
+            FullCardDigitFace(
+                text = currentValue,
                 palette = palette,
                 fontFamily = fontFamily,
                 digitFontSize = digitFontSize,
-                shadeAlpha = (1f - local) * 0.25f,
+                cornerRadius = cornerRadius,
+                badgeBottomStart = badgeBottomStart,
+                badgeBottomEnd = badgeBottomEnd,
+                shadeAlpha = (1f - local) * 0.45f,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.5f)
-                    .align(Alignment.BottomCenter)
                     .graphicsLayer {
-                        rotationX = angle
+                        rotationX = (1f - local) * 90f
                         cameraDistance = 14f * density
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                    },
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .clipBottomHalf(),
             )
         }
 
-        // Mechanical horizontal hinge / axis line
+        // Mechanical horizontal center split gap & subtle side hinge ticks
         if (showAxisLine) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.4.dp)
+                    .height(2.5.dp)
                     .align(Alignment.Center)
-                    .background(palette.hingeColor.copy(alpha = if (palette.isLight) 0.72f else 0.92f)),
+                    .background(palette.hingeColor.copy(alpha = if (palette.isLight) 0.78f else 0.94f)),
             )
-            // Side hinge notches
+            // Left & right inner mechanical hinge ticks
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .size(width = 4.dp, height = 10.dp)
-                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                    .background(palette.hingeColor),
+                    .padding(start = 2.dp)
+                    .size(width = 4.dp, height = 14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.hingeTickColor.copy(alpha = 0.85f)),
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .size(width = 4.dp, height = 10.dp)
-                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
-                    .background(palette.hingeColor),
-            )
-        }
-
-        // Optional AM / PM badge in top-left corner of hour card
-        if (!badgeTopStart.isNullOrBlank()) {
-            Text(
-                text = badgeTopStart,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = (digitFontSize.value * 0.16f).coerceIn(10f, 18f).sp,
-                letterSpacing = 0.8.sp,
-                color = palette.secondaryTextColor,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
-        }
-
-        if (!badgeBottomEnd.isNullOrBlank()) {
-            Text(
-                text = badgeBottomEnd,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = (digitFontSize.value * 0.14f).coerceIn(9f, 15f).sp,
-                letterSpacing = 0.6.sp,
-                color = palette.secondaryTextColor.copy(alpha = 0.82f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(end = 2.dp)
+                    .size(width = 4.dp, height = 14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.hingeTickColor.copy(alpha = 0.85f)),
             )
         }
     }
 }
 
-@Composable
-private fun SplitFlapHalf(
-    text: String,
-    isTopHalf: Boolean,
-    palette: DeskClockPalette,
-    fontFamily: FontFamily,
-    digitFontSize: TextUnit,
-    shadeAlpha: Float = 0f,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clipToBounds()
-            .background(
-                if (isTopHalf) {
-                    Brush.verticalGradient(listOf(palette.cardTop, palette.cardTop.copy(alpha = 0.96f)))
-                } else {
-                    Brush.verticalGradient(listOf(palette.cardBottom.copy(alpha = 0.96f), palette.cardBottom))
-                },
-            ),
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val fullHeight = maxHeight * 2f
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(fullHeight)
-                    .align(if (isTopHalf) Alignment.TopCenter else Alignment.BottomCenter),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = text,
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = digitFontSize,
-                    lineHeight = digitFontSize,
-                    letterSpacing = (-2).sp,
-                    color = palette.digitColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.Center,
-                )
+/**
+ * Formats Date & Weekday cleanly with ZERO duplicate weekday tokens
+ * (e.g., `2026/12/07   Monday` or `Dec 7, 2026  ·  Monday`).
+ */
+fun formatDeskClockHeaderDate(
+    now: ZonedDateTime,
+    prefs: DeskClockPreferences,
+): String? {
+    if (!prefs.showDate && !prefs.showWeekday) return null
+    val datePart = if (prefs.showDate) prefs.dateFormat.format(now) else null
+    val weekdayPart = if (prefs.showWeekday) {
+        now.format(DateTimeFormatter.ofPattern("EEEE", Locale.US))
+    } else {
+        null
+    }
+    return when {
+        datePart != null && weekdayPart != null -> {
+            if (prefs.dateFormat == DeskClockDateFormat.ISO_SLASH) {
+                "$datePart   $weekdayPart"
+            } else {
+                "$datePart  ·  $weekdayPart"
             }
         }
-        if (shadeAlpha > 0.005f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = shadeAlpha.coerceIn(0f, 0.45f))),
-            )
-        }
+        datePart != null -> datePart
+        else -> weekdayPart
     }
 }
 
+/**
+ * Clean centered Date & Weekday header positioned ABOVE the Desk Clock cards.
+ */
+@Composable
+fun DeskClockHeaderDateBar(
+    now: ZonedDateTime,
+    prefs: DeskClockPreferences,
+    palette: DeskClockPalette,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val headerText = remember(now.toLocalDate(), prefs.dateFormat, prefs.showDate, prefs.showWeekday) {
+        formatDeskClockHeaderDate(now, prefs)
+    } ?: return
+
+    Text(
+        text = headerText,
+        fontFamily = remember(prefs.clockFont) { resolveAppFontFamily(prefs.clockFont) },
+        fontWeight = FontWeight.Medium,
+        fontSize = if (compact) 12.sp else 16.sp,
+        letterSpacing = if (compact) 0.6.sp else 1.2.sp,
+        color = palette.secondaryTextColor.copy(alpha = 0.86f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = modifier.testTag("desk_clock_header_date"),
+    )
+}
+
+/**
+ * Main clock display scaled aggressively via [BoxWithConstraints] so cards dominate the viewport:
+ * - Landscape / Tablet: spans ~90% of screen width (`padding(horizontal = 24.dp)`) with tight 16–20.dp gaps.
+ * - Portrait: stacks `HH` and `MM` vertically filling ~78% of screen height (seconds shown in bottom-right corner of `MM`).
+ */
 @Composable
 fun DeskClockPrimaryDisplay(
     now: ZonedDateTime,
@@ -356,19 +433,32 @@ fun DeskClockPrimaryDisplay(
                 val showSec = prefs.showSeconds
                 if (isWide || compactPreview) {
                     val cardCount = if (showSec) 3 else 2
-                    val spacing = if (compactPreview) 8.dp else if (showSec) 14.dp else 18.dp
-                    val availW = (maxWidth - spacing * (cardCount - 1) - 12.dp).coerceAtLeast(120.dp)
-                    val maxCardH = if (compactPreview) 132.dp else (maxHeight * 0.72f).coerceIn(148.dp, 310.dp)
-                    val cardW = min(availW.value / cardCount, maxCardH.value * 0.96f).dp
-                    val cardH = min(cardW.value * 1.08f, maxCardH.value).dp
-                    val digitSp = (min(cardW.value, cardH.value) * (if (showSec) 0.56f else 0.62f))
-                        .coerceIn(if (compactPreview) 36f else 54f, 168f).sp
-                    val radius = (cardW.value * 0.13f).coerceIn(12f, 28f).dp
+                    val hPad = if (compactPreview) 4.dp else 24.dp
+                    val spacing = if (compactPreview) 10.dp else if (showSec) 16.dp else 20.dp
+                    val targetRowW = ((maxWidth - hPad * 2) * if (compactPreview) 0.96f else 0.94f)
+                        .coerceAtLeast(140.dp)
+                    val slotW = ((targetRowW - spacing * (cardCount - 1)) / cardCount).coerceAtLeast(64.dp)
+                    val maxAllowedH = if (compactPreview) {
+                        min(maxHeight.value * 0.92f, 152f).dp
+                    } else {
+                        (maxHeight * 0.90f).coerceIn(156.dp, 420.dp)
+                    }
+
+                    // Keep bold balanced proportions while maximizing viewport coverage
+                    val idealH = (slotW.value * if (showSec) 1.06f else 0.92f).dp
+                    val cardH = min(idealH.value, maxAllowedH.value).dp
+                    val cardW = min(slotW.value, cardH.value * if (showSec) 1.08f else 1.24f).dp
+                    val digitSp = min(cardH.value * 0.72f, cardW.value * 0.62f)
+                        .coerceIn(if (compactPreview) 40f else 64f, 240f).sp
+                    val radius = (min(cardW.value, cardH.value) * 0.135f)
+                        .coerceIn(if (compactPreview) 14f else 22f, 28f).dp
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(spacing),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.testTag("desk_clock_flip_row"),
+                        modifier = Modifier
+                            .padding(horizontal = hPad)
+                            .testTag("desk_clock_flip_row"),
                     ) {
                         FlipDigitCard(
                             value = hourStr,
@@ -378,7 +468,7 @@ fun DeskClockPrimaryDisplay(
                             cornerRadius = radius,
                             flipAnimationEnabled = prefs.flipAnimationEnabled,
                             showAxisLine = prefs.showFlipAxisLine,
-                            badgeTopStart = amPm,
+                            badgeBottomStart = amPm,
                             playSoundOnFlip = playSound && prefs.mechanicalFlipSound,
                             modifier = Modifier.size(width = cardW, height = cardH),
                         )
@@ -408,16 +498,18 @@ fun DeskClockPrimaryDisplay(
                         }
                     }
                 } else {
-                    // Portrait fullscreen: bold vertical stack (HH over MM, with optional SS card below)
-                    val maxCardSide = min(maxWidth.value * 0.68f, if (showSec) maxHeight.value * 0.25f else maxHeight.value * 0.34f)
-                        .coerceIn(112f, 240f).dp
-                    val cardW = (maxCardSide.value * 1.15f).coerceAtMost(maxWidth.value - 24f).dp
-                    val digitSp = (maxCardSide.value * 0.60f).coerceIn(58f, 134f).sp
-                    val radius = (maxCardSide.value * 0.14f).coerceIn(16f, 28.dp.value).dp
+                    // Portrait fullscreen: 2 colossal stacked cards (HH over MM) filling ~78% of screen height
+                    // Seconds appear cleanly in the bottom-right inner corner of MM so HH/MM stay gigantic
+                    val spacing = 18.dp
+                    val totalCardsH = (maxHeight * 0.88f).coerceAtLeast(240.dp)
+                    val cardH = ((totalCardsH - spacing) / 2f).coerceIn(136.dp, 340.dp)
+                    val cardW = min((maxWidth - 36.dp).value, cardH.value * 1.18f).dp
+                    val digitSp = min(cardH.value * 0.72f, cardW.value * 0.62f).coerceIn(72f, 220f).sp
+                    val radius = (min(cardW.value, cardH.value) * 0.13f).coerceIn(22f, 28f).dp
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing),
                         modifier = Modifier.testTag("desk_clock_flip_portrait_column"),
                     ) {
                         FlipDigitCard(
@@ -428,9 +520,9 @@ fun DeskClockPrimaryDisplay(
                             cornerRadius = radius,
                             flipAnimationEnabled = prefs.flipAnimationEnabled,
                             showAxisLine = prefs.showFlipAxisLine,
-                            badgeTopStart = amPm,
+                            badgeBottomStart = amPm,
                             playSoundOnFlip = playSound && prefs.mechanicalFlipSound,
-                            modifier = Modifier.size(width = cardW, height = maxCardSide),
+                            modifier = Modifier.size(width = cardW, height = cardH),
                         )
                         FlipDigitCard(
                             value = minuteStr,
@@ -440,35 +532,21 @@ fun DeskClockPrimaryDisplay(
                             cornerRadius = radius,
                             flipAnimationEnabled = prefs.flipAnimationEnabled,
                             showAxisLine = prefs.showFlipAxisLine,
+                            badgeBottomEnd = if (showSec) secondStr else null,
                             playSoundOnFlip = playSound && prefs.mechanicalFlipSound,
-                            modifier = Modifier.size(width = cardW, height = maxCardSide),
+                            modifier = Modifier.size(width = cardW, height = cardH),
                         )
-                        if (showSec) {
-                            val secH = (maxCardSide.value * 0.56f).dp
-                            val secW = (cardW.value * 0.58f).dp
-                            FlipDigitCard(
-                                value = secondStr,
-                                palette = palette,
-                                fontFamily = clockFontFamily,
-                                digitFontSize = (digitSp.value * 0.58f).sp,
-                                cornerRadius = (radius.value * 0.78f).dp,
-                                flipAnimationEnabled = prefs.flipAnimationEnabled,
-                                showAxisLine = prefs.showFlipAxisLine,
-                                playSoundOnFlip = playSound && prefs.mechanicalFlipSound,
-                                modifier = Modifier.size(width = secW, height = secH),
-                            )
-                        }
                     }
                 }
             }
 
             DeskClockStyle.MINIMAL_DIGITAL -> {
                 val baseSp = if (compactPreview) {
-                    54.sp
+                    60.sp
                 } else if (isWide) {
-                    (min(maxWidth.value * 0.18f, maxHeight.value * 0.42f)).coerceIn(72f, 168f).sp
+                    min(maxWidth.value * 0.21f, maxHeight.value * 0.56f).coerceIn(84f, 210f).sp
                 } else {
-                    (maxWidth.value * 0.24f).coerceIn(66f, 128f).sp
+                    (maxWidth.value * 0.26f).coerceIn(72f, 148f).sp
                 }
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -483,15 +561,16 @@ fun DeskClockPrimaryDisplay(
                         color = palette.digitColor,
                         maxLines = 1,
                         softWrap = false,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                     )
                     if (prefs.showSeconds) {
                         Text(
                             text = ":$secondStr",
                             fontFamily = clockFontFamily,
                             fontWeight = FontWeight.Normal,
-                            fontSize = (baseSp.value * 0.44f).sp,
+                            fontSize = (baseSp.value * 0.42f).sp,
                             color = palette.accentColor,
-                            modifier = Modifier.padding(bottom = (baseSp.value * 0.12f).dp, start = 4.dp),
+                            modifier = Modifier.padding(bottom = (baseSp.value * 0.08f).dp, start = 4.dp),
                             maxLines = 1,
                         )
                     }
@@ -500,9 +579,9 @@ fun DeskClockPrimaryDisplay(
                             text = amPm,
                             fontFamily = clockFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = (baseSp.value * 0.20f).coerceIn(13f, 26f).sp,
+                            fontSize = (baseSp.value * 0.18f).coerceIn(14f, 28f).sp,
                             color = palette.secondaryTextColor,
-                            modifier = Modifier.padding(bottom = (baseSp.value * 0.16f).dp, start = 8.dp),
+                            modifier = Modifier.padding(bottom = (baseSp.value * 0.12f).dp, start = 10.dp),
                             maxLines = 1,
                         )
                     }
@@ -511,11 +590,11 @@ fun DeskClockPrimaryDisplay(
 
             DeskClockStyle.BOLD_STACKED -> {
                 val digitSp = if (compactPreview) {
-                    52.sp
+                    58.sp
                 } else if (isWide) {
-                    (min(maxWidth.value * 0.22f, maxHeight.value * 0.46f)).coerceIn(76f, 174f).sp
+                    min(maxWidth.value * 0.24f, maxHeight.value * 0.62f).coerceIn(88f, 214f).sp
                 } else {
-                    (maxWidth.value * 0.34f).coerceIn(88f, 156f).sp
+                    (maxWidth.value * 0.40f).coerceIn(96f, 184f).sp
                 }
                 if (isWide && !compactPreview) {
                     Row(
@@ -529,6 +608,7 @@ fun DeskClockPrimaryDisplay(
                             fontSize = digitSp,
                             letterSpacing = (-4).sp,
                             color = palette.digitColor,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         )
                         Text(
                             text = ":",
@@ -544,6 +624,7 @@ fun DeskClockPrimaryDisplay(
                             fontSize = digitSp,
                             letterSpacing = (-4).sp,
                             color = palette.accentColor,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         )
                         if (prefs.showSeconds || !amPm.isNullOrBlank()) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -552,7 +633,7 @@ fun DeskClockPrimaryDisplay(
                                         text = amPm,
                                         fontFamily = clockFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp,
+                                        fontSize = 22.sp,
                                         color = palette.secondaryTextColor,
                                     )
                                 }
@@ -561,8 +642,8 @@ fun DeskClockPrimaryDisplay(
                                         text = secondStr,
                                         fontFamily = clockFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 28.sp,
-                                        color = palette.digitColor.copy(alpha = 0.8f),
+                                        fontSize = 32.sp,
+                                        color = palette.digitColor.copy(alpha = 0.82f),
                                     )
                                 }
                             }
@@ -575,29 +656,31 @@ fun DeskClockPrimaryDisplay(
                             fontFamily = clockFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = digitSp,
-                            lineHeight = (digitSp.value * 0.92f).sp,
+                            lineHeight = (digitSp.value * 0.90f).sp,
                             letterSpacing = (-4).sp,
                             color = palette.digitColor,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         )
                         Text(
                             text = minuteStr,
                             fontFamily = clockFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = digitSp,
-                            lineHeight = (digitSp.value * 0.92f).sp,
+                            lineHeight = (digitSp.value * 0.90f).sp,
                             letterSpacing = (-4).sp,
                             color = palette.accentColor,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         )
                         if (prefs.showSeconds || !amPm.isNullOrBlank()) {
                             Text(
                                 text = listOfNotNull(
                                     if (prefs.showSeconds) "${secondStr}s" else null,
                                     amPm,
-                                ).joinToString(" • "),
+                                ).joinToString("  ·  "),
                                 fontFamily = clockFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = if (compactPreview) 13.sp else 18.sp,
-                                letterSpacing = 1.5.sp,
+                                letterSpacing = 1.4.sp,
                                 color = palette.secondaryTextColor,
                             )
                         }
@@ -607,9 +690,9 @@ fun DeskClockPrimaryDisplay(
 
             DeskClockStyle.ANALOG_CLASSIC -> {
                 val dialSize = if (compactPreview) {
-                    138.dp
+                    148.dp
                 } else {
-                    min(maxWidth.value * 0.72f, maxHeight.value * 0.68f).coerceIn(180f, 340f).dp
+                    min(maxWidth.value * 0.78f, maxHeight.value * 0.80f).coerceIn(196f, 380f).dp
                 }
                 AnalogClassicClockDial(
                     now = now,
@@ -633,7 +716,6 @@ private fun AnalogClassicClockDial(
         val radius = size.minDimension / 2f - 8f
         val center = Offset(size.width / 2f, size.height / 2f)
 
-        // Dial plate
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(palette.cardTop, palette.cardBottom),
@@ -644,13 +726,12 @@ private fun AnalogClassicClockDial(
             center = center,
         )
         drawCircle(
-            color = palette.cardBorder,
+            color = palette.hingeTickColor.copy(alpha = 0.55f),
             radius = radius,
             center = center,
-            style = Stroke(width = 3.5f),
+            style = Stroke(width = 2.5f),
         )
 
-        // 60 minute ticks + 12 major hour markers
         for (i in 0 until 60) {
             val angleRad = (i * 6.0 - 90.0) * PI / 180.0
             val isMajor = i % 5 == 0
@@ -673,7 +754,6 @@ private fun AnalogClassicClockDial(
         val minAngle = (min * 6.0 - 90.0) * PI / 180.0
         val secAngle = (sec * 6.0 - 90.0) * PI / 180.0
 
-        // Hour hand
         drawLine(
             color = palette.digitColor,
             start = center,
@@ -681,8 +761,6 @@ private fun AnalogClassicClockDial(
             strokeWidth = 7.5f,
             cap = StrokeCap.Round,
         )
-
-        // Minute hand
         drawLine(
             color = palette.digitColor.copy(alpha = 0.92f),
             start = center,
@@ -690,8 +768,6 @@ private fun AnalogClassicClockDial(
             strokeWidth = 5f,
             cap = StrokeCap.Round,
         )
-
-        // Second hand
         if (showSeconds) {
             drawLine(
                 color = palette.accentColor,
@@ -708,15 +784,18 @@ private fun AnalogClassicClockDial(
             )
         }
 
-        // Center jewel
         drawCircle(color = palette.accentColor, radius = 6.5f, center = center)
         drawCircle(color = palette.cardBottom, radius = 2.6f, center = center)
     }
 }
 
+/**
+ * Single minimal, airy footer row BELOW the flip cards (no cramped pill boxes).
+ * Shows optional Battery / Live Wattage / Temp, Next Alarm, and Custom Tag with clean separators.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DeskClockMetadataBar(
+fun DeskClockFooterBar(
     now: ZonedDateTime,
     prefs: DeskClockPreferences,
     palette: DeskClockPalette,
@@ -725,88 +804,77 @@ fun DeskClockMetadataBar(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val nextAlarmLabel = remember(now.minute, prefs.showUpcomingAlarm) {
+    val nextAlarmLabel = remember(now.minute, prefs.showUpcomingAlarm, prefs.use24HourFormat) {
         if (prefs.showUpcomingAlarm) readNextSystemAlarmLabel(context, prefs.use24HourFormat) else null
     }
-    val weekdayText = remember(now.dayOfWeek) {
-        now.format(DateTimeFormatter.ofPattern("EEEE", Locale.US)).uppercase(Locale.US)
-    }
-    val dateText = remember(now.toLocalDate(), prefs.dateFormat) {
-        prefs.dateFormat.format(now)
-    }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+    val hasAnyBattery = prefs.showBatteryAndPower
+    val hasAlarm = prefs.showUpcomingAlarm && !nextAlarmLabel.isNullOrBlank()
+    val hasTag = prefs.showCustomTag && prefs.customTagText.isNotBlank()
+    if (!hasAnyBattery && !hasAlarm && !hasTag) return
+
+    val textSize = if (compact) 11.sp else 13.5.sp
+    val iconSize = if (compact) 13.dp else 15.dp
+    val textColor = palette.secondaryTextColor.copy(alpha = 0.86f)
+
+    FlowRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("desk_clock_footer_bar"),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        if (prefs.showWeekday || prefs.showDate) {
-            val dateLine = buildList {
-                if (prefs.showWeekday) add(weekdayText)
-                if (prefs.showDate) add(dateText)
-            }.joinToString("  •  ")
-            Text(
-                text = dateLine,
-                style = MonoLabelStyle.copy(
-                    fontSize = if (compact) 11.sp else 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.4.sp,
-                ),
-                color = palette.secondaryTextColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (hasAnyBattery) {
+            val batteryPct = if (powerState.hasLiveReading) powerState.levelPercent else 84
+            val isCharging = powerState.hasLiveReading && powerState.isCharging
+            FooterInlineMetric(
+                icon = if (isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
+                text = "$batteryPct%",
+                iconTint = if (isCharging) palette.accentColor else textColor,
+                textColor = textColor,
+                iconSize = iconSize,
+                textSize = textSize,
+            )
+            if (powerState.hasLiveReading && (powerState.isCharging || powerState.wattage >= 0.4f)) {
+                FooterInlineMetric(
+                    icon = Icons.Rounded.Bolt,
+                    text = String.format(Locale.US, "%.1fW", powerState.wattage),
+                    iconTint = palette.accentColor,
+                    textColor = textColor,
+                    iconSize = iconSize,
+                    textSize = textSize,
+                )
+            }
+            if (powerState.hasLiveReading && !compact) {
+                FooterInlineMetric(
+                    icon = Icons.Rounded.Thermostat,
+                    text = powerState.settings.tempUnit.format(powerState.temperatureCelsius),
+                    iconTint = textColor,
+                    textColor = textColor,
+                    iconSize = iconSize,
+                    textSize = textSize,
+                )
+            }
+        }
+
+        if (hasAlarm) {
+            FooterInlineMetric(
+                icon = Icons.Rounded.Alarm,
+                text = nextAlarmLabel.orEmpty(),
+                iconTint = palette.accentColor,
+                textColor = textColor,
+                iconSize = iconSize,
+                textSize = textSize,
             )
         }
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (prefs.showBatteryAndPower) {
-                val batteryPct = if (powerState.hasLiveReading) powerState.levelPercent else 84
-                val isCharging = powerState.hasLiveReading && powerState.isCharging
-                DeskMetaChip(
-                    icon = if (isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                    text = "$batteryPct%",
-                    accent = if (isCharging) palette.accentColor else palette.secondaryTextColor,
-                    palette = palette,
-                )
-                if (powerState.hasLiveReading && (powerState.isCharging || powerState.wattage >= 0.4f)) {
-                    DeskMetaChip(
-                        icon = Icons.Rounded.Bolt,
-                        text = String.format(Locale.US, "%.1fW", powerState.wattage),
-                        accent = palette.accentColor,
-                        palette = palette,
-                    )
-                }
-                if (powerState.hasLiveReading) {
-                    DeskMetaChip(
-                        icon = Icons.Rounded.Thermostat,
-                        text = powerState.settings.tempUnit.format(powerState.temperatureCelsius),
-                        accent = palette.secondaryTextColor,
-                        palette = palette,
-                    )
-                }
-            }
-
-            if (prefs.showUpcomingAlarm && !nextAlarmLabel.isNullOrBlank()) {
-                DeskMetaChip(
-                    icon = Icons.Rounded.Alarm,
-                    text = nextAlarmLabel,
-                    accent = palette.accentColor,
-                    palette = palette,
-                )
-            }
-        }
-
-        if (prefs.showCustomTag && prefs.customTagText.isNotBlank()) {
+        if (hasTag) {
             Text(
                 text = prefs.customTagText,
-                fontSize = if (compact) 12.sp else 14.sp,
+                fontSize = textSize,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 0.6.sp,
-                color = palette.secondaryTextColor.copy(alpha = 0.88f),
+                letterSpacing = 0.5.sp,
+                color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -815,36 +883,33 @@ fun DeskClockMetadataBar(
 }
 
 @Composable
-private fun DeskMetaChip(
+private fun FooterInlineMetric(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
-    accent: Color,
-    palette: DeskClockPalette,
+    iconTint: Color,
+    textColor: Color,
+    iconSize: Dp,
+    textSize: TextUnit,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = palette.cardTop.copy(alpha = if (palette.isLight) 0.78f else 0.72f),
-        border = BorderStroke(0.85.dp, palette.cardBorder.copy(alpha = 0.7f)),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = text,
-                style = MonoLabelStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                color = palette.digitColor.copy(alpha = 0.92f),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(iconSize),
+        )
+        Text(
+            text = text,
+            fontSize = textSize,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.4.sp,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
