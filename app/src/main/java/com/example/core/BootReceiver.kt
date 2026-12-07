@@ -31,13 +31,13 @@ class BootReceiver : BroadcastReceiver() {
         if (action !in SUPPORTED_ACTIONS) return
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        AKitCoroutineGuards.safeScope(Dispatchers.IO, "BootReceiver").launch {
             try {
                 restoreBackgroundAutomation(context.applicationContext)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // Swallow errors during early boot (e.g., locked credential-encrypted storage)
             } finally {
-                pendingResult.finish()
+                runCatching { pendingResult.finish() }
             }
         }
     }

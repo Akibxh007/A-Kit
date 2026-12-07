@@ -19,10 +19,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.core.app.ServiceCompat
-import kotlinx.coroutines.CoroutineScope
+import com.example.core.AKitCoroutineGuards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -32,7 +31,7 @@ import java.util.Locale
 
 class SnapCleanWatcherService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = AKitCoroutineGuards.safeScope(Dispatchers.IO, "SnapCleanWatcherService")
     private var debounceJob: Job? = null
     private var watchStartedAtSec: Long = 0L
     private val seenIds = LinkedHashSet<String>()

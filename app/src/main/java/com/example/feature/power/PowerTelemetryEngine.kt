@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.example.core.AKitCoroutineGuards
 import com.example.core.safeFinite
 import com.example.data.AccentSwatch
 import com.example.data.AppPreferences
@@ -52,7 +53,7 @@ object PowerTelemetryEngine {
     private const val POLLING_INTERVAL_MS = 1_500L
     private const val AOD_POLLING_INTERVAL_MS = 1_000L
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = AKitCoroutineGuards.safeScope(Dispatchers.Default, "PowerTelemetryEngine")
 
     private val _state = MutableStateFlow(PowerTelemetryState())
     val state: StateFlow<PowerTelemetryState> = _state.asStateFlow()
@@ -558,22 +559,22 @@ object PowerTelemetryEngine {
                 activeSessionStartMs = now
                 activeSessionStartPercent = percent
             }
-            activeSessionMaxTempC = max(activeSessionMaxTempC, tempC)
-            activeSessionWattSum += watts
-            activeSessionSampleCount += 1
+            activeSessionMaxTempC = max(activeSessionMaxTempC.safeFinite(tempC), tempC).safeFinite(25f)
+            activeSessionWattSum = (activeSessionWattSum.safeFinite(0f) + watts.safeFinite(0f)).safeFinite(0f)
+            activeSessionSampleCount = (activeSessionSampleCount + 1).coerceAtLeast(1)
         }
 
         _state.update { prev ->
             val newSamples = if (recordSample) {
                 val sample = TelemetrySample(
                     timestampMs = now,
-                    watts = watts,
-                    tempCelsius = tempC,
-                    levelPercent = percent,
+                    watts = watts.safeFinite(0f),
+                    tempCelsius = tempC.safeFinite(25f),
+                    levelPercent = percent.coerceIn(0, 100),
                     currentMa = signedMa,
                     voltageMv = effectiveVoltageMv,
-                    healthPercent = healthPct,
-                    estimatedCapacityMah = estimatedMah,
+                    healthPercent = healthPct.coerceIn(0, 100),
+                    estimatedCapacityMah = estimatedMah.coerceAtLeast(500),
                 )
                 val sixHourCutoff = now - SIX_HOURS_MS
                 val combined = prev.sessionSamples + sample
@@ -590,11 +591,16 @@ object PowerTelemetryEngine {
             val updatedBrackets = if (recordSample && (isCharging || watts > 0.1f)) {
                 prev.bracketStats.map { bracket ->
                     if (percent in bracket.minPercent..bracket.maxPercent) {
-                        val nextCount = bracket.sampleCount + 1
-                        val nextAvg = ((bracket.avgWatts * bracket.sampleCount) + watts) / nextCount
+                        val nextCount = (bracket.sampleCount + 1).coerceAtMost(1_000_000)
+                        val safePrevAvg = bracket.avgWatts.safeFinite(0f)
+                        val nextAvg = (((safePrevAvg * bracket.sampleCount) + watts.safeFinite(0f)) / nextCount)
+                            .safeFinite(0f)
+                            .coerceIn(0f, 300f)
                         bracket.copy(
                             avgWatts = nextAvg,
-                            peakWatts = max(bracket.peakWatts, watts),
+                            peakWatts = max(bracket.peakWatts.safeFinite(0f), watts.safeFinite(0f))
+                                .safeFinite(0f)
+                                .coerceIn(0f, 300f),
                             sampleCount = nextCount,
                         )
                     } else {
@@ -838,5 +844,5 @@ object PowerTelemetryEngine {
 
     private const val NOMINAL_CELL_VOLTAGE_V = 3.85f
     private const val SIX_HOURS_MS = 6L * 3_600_000L
-    private const val MAX_RETAINED_SAMPLES = 3_600
+    private const val MAX_RETAINED_SAMPLES = 500
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -145,14 +146,18 @@ fun SnapCleanScreen(
         pendingSystemConsentItems = emptyList()
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("snapclean_screen_list"),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 640.dp
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("snapclean_screen_list"),
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Optional Status Toast Banner
         if (state.statusBanner != null) {
             item(key = "snapclean_status_banner") {
@@ -161,7 +166,7 @@ fun SnapCleanScreen(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("snapclean_status_banner"),
                 ) {
@@ -202,7 +207,7 @@ fun SnapCleanScreen(
                 accentContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                 onAccentContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .testTag("snapclean_hero_card"),
             ) {
                 // Master Auto-Watch Switch Strip
@@ -347,7 +352,7 @@ fun SnapCleanScreen(
                     selected = true,
                     accentColor = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("snapclean_permission_helper_card"),
                 ) {
@@ -434,14 +439,14 @@ fun SnapCleanScreen(
             SectionHeader(
                 title = stringResource(R.string.snapclean_section_policy),
                 badgeText = "${state.settings.totalDeletedCount} CLEANED • ${state.settings.formatReclaimedStorage()}",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "snapclean_policy_card") {
             LiquidGlassCard(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("snapclean_retention_card"),
                 shape = RoundedCornerShape(24.dp),
@@ -553,7 +558,7 @@ fun SnapCleanScreen(
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth(),
                 ) {
                     Row(
@@ -604,7 +609,7 @@ fun SnapCleanScreen(
             SectionHeader(
                 title = "Pending Auto-Delete Queue",
                 badgeText = "${state.pendingQueue.size} ACTIVE",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -614,7 +619,7 @@ fun SnapCleanScreen(
                     shape = RoundedCornerShape(24.dp),
                     accentColor = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("snapclean_queue_empty_card"),
                 ) {
@@ -659,7 +664,7 @@ fun SnapCleanScreen(
                             )
                         }
                     },
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
@@ -671,7 +676,7 @@ fun SnapCleanScreen(
                 shape = RoundedCornerShape(24.dp),
                 accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("snapclean_protected_vault_card"),
             ) {
@@ -759,6 +764,7 @@ fun SnapCleanScreen(
                     }
                 }
             }
+        }
         }
     }
 

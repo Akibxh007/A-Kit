@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -151,14 +152,379 @@ fun PowerScreen(
         buildSparklineList(state.sessionSamples) { it.estimatedCapacityMah.toFloat() }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("power_screen_list"),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1120.dp else 640.dp
+
+        val heroCardContent: @Composable (Modifier) -> Unit = { cardModifier ->
+            LiquidGlassCard(
+                shape = RoundedCornerShape(28.dp),
+                accentColor = heroAccent,
+                elevation = 10.dp,
+                modifier = cardModifier
+                    .fillMaxWidth()
+                    .testTag("power_hero_card"),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = heroAccent.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = when {
+                                    settings.dualCellMode -> "2S DUAL-CELL ACTIVE"
+                                    state.isAutoDualCellDetected -> "AUTO 2S DETECTED"
+                                    else -> "SINGLE-CELL LIVE"
+                                },
+                                style = MonoLabelStyle,
+                                color = heroAccent,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+
+                        Text(
+                            text = "${state.pluggedLabel.uppercase(Locale.US)} • PEAK ${String.format(Locale.US, "%.1fW", state.peakSessionWatts)}",
+                            style = MonoLabelStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+
+                    val (heroSpeedBadge, _) = resolveChargingSpeedBadge(
+                        isCharging = state.isCharging,
+                        watts = state.wattage,
+                    )
+                    PowerHeroArcGauge(
+                        levelPercent = state.exactLevelPercent,
+                        isCharging = state.isCharging,
+                        statusText = heroSpeedBadge,
+                        powerBadgeText = formatDynamicPowerBadge(state.isCharging, state.wattage),
+                        estimateText = state.estimatedTimeShort,
+                        accentColor = heroAccent,
+                        gaugeStyle = design.gaugeStyle,
+                        clockNumberStyle = design.clockNumberStyle,
+                        wattage = state.wattage,
+                        currentNowMa = state.currentNowMa,
+                        gaugeSize = 232.dp,
+                        animateFromZeroOnLaunch = true,
+                        sweepReady = entranceVisible,
+                    )
+
+                    ChargingSpeedMeter(
+                        style = design.chargingSpeedMeterStyle,
+                        liveWatts = state.wattage,
+                        peakWatts = state.peakSessionWatts,
+                        isCharging = state.isCharging,
+                        accentColor = heroAccent,
+                        compactMode = false,
+                        onDarkSurface = false,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        QuickToggleChip(
+                            label = if (state.effectiveDualCellActive) "2S MODE: ON" else "2S MODE: OFF",
+                            selected = state.effectiveDualCellActive,
+                            onClick = { viewModel.setDualCellMode(!settings.dualCellMode) },
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .testTag("power_dual_cell_toggle"),
+                        )
+                        QuickToggleChip(
+                            label = "UNIT: ${settings.tempUnit.symbol}",
+                            selected = settings.tempUnit == TempUnit.FAHRENHEIT,
+                            onClick = viewModel::toggleTempUnit,
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .testTag("power_temp_unit_toggle"),
+                        )
+                        LiquidGlassPill(
+                            onClick = { activeSheet = PowerActiveSheet.DIAGNOSTICS },
+                            shape = CircleShape,
+                            accentColor = heroAccent,
+                            modifier = Modifier
+                                .height(38.dp)
+                                .testTag("power_calibration_button"),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Battery calibration",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val aodLaunchCardContent: @Composable (Modifier) -> Unit = { cardModifier ->
+            LiquidGlassCard(
+                modifier = cardModifier
+                    .fillMaxWidth()
+                    .testTag("power_aod_card"),
+                shape = RoundedCornerShape(24.dp),
+                accentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(42.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bedtime,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "AMOLED Charging AOD",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${settings.aodStyle.title} • ${design.clockNumberStyle.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { activeSheet = PowerActiveSheet.CHARGING_AOD },
+                            modifier = Modifier.testTag("power_aod_customize_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = "Customize Charging AOD",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { context.startActivity(viewModel.buildChargingAodIntent()) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("launch_charging_aod_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Launch Charging AOD",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
+
+        val bentoMetricsGridContent: @Composable (Modifier) -> Unit = { gridModifier ->
+            val voltageText = if (state.rawVoltageMv > 0) "${state.rawVoltageMv} mV" else "-- mV"
+            val voltageSub = if (state.rawVoltageMv > 0) {
+                String.format(Locale.US, "%.2f V single-cell", state.rawVoltageMv / 1000f)
+            } else {
+                "Single-cell"
+            }
+            val currentText = "${if (state.currentNowMa > 0) "+" else ""}${state.currentNowMa} mA"
+            val wattageText = String.format(Locale.US, "%.1f W", state.wattage)
+            val tempText = if (state.hasLiveReading) {
+                settings.tempUnit.format(state.temperatureCelsius)
+            } else {
+                "--"
+            }
+            val healthText = "${state.healthEstimatePercent}%"
+            val healthSubtext = if (state.isActivelyCalibratingHealth) {
+                "${state.healthLabel} • Calibrating (+${state.activeCalibrationDeltaPct}%)"
+            } else {
+                "${state.healthLabel} • ${state.healthSource.shortLabel}"
+            }
+            val maxCapValue = "${state.estimatedCapacityMah} mAh"
+            val maxCapSubtext = if (state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION) {
+                "Design ${settings.designCapacityMah} mAh • Calibrating on next charge"
+            } else {
+                "Design ${settings.designCapacityMah} mAh • ${state.healthSource.shortLabel}"
+            }
+
+            Column(
+                modifier = gridModifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StaggeredEntranceItem(index = 2, visible = entranceVisible) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        BentoMetricCard(
+                            label = "VOLTAGE",
+                            value = voltageText,
+                            subtext = voltageSub,
+                            icon = Icons.Rounded.ElectricBolt,
+                            accentColor = design.chargingAccent,
+                            sparklineValues = voltageSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.VOLTAGE },
+                            testTagName = "bento_metric_voltage",
+                            modifier = Modifier.weight(1f),
+                        )
+                        BentoMetricCard(
+                            label = "CURRENT",
+                            value = currentText,
+                            subtext = if (state.isCharging) "Net inflow" else "System draw",
+                            icon = Icons.Rounded.Bolt,
+                            accentColor = heroAccent,
+                            sparklineValues = currentSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.CURRENT },
+                            testTagName = "bento_metric_current",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                StaggeredEntranceItem(index = 3, visible = entranceVisible) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        BentoMetricCard(
+                            label = "WATTAGE",
+                            value = wattageText,
+                            subtext = String.format(Locale.US, "Peak %.1f W", state.peakSessionWatts),
+                            icon = Icons.Rounded.Speed,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            sparklineValues = wattageSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.WATTAGE },
+                            testTagName = "bento_metric_wattage",
+                            modifier = Modifier.weight(1f),
+                        )
+                        BentoMetricCard(
+                            label = "TEMPERATURE",
+                            value = tempText,
+                            subtext = if (state.temperatureCelsius >= settings.overheatThresholdC) {
+                                "Above limit"
+                            } else {
+                                "Thermal nominal"
+                            },
+                            icon = Icons.Rounded.Thermostat,
+                            accentColor = design.dischargingAccent,
+                            sparklineValues = tempSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.TEMPERATURE },
+                            testTagName = "bento_metric_temp",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                StaggeredEntranceItem(index = 4, visible = entranceVisible) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        BentoMetricCard(
+                            label = "HEALTH",
+                            value = healthText,
+                            subtext = healthSubtext,
+                            icon = Icons.Rounded.HealthAndSafety,
+                            accentColor = design.chargingAccent,
+                            sparklineValues = healthSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.HEALTH },
+                            testTagName = "power_health_card",
+                            modifier = Modifier.weight(1f),
+                        )
+                        BentoMetricCard(
+                            label = "PLUGGED",
+                            value = state.pluggedLabel,
+                            subtext = state.statusLabel,
+                            icon = Icons.Rounded.Power,
+                            accentColor = heroAccent,
+                            sparklineValues = wattageSeries,
+                            onClick = { selectedDetailMetric = PowerMetricType.PLUGGED },
+                            testTagName = "bento_metric_plugged",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                StaggeredEntranceItem(index = 5, visible = entranceVisible) {
+                    BentoMetricCard(
+                        label = "MAX CAPACITY",
+                        value = maxCapValue,
+                        subtext = maxCapSubtext,
+                        icon = Icons.Rounded.BatteryStd,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        sparklineValues = capacitySeries,
+                        onClick = { selectedDetailMetric = PowerMetricType.MAX_CAPACITY },
+                        testTagName = "bento_metric_capacity",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("power_screen_list"),
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Optional Active Alarm Alert Banner
         if (state.activeAlertMessage != null) {
             item(key = "power_active_alert") {
@@ -208,394 +574,72 @@ fun PowerScreen(
             }
         }
 
-        // 1. Minimal, Dynamic Power Hero Section (270-Degree Arc Gauge + Power Pill)
-        item(key = "power_hero_gauge") {
-            StaggeredEntranceItem(index = 0, visible = entranceVisible) {
-            LiquidGlassCard(
-                shape = RoundedCornerShape(28.dp),
-                accentColor = heroAccent,
-                elevation = 10.dp,
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .testTag("power_hero_card"),
-            ) {
-                Column(
+        if (isWideLayout) {
+            // TABLET & LANDSCAPE 2-COLUMN DASHBOARD:
+            // Left: Battery Gauge, Speed Meter & Quick Toggles
+            // Right: AMOLED Charging AOD Card + 2-Column Live Hardware Metrics Grid
+            item(key = "power_wide_dashboard") {
+                Row(
                     modifier = Modifier
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .testTag("power_wide_two_column_dashboard"),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    // Top subtle metadata bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    StaggeredEntranceItem(
+                        index = 0,
+                        visible = entranceVisible,
+                        modifier = Modifier.weight(0.92f),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = heroAccent.copy(alpha = 0.14f),
-                        ) {
-                            Text(
-                                text = when {
-                                    settings.dualCellMode -> "2S DUAL-CELL ACTIVE"
-                                    state.isAutoDualCellDetected -> "AUTO 2S DETECTED"
-                                    else -> "SINGLE-CELL LIVE"
-                                },
-                                style = MonoLabelStyle,
-                                color = heroAccent,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-
-                        Text(
-                            text = "${state.pluggedLabel.uppercase(Locale.US)} • PEAK ${String.format(Locale.US, "%.1fW", state.peakSessionWatts)}",
-                            style = MonoLabelStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                        heroCardContent(Modifier)
                     }
 
-                    // 14-Style Hero Gauge centered (sweeps 0 -> live% over 800ms on dashboard entrance)
-                    val (heroSpeedBadge, _) = resolveChargingSpeedBadge(
-                        isCharging = state.isCharging,
-                        watts = state.wattage,
-                    )
-                    PowerHeroArcGauge(
-                        levelPercent = state.exactLevelPercent,
-                        isCharging = state.isCharging,
-                        statusText = heroSpeedBadge,
-                        powerBadgeText = formatDynamicPowerBadge(state.isCharging, state.wattage),
-                        estimateText = state.estimatedTimeShort,
-                        accentColor = heroAccent,
-                        gaugeStyle = design.gaugeStyle,
-                        clockNumberStyle = design.clockNumberStyle,
-                        wattage = state.wattage,
-                        currentNowMa = state.currentNowMa,
-                        gaugeSize = 232.dp,
-                        animateFromZeroOnLaunch = true,
-                        sweepReady = entranceVisible,
-                    )
-
-                    // Live Charging Speed Meter (Tachometer Arc / Cyber Segmented Bar / Linear Boost Gauge)
-                    ChargingSpeedMeter(
-                        style = design.chargingSpeedMeterStyle,
-                        liveWatts = state.wattage,
-                        peakWatts = state.peakSessionWatts,
-                        isCharging = state.isCharging,
-                        accentColor = heroAccent,
-                        compactMode = false,
-                        onDarkSurface = false,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-
-                    // Compact Hardware Calibration Strip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        QuickToggleChip(
-                            label = if (state.effectiveDualCellActive) "2S MODE: ON" else "2S MODE: OFF",
-                            selected = state.effectiveDualCellActive,
-                            onClick = { viewModel.setDualCellMode(!settings.dualCellMode) },
-                            modifier = Modifier
-                                .weight(1.25f)
-                                .testTag("power_dual_cell_toggle"),
-                        )
-                        QuickToggleChip(
-                            label = "UNIT: ${settings.tempUnit.symbol}",
-                            selected = settings.tempUnit == TempUnit.FAHRENHEIT,
-                            onClick = viewModel::toggleTempUnit,
-                            modifier = Modifier
-                                .weight(0.85f)
-                                .testTag("power_temp_unit_toggle"),
-                        )
-                        LiquidGlassPill(
-                            onClick = { activeSheet = PowerActiveSheet.DIAGNOSTICS },
-                            shape = CircleShape,
-                            accentColor = heroAccent,
-                            modifier = Modifier
-                                .height(38.dp)
-                                .testTag("power_calibration_button"),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .height(38.dp)
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "Battery calibration",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            }
-        }
-
-        // 2. AMOLED Charging AOD Quick-Launch Card directly below Hero Gauge
-        item(key = "power_aod_card") {
-            StaggeredEntranceItem(index = 1, visible = entranceVisible) {
-                LiquidGlassCard(
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth()
-                        .testTag("power_aod_card"),
-                    shape = RoundedCornerShape(24.dp),
-                    accentColor = MaterialTheme.colorScheme.primary,
-                ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1.08f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(42.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Bedtime,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        )
-                                    }
-                                }
-                                Column {
-                                    Text(
-                                        text = "AMOLED Charging AOD",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${settings.aodStyle.title} • ${design.clockNumberStyle.label}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = { activeSheet = PowerActiveSheet.CHARGING_AOD },
-                                modifier = Modifier.testTag("power_aod_customize_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "Customize Charging AOD",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                        StaggeredEntranceItem(index = 1, visible = entranceVisible) {
+                            aodLaunchCardContent(Modifier)
                         }
-
-                        Button(
-                            onClick = { context.startActivity(viewModel.buildChargingAodIntent()) },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("launch_charging_aod_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Launch Charging AOD",
-                                style = MaterialTheme.typography.labelLarge,
+                        StaggeredEntranceItem(index = 2, visible = entranceVisible) {
+                            SectionHeader(
+                                title = "Live Hardware Metrics",
+                                badgeText = state.technology.uppercase(Locale.US),
                             )
                         }
+                        bentoMetricsGridContent(Modifier)
                     }
                 }
             }
-        }
-
-        // 3. 2-Column Live Telemetry Bento Grid (with animated sparkline backgrounds)
-        item(key = "power_bento_header") {
-            StaggeredEntranceItem(index = 2, visible = entranceVisible) {
-                SectionHeader(
-                    title = "Live Hardware Metrics",
-                    badgeText = state.technology.uppercase(Locale.US),
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
-        }
-
-        item(key = "power_bento_grid") {
-            val voltageText = if (state.rawVoltageMv > 0) "${state.rawVoltageMv} mV" else "-- mV"
-            val voltageSub = if (state.rawVoltageMv > 0) {
-                String.format(Locale.US, "%.2f V single-cell", state.rawVoltageMv / 1000f)
-            } else {
-                "Single-cell"
+        } else {
+            // 1. Minimal, Dynamic Power Hero Section (270-Degree Arc Gauge + Power Pill)
+            item(key = "power_hero_gauge") {
+                StaggeredEntranceItem(index = 0, visible = entranceVisible) {
+                    heroCardContent(Modifier.widthIn(max = 640.dp))
+                }
             }
 
-            val currentText = "${if (state.currentNowMa > 0) "+" else ""}${state.currentNowMa} mA"
-            val wattageText = String.format(Locale.US, "%.1f W", state.wattage)
-            val tempText = if (state.hasLiveReading) {
-                settings.tempUnit.format(state.temperatureCelsius)
-            } else {
-                "--"
-            }
-            val healthText = "${state.healthEstimatePercent}%"
-            val healthSubtext = if (state.isActivelyCalibratingHealth) {
-                "${state.healthLabel} • Calibrating (+${state.activeCalibrationDeltaPct}%)"
-            } else {
-                "${state.healthLabel} • ${state.healthSource.shortLabel}"
-            }
-            val maxCapValue = "${state.estimatedCapacityMah} mAh"
-            val maxCapSubtext = if (state.healthSource == BatteryHealthSource.BASELINE_PENDING_CALIBRATION) {
-                "Design ${settings.designCapacityMah} mAh • Calibrating on next charge"
-            } else {
-                "Design ${settings.designCapacityMah} mAh • ${state.healthSource.shortLabel}"
+            // 2. AMOLED Charging AOD Quick-Launch Card directly below Hero Gauge
+            item(key = "power_aod_card") {
+                StaggeredEntranceItem(index = 1, visible = entranceVisible) {
+                    aodLaunchCardContent(Modifier.widthIn(max = 640.dp))
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Row 1: VOLTAGE | CURRENT
+            // 3. 2-Column Live Telemetry Bento Grid (with animated sparkline backgrounds)
+            item(key = "power_bento_header") {
                 StaggeredEntranceItem(index = 2, visible = entranceVisible) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        BentoMetricCard(
-                            label = "VOLTAGE",
-                            value = voltageText,
-                            subtext = voltageSub,
-                            icon = Icons.Rounded.ElectricBolt,
-                            accentColor = design.chargingAccent,
-                            sparklineValues = voltageSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.VOLTAGE },
-                            testTagName = "bento_metric_voltage",
-                            modifier = Modifier.weight(1f),
-                        )
-                        BentoMetricCard(
-                            label = "CURRENT",
-                            value = currentText,
-                            subtext = if (state.isCharging) "Net inflow" else "System draw",
-                            icon = Icons.Rounded.Bolt,
-                            accentColor = heroAccent,
-                            sparklineValues = currentSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.CURRENT },
-                            testTagName = "bento_metric_current",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                // Row 2: WATTAGE | TEMPERATURE
-                StaggeredEntranceItem(index = 3, visible = entranceVisible) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        BentoMetricCard(
-                            label = "WATTAGE",
-                            value = wattageText,
-                            subtext = String.format(Locale.US, "Peak %.1f W", state.peakSessionWatts),
-                            icon = Icons.Rounded.Speed,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            sparklineValues = wattageSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.WATTAGE },
-                            testTagName = "bento_metric_wattage",
-                            modifier = Modifier.weight(1f),
-                        )
-                        BentoMetricCard(
-                            label = "TEMPERATURE",
-                            value = tempText,
-                            subtext = if (state.temperatureCelsius >= settings.overheatThresholdC) {
-                                "Above limit"
-                            } else {
-                                "Thermal nominal"
-                            },
-                            icon = Icons.Rounded.Thermostat,
-                            accentColor = design.dischargingAccent,
-                            sparklineValues = tempSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.TEMPERATURE },
-                            testTagName = "bento_metric_temp",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                // Row 3: HEALTH | PLUGGED
-                StaggeredEntranceItem(index = 4, visible = entranceVisible) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        BentoMetricCard(
-                            label = "HEALTH",
-                            value = healthText,
-                            subtext = healthSubtext,
-                            icon = Icons.Rounded.HealthAndSafety,
-                            accentColor = design.chargingAccent,
-                            sparklineValues = healthSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.HEALTH },
-                            testTagName = "power_health_card",
-                            modifier = Modifier.weight(1f),
-                        )
-                        BentoMetricCard(
-                            label = "PLUGGED",
-                            value = state.pluggedLabel,
-                            subtext = state.statusLabel,
-                            icon = Icons.Rounded.Power,
-                            accentColor = heroAccent,
-                            sparklineValues = wattageSeries,
-                            onClick = { selectedDetailMetric = PowerMetricType.PLUGGED },
-                            testTagName = "bento_metric_plugged",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                // Row 4: MAX CAPACITY
-                StaggeredEntranceItem(index = 5, visible = entranceVisible) {
-                    BentoMetricCard(
-                        label = "MAX CAPACITY",
-                        value = maxCapValue,
-                        subtext = maxCapSubtext,
-                        icon = Icons.Rounded.BatteryStd,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        sparklineValues = capacitySeries,
-                        onClick = { selectedDetailMetric = PowerMetricType.MAX_CAPACITY },
-                        testTagName = "bento_metric_capacity",
-                        modifier = Modifier.fillMaxWidth(),
+                    SectionHeader(
+                        title = "Live Hardware Metrics",
+                        badgeText = state.technology.uppercase(Locale.US),
+                        modifier = Modifier.widthIn(max = 640.dp),
                     )
                 }
+            }
+
+            item(key = "power_bento_grid") {
+                bentoMetricsGridContent(Modifier.widthIn(max = 640.dp))
             }
         }
 
@@ -606,7 +650,7 @@ fun PowerScreen(
                 SectionHeader(
                     title = "Charging AOD & Guards",
                     badgeText = "ALL UNLOCKED",
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
@@ -620,7 +664,7 @@ fun PowerScreen(
                     selected = hudActive,
                     accentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("power_hud_card"),
                 ) {
@@ -694,90 +738,90 @@ fun PowerScreen(
 
         item(key = "power_alarms_card_item") {
             StaggeredEntranceItem(index = 7, visible = entranceVisible) {
-            LiquidGlassCard(
-                onClick = { activeSheet = PowerActiveSheet.PROTECTION_ALARMS },
-                shape = RoundedCornerShape(24.dp),
-                selected = settings.activeAlarmCount > 0,
-                accentColor = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .testTag("power_alarms_card"),
-            ) {
-                Row(
+                LiquidGlassCard(
+                    onClick = { activeSheet = PowerActiveSheet.PROTECTION_ALARMS },
+                    shape = RoundedCornerShape(24.dp),
+                    selected = settings.activeAlarmCount > 0,
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .testTag("power_alarms_card"),
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
                         ) {
-                            Box(
-                                modifier = Modifier.size(42.dp),
-                                contentAlignment = Alignment.Center,
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Security,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                Box(
+                                    modifier = Modifier.size(42.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Security,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Smart Protection Alarms",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "High ${settings.highChargeThreshold}% • Low ${settings.lowBatteryThreshold}% • Thermal ${settings.tempUnit.format(settings.overheatThresholdC.toFloat())}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        Column {
+
+                        Surface(
+                            shape = CircleShape,
+                            color = if (settings.activeAlarmCount > 0) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                        ) {
                             Text(
-                                text = "Smart Protection Alarms",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                text = if (settings.activeAlarmCount > 0) {
+                                    "${settings.activeAlarmCount} ACTIVE"
+                                } else {
+                                    "CONFIGURE"
+                                },
+                                style = MonoLabelStyle,
+                                color = if (settings.activeAlarmCount > 0) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "High ${settings.highChargeThreshold}% • Low ${settings.lowBatteryThreshold}% • Thermal ${settings.tempUnit.format(settings.overheatThresholdC.toFloat())}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
                     }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (settings.activeAlarmCount > 0) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    ) {
-                        Text(
-                            text = if (settings.activeAlarmCount > 0) {
-                                "${settings.activeAlarmCount} ACTIVE"
-                            } else {
-                                "CONFIGURE"
-                            },
-                            style = MonoLabelStyle,
-                            color = if (settings.activeAlarmCount > 0) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
                 }
-            }
             }
         }
 
@@ -788,34 +832,63 @@ fun PowerScreen(
                 SectionHeader(
                     title = "Live Analytics Charts",
                     badgeText = "CANVAS LIVE",
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
 
-        item(key = "power_level_bar_chart") {
-            StaggeredEntranceItem(index = 8, visible = entranceVisible) {
-                ChargingPowerByLevelCard(
-                    brackets = state.bracketStats,
-                    currentLevelPercent = state.levelPercent,
-                    currentWatts = state.wattage,
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
+        if (isWideLayout) {
+            item(key = "power_wide_charts_row") {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = contentMaxWidth)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    ChargingPowerByLevelCard(
+                        brackets = state.bracketStats,
+                        currentLevelPercent = state.levelPercent,
+                        currentWatts = state.wattage,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LiveThermalSpeedChartCard(
+                        samples = state.sessionSamples,
+                        tempUnit = settings.tempUnit,
+                        peakWatts = state.peakSessionWatts,
+                        sessionHistory = state.sessionHistory,
+                        onSaveSnapshot = viewModel::saveSessionSnapshot,
+                        onClearHistory = viewModel::clearLocalAnalytics,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        } else {
+            item(key = "power_level_bar_chart") {
+                StaggeredEntranceItem(index = 8, visible = entranceVisible) {
+                    ChargingPowerByLevelCard(
+                        brackets = state.bracketStats,
+                        currentLevelPercent = state.levelPercent,
+                        currentWatts = state.wattage,
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+            }
+
+            item(key = "power_thermal_speed_chart") {
+                StaggeredEntranceItem(index = 9, visible = entranceVisible) {
+                    LiveThermalSpeedChartCard(
+                        samples = state.sessionSamples,
+                        tempUnit = settings.tempUnit,
+                        peakWatts = state.peakSessionWatts,
+                        sessionHistory = state.sessionHistory,
+                        onSaveSnapshot = viewModel::saveSessionSnapshot,
+                        onClearHistory = viewModel::clearLocalAnalytics,
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
             }
         }
-
-        item(key = "power_thermal_speed_chart") {
-            StaggeredEntranceItem(index = 9, visible = entranceVisible) {
-                LiveThermalSpeedChartCard(
-                    samples = state.sessionSamples,
-                    tempUnit = settings.tempUnit,
-                    peakWatts = state.peakSessionWatts,
-                    sessionHistory = state.sessionHistory,
-                    onSaveSnapshot = viewModel::saveSessionSnapshot,
-                    onClearHistory = viewModel::clearLocalAnalytics,
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
         }
     }
 
@@ -893,11 +966,13 @@ fun PowerScreen(
 private fun StaggeredEntranceItem(
     index: Int,
     visible: Boolean,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val staggerDelayMs = (index.coerceAtLeast(0) * 50).coerceAtMost(450)
     AnimatedVisibility(
         visible = visible,
+        modifier = modifier,
         enter = fadeIn(
             animationSpec = tween(
                 durationMillis = 340,

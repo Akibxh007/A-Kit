@@ -21,9 +21,9 @@ object SafePrefs {
 
     /**
      * Bump whenever preference schemas or enum sets change across releases.
-     * v2 = A-Kit v1.7.1 (7 high-craft AOD animations, 11 custom offline fonts, 3 speed meters, 13 clocks).
+     * v3 = A-Kit v1.8.0 (Desk Clock, crash-loop self-healing, battery health prefs sanitization).
      */
-    const val PREF_SCHEMA_VERSION = 2
+    const val PREF_SCHEMA_VERSION = 3
 
     private val VALID_AOD_ANIM_KEYS = setOf(
         "pure_amoled_black",
@@ -147,34 +147,52 @@ object SafePrefs {
     }
 
     private fun sanitizeBatteryHealthPrefs(context: Context) {
-        runCatching {
-            val prefs = context.getSharedPreferences("akit_battery_health_v1", Context.MODE_PRIVATE)
-            val all = runCatching { prefs.all }.getOrDefault(emptyMap())
-            if (all.isEmpty()) return
-            val editor = prefs.edit()
-            var dirty = false
+        val storeNames = listOf("akit_battery_health_prefs", "akit_battery_health_v1")
+        val floatKeys = setOf(
+            "calibrated_full_mah",
+            "last_hw_full_mah",
+            "calibrated_full_capacity_mah",
+            "hardware_full_capacity_mah",
+        )
+        val intKeys = setOf(
+            "calibration_sessions",
+            "design_capacity_anchor",
+            "design_capacity_mah",
+            "calibration_session_count",
+        )
+        val longKeys = setOf("last_updated_ms", "last_calibrated_at_ms")
+        val stringKeys = setOf("hardware_health_source")
 
-            val floatKeys = setOf("calibrated_full_mah", "last_hw_full_mah")
-            val intKeys = setOf("calibration_sessions", "design_capacity_anchor")
-            val longKeys = setOf("last_updated_ms")
+        storeNames.forEach { name ->
+            runCatching {
+                val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+                val all = runCatching { prefs.all }.getOrDefault(emptyMap())
+                if (all.isEmpty()) return@forEach
+                val editor = prefs.edit()
+                var dirty = false
 
-            for ((key, value) in all) {
-                when {
-                    key in floatKeys && (value !is Float || !value.isFinite() || value <= 0f) -> {
-                        editor.remove(key)
-                        dirty = true
-                    }
-                    key in intKeys && value !is Int -> {
-                        editor.remove(key)
-                        dirty = true
-                    }
-                    key in longKeys && value !is Long -> {
-                        editor.remove(key)
-                        dirty = true
+                for ((key, value) in all) {
+                    when {
+                        key in floatKeys && (value !is Float || !value.isFinite() || value <= 0f) -> {
+                            editor.remove(key)
+                            dirty = true
+                        }
+                        key in intKeys && value !is Int -> {
+                            editor.remove(key)
+                            dirty = true
+                        }
+                        key in longKeys && value !is Long -> {
+                            editor.remove(key)
+                            dirty = true
+                        }
+                        key in stringKeys && value !is String -> {
+                            editor.remove(key)
+                            dirty = true
+                        }
                     }
                 }
+                if (dirty) editor.apply()
             }
-            if (dirty) editor.apply()
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.safeFinite
 import com.example.core.safeGet
 import com.example.core.safeGetOrNull
 import kotlinx.coroutines.flow.Flow
@@ -134,35 +135,35 @@ class PowerPreferencesStore(private val context: Context) {
     }
 
     private fun encodeSessions(list: List<ChargingSessionRecord>): String =
-        list.joinToString("\n") { s ->
+        list.take(MAX_SESSIONS).joinToString("\n") { s ->
             listOf(
-                s.id,
-                s.startedAtMs,
-                s.endedAtMs,
-                s.startPercent,
-                s.endPercent,
-                s.peakWatts,
-                s.avgWatts,
-                s.maxTempCelsius,
+                s.id.replace("|", "_").replace("\n", ""),
+                s.startedAtMs.coerceAtLeast(0L),
+                s.endedAtMs.coerceAtLeast(0L),
+                s.startPercent.coerceIn(0, 100),
+                s.endPercent.coerceIn(0, 100),
+                s.peakWatts.safeFinite(0f).coerceIn(0f, 300f),
+                s.avgWatts.safeFinite(0f).coerceIn(0f, 300f),
+                s.maxTempCelsius.safeFinite(25f).coerceIn(-20f, 95f),
                 s.isDualCell,
             ).joinToString("|")
         }
 
     private fun decodeSessions(raw: String): List<ChargingSessionRecord> {
-        if (raw.isBlank()) return emptyList()
-        return raw.lineSequence().mapNotNull { line ->
+        if (raw.isBlank() || raw.length > MAX_RAW_PAYLOAD_CHARS) return emptyList()
+        return raw.lineSequence().take(MAX_SESSIONS).mapNotNull { line ->
             val parts = line.split("|")
             if (parts.size < 9) return@mapNotNull null
             runCatching {
                 ChargingSessionRecord(
                     id = parts[0],
-                    startedAtMs = parts[1].toLong(),
-                    endedAtMs = parts[2].toLong(),
-                    startPercent = parts[3].toInt(),
-                    endPercent = parts[4].toInt(),
-                    peakWatts = parts[5].toFloat().takeIf { it.isFinite() } ?: 0f,
-                    avgWatts = parts[6].toFloat().takeIf { it.isFinite() } ?: 0f,
-                    maxTempCelsius = parts[7].toFloat().takeIf { it.isFinite() } ?: 25f,
+                    startedAtMs = parts[1].toLong().coerceAtLeast(0L),
+                    endedAtMs = parts[2].toLong().coerceAtLeast(0L),
+                    startPercent = parts[3].toInt().coerceIn(0, 100),
+                    endPercent = parts[4].toInt().coerceIn(0, 100),
+                    peakWatts = parts[5].toFloat().safeFinite(0f).coerceIn(0f, 300f),
+                    avgWatts = parts[6].toFloat().safeFinite(0f).coerceIn(0f, 300f),
+                    maxTempCelsius = parts[7].toFloat().safeFinite(25f).coerceIn(-20f, 95f),
                     isDualCell = parts[8].toBoolean(),
                 )
             }.getOrNull()
@@ -170,19 +171,24 @@ class PowerPreferencesStore(private val context: Context) {
     }
 
     private fun encodeBrackets(stats: List<LevelBracketStat>): String =
-        stats.joinToString("\n") { b ->
-            listOf(b.id, b.avgWatts, b.peakWatts, b.sampleCount).joinToString("|")
+        stats.take(16).joinToString("\n") { b ->
+            listOf(
+                b.id.replace("|", "_"),
+                b.avgWatts.safeFinite(0f).coerceIn(0f, 300f),
+                b.peakWatts.safeFinite(0f).coerceIn(0f, 300f),
+                b.sampleCount.coerceAtLeast(0),
+            ).joinToString("|")
         }
 
     private fun decodeBrackets(raw: String): List<LevelBracketStat> {
         val defaults = defaultBracketStats()
-        if (raw.isBlank()) return defaults
-        val parsed = raw.lineSequence().mapNotNull { line ->
+        if (raw.isBlank() || raw.length > MAX_RAW_PAYLOAD_CHARS) return defaults
+        val parsed = raw.lineSequence().take(16).mapNotNull { line ->
             val p = line.split("|")
             if (p.size < 4) return@mapNotNull null
             runCatching {
-                val avg = p[1].toFloat().takeIf { it.isFinite() } ?: 0f
-                val peak = p[2].toFloat().takeIf { it.isFinite() } ?: 0f
+                val avg = p[1].toFloat().safeFinite(0f).coerceIn(0f, 300f)
+                val peak = p[2].toFloat().safeFinite(0f).coerceIn(0f, 300f)
                 val count = p[3].toInt().coerceAtLeast(0)
                 p[0] to Triple(avg, peak, count)
             }.getOrNull()
@@ -196,6 +202,9 @@ class PowerPreferencesStore(private val context: Context) {
             }
         }
     }
+
+    private val MAX_SESSIONS get() = 15
+    private val MAX_RAW_PAYLOAD_CHARS get() = 65_536
 
     companion object {
         @Suppress("PrivateApi")

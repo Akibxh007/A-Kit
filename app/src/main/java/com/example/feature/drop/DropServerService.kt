@@ -14,9 +14,8 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.MainActivity
-import kotlinx.coroutines.CoroutineScope
+import com.example.core.AKitCoroutineGuards
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -34,7 +33,7 @@ import java.util.Locale
 
 class DropServerService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = AKitCoroutineGuards.safeScope(Dispatchers.IO, "DropServerService")
     private var serverSocket: ServerSocket? = null
     private var boundPort: Int = DEFAULT_PORT
 

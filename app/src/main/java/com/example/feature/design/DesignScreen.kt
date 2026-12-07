@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -151,170 +152,235 @@ fun DesignScreen(
         resolveAodMetrics(preferences.aodSelectedMetrics, powerState)
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("design_screen_list"),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // 1. Interactive Live Phone Mockup Preview (Pure AMOLED #000000 Bezel) + Action Bar
-        item(key = "design_phone_mockup") {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1080.dp else 640.dp
+
+        val darkTextOnAccent = preferences.accentSwatch == AccentSwatch.PURE_WHITE ||
+            preferences.accentSwatch == AccentSwatch.LIME ||
+            preferences.accentSwatch == AccentSwatch.AMBER ||
+            preferences.accentSwatch == AccentSwatch.ELECTRIC_BLUE ||
+            preferences.accentSwatch == AccentSwatch.CYAN ||
+            preferences.accentSwatch == AccentSwatch.MINT ||
+            preferences.accentSwatch == AccentSwatch.DYNAMIC_AUTO
+
+        val actionBarContent: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                LivePhoneMockupPreview(
-                    preferences = preferences,
-                    powerState = powerState,
-                    accentColor = previewAccent,
-                    timeText = previewTimeText,
-                    dateText = previewDateText,
-                    metrics = resolvedMetrics,
-                    media = mediaSnapshot,
-                    notifications = activeNotifications,
-                )
-
-                // Action Bar: Preview Full-Screen AOD Button + Always On Display Activation Card
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Button(
+                    onClick = {
+                        PowerTelemetryEngine.updateDesignPreferences(preferences)
+                        PowerMonitorService.launchChargingAodImmediately(
+                            context = context,
+                            isManualPreview = true,
+                        )
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = previewAccent,
+                        contentColor = if (darkTextOnAccent) Color(0xFF070C10) else Color.White,
+                    ),
+                    modifier = Modifier
+                        .height(54.dp)
+                        .testTag("design_launch_preview_button"),
                 ) {
-                    val darkTextOnAccent = preferences.accentSwatch == AccentSwatch.PURE_WHITE ||
-                        preferences.accentSwatch == AccentSwatch.LIME ||
-                        preferences.accentSwatch == AccentSwatch.AMBER ||
-                        preferences.accentSwatch == AccentSwatch.ELECTRIC_BLUE ||
-                        preferences.accentSwatch == AccentSwatch.CYAN ||
-                        preferences.accentSwatch == AccentSwatch.MINT ||
-                        preferences.accentSwatch == AccentSwatch.DYNAMIC_AUTO
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Preview",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
 
-                    Button(
-                        onClick = {
-                            PowerTelemetryEngine.updateDesignPreferences(preferences)
-                            PowerMonitorService.launchChargingAodImmediately(
-                                context = context,
-                                isManualPreview = true,
-                            )
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = previewAccent,
-                            contentColor = if (darkTextOnAccent) Color(0xFF070C10) else Color.White,
-                        ),
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(18.dp),
+                    selected = preferences.autoLaunchAodOnPlugIn,
+                    accentColor = previewAccent,
+                    elevation = 6.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("design_trigger_switch_card"),
+                ) {
+                    Row(
                         modifier = Modifier
-                            .height(54.dp)
-                            .testTag("design_launch_preview_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Preview",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-
-                    LiquidGlassCard(
-                        shape = RoundedCornerShape(18.dp),
-                        selected = preferences.autoLaunchAodOnPlugIn,
-                        accentColor = previewAccent,
-                        elevation = 6.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("design_trigger_switch_card"),
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 6.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Bedtime,
-                                    contentDescription = null,
-                                    tint = previewAccent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Column {
-                                    Text(
-                                        text = "Always On Display",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "Show when locked & charging",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = preferences.autoLaunchAodOnPlugIn,
-                                onCheckedChange = onToggleAutoLaunchCharging,
-                                modifier = Modifier.testTag("design_auto_charging_switch"),
+                            Icon(
+                                imageVector = Icons.Rounded.Bedtime,
+                                contentDescription = null,
+                                tint = previewAccent,
+                                modifier = Modifier.size(18.dp),
                             )
+                            Column {
+                                Text(
+                                    text = "Always On Display",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Show when locked & charging",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
+                        Switch(
+                            checked = preferences.autoLaunchAodOnPlugIn,
+                            onCheckedChange = onToggleAutoLaunchCharging,
+                            modifier = Modifier.testTag("design_auto_charging_switch"),
+                        )
                     }
                 }
             }
         }
 
-        // 2. Lockscreen Wake & HyperOS Background Pop-up Permissions Helper
-        item(key = "design_lockscreen_permission_helper") {
-            LockscreenLaunchPermissionsCard(
-                accentColor = previewAccent,
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth(),
-            )
-        }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("design_screen_list"),
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+        if (isWideLayout) {
+            item(key = "design_wide_hero_studio") {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = contentMaxWidth)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(0.85f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        LivePhoneMockupPreview(
+                            preferences = preferences,
+                            powerState = powerState,
+                            accentColor = previewAccent,
+                            timeText = previewTimeText,
+                            dateText = previewDateText,
+                            metrics = resolvedMetrics,
+                            media = mediaSnapshot,
+                            notifications = activeNotifications,
+                        )
+                    }
 
-        // 2B. App-Wide UI Design Style Picker (11 Live Switchable Design Languages)
-        item(key = "design_app_ui_style_header") {
-            SectionHeader(
-                title = "App UI Style",
-                badgeText = "11 STYLES",
-                modifier = Modifier.widthIn(max = 640.dp),
-            )
-        }
-
-        item(key = "design_app_ui_style_row") {
-            LazyRow(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .testTag("design_ui_style_picker_row"),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(AppUiStyle.entries, key = { it.storageKey }) { style ->
-                    UiStylePreviewCard(
-                        style = style,
-                        selected = preferences.uiStyle == style,
+                    Column(
+                        modifier = Modifier.weight(1.15f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        actionBarContent()
+                        LockscreenLaunchPermissionsCard(
+                            accentColor = previewAccent,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SectionHeader(
+                            title = "App UI Style",
+                            badgeText = "11 STYLES",
+                        )
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("design_ui_style_picker_row"),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                                UiStylePreviewCard(
+                                    style = style,
+                                    selected = preferences.uiStyle == style,
+                                    accentColor = previewAccent,
+                                    onClick = { onUpdatePreferences { it.copy(uiStyle = style) } },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // 1. Interactive Live Phone Mockup Preview (Pure AMOLED #000000 Bezel) + Action Bar
+            item(key = "design_phone_mockup") {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LivePhoneMockupPreview(
+                        preferences = preferences,
+                        powerState = powerState,
                         accentColor = previewAccent,
-                        onClick = { onUpdatePreferences { it.copy(uiStyle = style) } },
+                        timeText = previewTimeText,
+                        dateText = previewDateText,
+                        metrics = resolvedMetrics,
+                        media = mediaSnapshot,
+                        notifications = activeNotifications,
                     )
+                    actionBarContent()
+                }
+            }
+
+            // 2. Lockscreen Wake & HyperOS Background Pop-up Permissions Helper
+            item(key = "design_lockscreen_permission_helper") {
+                LockscreenLaunchPermissionsCard(
+                    accentColor = previewAccent,
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth(),
+                )
+            }
+
+            // 2B. App-Wide UI Design Style Picker (11 Live Switchable Design Languages)
+            item(key = "design_app_ui_style_header") {
+                SectionHeader(
+                    title = "App UI Style",
+                    badgeText = "11 STYLES",
+                    modifier = Modifier.widthIn(max = 640.dp),
+                )
+            }
+
+            item(key = "design_app_ui_style_row") {
+                LazyRow(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .testTag("design_ui_style_picker_row"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                        UiStylePreviewCard(
+                            style = style,
+                            selected = preferences.uiStyle == style,
+                            accentColor = previewAccent,
+                            onClick = { onUpdatePreferences { it.copy(uiStyle = style) } },
+                        )
+                    }
                 }
             }
         }
@@ -324,14 +390,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "AOD Background Animation",
                 badgeText = "7 ANIMATIONS",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_aod_bg_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_aod_bg_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -388,14 +454,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "AOD Clock Style",
                 badgeText = "13 STYLES",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_clock_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_clock_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -424,14 +490,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "Charging Speed Meter Style",
                 badgeText = "3 STYLES",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_speed_meter_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_speed_meter_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -470,14 +536,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "Speedometer & Gauge Style",
                 badgeText = "14 STYLES",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_gauge_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_gauge_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -506,14 +572,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "Battery Details Style",
                 badgeText = "7 LAYOUTS",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_details_style_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_details_style_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -555,7 +621,7 @@ fun DesignScreen(
             SectionHeader(
                 title = "Speedometer Color & Brightness",
                 badgeText = "${preferences.accentSwatch.label.uppercase(Locale.US)} • ${(preferences.speedometerBrightness * 100f).roundToInt()}%",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -564,7 +630,7 @@ fun DesignScreen(
                 shape = RoundedCornerShape(24.dp),
                 accentColor = previewAccent,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth(),
             ) {
                 Column(
@@ -718,14 +784,14 @@ fun DesignScreen(
             SectionHeader(
                 title = "Floating Overlay Pill Style",
                 badgeText = "LIVE HUD",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "design_pill_row") {
             LazyRow(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("design_pill_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -765,7 +831,7 @@ fun DesignScreen(
             SectionHeader(
                 title = "What Appears on Screen",
                 badgeText = "ELEMENTS",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -775,7 +841,7 @@ fun DesignScreen(
                 accentColor = previewAccent,
                 onUpdatePreferences = onUpdatePreferences,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth(),
             )
         }
@@ -785,7 +851,7 @@ fun DesignScreen(
             SectionHeader(
                 title = "Behavior & Protection",
                 badgeText = "TIMERS & OLED",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -795,7 +861,7 @@ fun DesignScreen(
                 accentColor = previewAccent,
                 onUpdatePreferences = onUpdatePreferences,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth(),
             )
         }
@@ -805,7 +871,7 @@ fun DesignScreen(
             SectionHeader(
                 title = "Format",
                 badgeText = if (preferences.use24HourTime) "24-HOUR" else "12-HOUR",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -815,9 +881,10 @@ fun DesignScreen(
                 accentColor = previewAccent,
                 onUpdatePreferences = onUpdatePreferences,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth(),
             )
+        }
         }
     }
 }

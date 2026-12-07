@@ -3,8 +3,8 @@ package com.example.feature.power
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.example.core.AKitCoroutineGuards
 import com.example.data.ThemePreferencesRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -18,7 +18,7 @@ class PowerServiceRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_RESTART_POWER_SERVICE) return
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        AKitCoroutineGuards.safeScope(Dispatchers.IO, "PowerRestartReceiver").launch {
             try {
                 val app = context.applicationContext
                 val powerSettings = PowerPreferencesStore(app).settingsFlow.first()
@@ -30,8 +30,10 @@ class PowerServiceRestartReceiver : BroadcastReceiver() {
                         autoLaunchAodOnPlugIn = appPrefs.autoLaunchAodOnPlugIn,
                     )
                 }
+            } catch (_: Throwable) {
+                // Swallow OEM restart restrictions cleanly
             } finally {
-                pendingResult.finish()
+                runCatching { pendingResult.finish() }
             }
         }
     }

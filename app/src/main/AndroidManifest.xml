@@ -99,6 +99,49 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.AKit" />
 
+        <activity
+            android:name=".feature.deskclock.DeskClockActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.AKit" />
+
+        <receiver
+            android:name=".feature.deskclock.widgets.FlipClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_flip_clock_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_flip_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".feature.deskclock.widgets.MinimalClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_minimal_clock_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_minimal_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".feature.deskclock.widgets.WorldClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_world_clock_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_world_clock_info" />
+        </receiver>
+
         <service
             android:name=".feature.power.PowerMonitorService"
             android:exported="false"

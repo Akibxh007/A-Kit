@@ -4,7 +4,7 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlinx.coroutines.CoroutineScope
+import com.example.core.AKitCoroutineGuards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -16,7 +16,7 @@ class SnapCleanActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(SnapCleanNotifications.EXTRA_NOTIFICATION_ID, -1)
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        AKitCoroutineGuards.safeScope(Dispatchers.IO, "SnapCleanActionReceiver").launch {
             try {
                 val repo = SnapCleanCoordinator.repository(context)
                 when (action) {
@@ -56,8 +56,10 @@ class SnapCleanActionReceiver : BroadcastReceiver() {
                     val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     nm?.cancel(notificationId)
                 }
+            } catch (_: Throwable) {
+                // Prevent background receiver crashes
             } finally {
-                pendingResult.finish()
+                runCatching { pendingResult.finish() }
             }
         }
     }

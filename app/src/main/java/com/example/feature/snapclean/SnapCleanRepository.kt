@@ -77,37 +77,45 @@ class SnapCleanRepository(private val context: Context) {
         runCatching { trackedScreenshotsFlow.first() }.getOrDefault(emptyList())
 
     suspend fun setAutoWatchEnabled(enabled: Boolean) {
-        context.snapCleanDataStore.edit { p ->
-            p[Keys.AUTO_WATCH_ENABLED] = enabled
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                p[Keys.AUTO_WATCH_ENABLED] = enabled
+            }
         }
     }
 
     suspend fun setDefaultRetentionHours(hours: Int) {
-        context.snapCleanDataStore.edit { p ->
-            p[Keys.DEFAULT_RETENTION_HOURS] = hours.coerceAtLeast(1)
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                p[Keys.DEFAULT_RETENTION_HOURS] = hours.coerceAtLeast(1)
+            }
         }
     }
 
     suspend fun registerScreenshotIfNew(item: TrackedScreenshot): Boolean {
         var added = false
-        context.snapCleanDataStore.edit { p ->
-            val current = decodeItems(p[Keys.TRACKED_ITEMS_RAW].orEmpty())
-            val exists = current.any { it.id == item.id || it.uriString == item.uriString }
-            if (!exists) {
-                added = true
-                val updated = (listOf(item) + current).take(200)
-                p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                val current = decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, ""))
+                val exists = current.any { it.id == item.id || it.uriString == item.uriString }
+                if (!exists) {
+                    added = true
+                    val updated = (listOf(item) + current).take(200)
+                    p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+                }
             }
         }
         return added
     }
 
     suspend fun upsertScreenshot(item: TrackedScreenshot) {
-        context.snapCleanDataStore.edit { p ->
-            val current = decodeItems(p[Keys.TRACKED_ITEMS_RAW].orEmpty())
-            val filtered = current.filterNot { it.id == item.id || it.uriString == item.uriString }
-            val updated = (listOf(item) + filtered).take(200)
-            p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                val current = decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, ""))
+                val filtered = current.filterNot { it.id == item.id || it.uriString == item.uriString }
+                val updated = (listOf(item) + filtered).take(200)
+                p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+            }
         }
     }
 
@@ -145,18 +153,22 @@ class SnapCleanRepository(private val context: Context) {
     suspend fun removeItemsAfterDelete(ids: Collection<String>, reclaimedBytes: Long) {
         if (ids.isEmpty()) return
         val idSet = ids.toSet()
-        context.snapCleanDataStore.edit { p ->
-            val current = decodeItems(p[Keys.TRACKED_ITEMS_RAW].orEmpty())
-            val remaining = current.filterNot { it.id in idSet }
-            p[Keys.TRACKED_ITEMS_RAW] = encodeItems(remaining)
-            p[Keys.TOTAL_DELETED_COUNT] = (p[Keys.TOTAL_DELETED_COUNT] ?: 0) + idSet.size
-            p[Keys.TOTAL_RECLAIMED_BYTES] = (p[Keys.TOTAL_RECLAIMED_BYTES] ?: 0L) + reclaimedBytes.coerceAtLeast(0L)
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                val current = decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, ""))
+                val remaining = current.filterNot { it.id in idSet }
+                p[Keys.TRACKED_ITEMS_RAW] = encodeItems(remaining)
+                p[Keys.TOTAL_DELETED_COUNT] = p.safeGet(Keys.TOTAL_DELETED_COUNT, 0) + idSet.size
+                p[Keys.TOTAL_RECLAIMED_BYTES] = p.safeGet(Keys.TOTAL_RECLAIMED_BYTES, 0L) + reclaimedBytes.coerceAtLeast(0L)
+            }
         }
     }
 
     suspend fun recordSweepTimestamp(nowMs: Long = System.currentTimeMillis()) {
-        context.snapCleanDataStore.edit { p ->
-            p[Keys.LAST_SWEEP_AT_MS] = nowMs
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                p[Keys.LAST_SWEEP_AT_MS] = nowMs
+            }
         }
     }
 
@@ -167,23 +179,25 @@ class SnapCleanRepository(private val context: Context) {
         id: String,
         transform: (TrackedScreenshot) -> TrackedScreenshot,
     ) {
-        context.snapCleanDataStore.edit { p ->
-            val current = decodeItems(p[Keys.TRACKED_ITEMS_RAW].orEmpty())
-            val updated = current.map { item -> if (item.id == id) transform(item) else item }
-            p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                val current = decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, ""))
+                val updated = current.map { item -> if (item.id == id) transform(item) else item }
+                p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
+            }
         }
     }
 
     private fun encodeItems(items: List<TrackedScreenshot>): String =
-        items.joinToString("\n") { item ->
+        items.take(200).joinToString("\n") { item ->
             listOf(
                 b64(item.id),
                 b64(item.uriString),
                 b64(item.displayName),
                 b64(item.relativePath),
-                item.sizeBytes.toString(),
-                item.capturedAtMs.toString(),
-                item.expiresAtMs.toString(),
+                item.sizeBytes.coerceAtLeast(0L).toString(),
+                item.capturedAtMs.coerceAtLeast(0L).toString(),
+                item.expiresAtMs.coerceAtLeast(0L).toString(),
                 item.status.key,
                 item.isTestEntry.toString(),
                 b64(item.filePath),
@@ -191,8 +205,8 @@ class SnapCleanRepository(private val context: Context) {
         }
 
     private fun decodeItems(raw: String): List<TrackedScreenshot> {
-        if (raw.isBlank()) return emptyList()
-        return raw.lineSequence().mapNotNull { line ->
+        if (raw.isBlank() || raw.length > 262_144) return emptyList()
+        return raw.lineSequence().take(200).mapNotNull { line ->
             val parts = line.split("|")
             if (parts.size < 9) return@mapNotNull null
             runCatching {
@@ -201,9 +215,9 @@ class SnapCleanRepository(private val context: Context) {
                     uriString = unb64(parts[1]),
                     displayName = unb64(parts[2]),
                     relativePath = unb64(parts[3]),
-                    sizeBytes = parts[4].toLong(),
-                    capturedAtMs = parts[5].toLong(),
-                    expiresAtMs = parts[6].toLong(),
+                    sizeBytes = parts[4].toLong().coerceAtLeast(0L),
+                    capturedAtMs = parts[5].toLong().coerceAtLeast(0L),
+                    expiresAtMs = parts[6].toLong().coerceAtLeast(0L),
                     status = ScreenshotStatus.fromKey(parts[7]),
                     isTestEntry = parts[8].toBoolean(),
                     filePath = parts.getOrNull(9)?.let(::unb64).orEmpty(),

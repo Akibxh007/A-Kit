@@ -2,20 +2,29 @@ package com.example
 
 import android.app.Application
 import android.util.Log
+import com.example.core.CrashLoopBreaker
 import com.example.core.SafePrefs
 import com.example.core.ServiceWatchdogWorker
 import com.example.feature.snapclean.SnapCleanSweepWorker
 import com.example.feature.update.UpdateCheckWorker
 
 /**
- * Custom Application entry point with hardened startup initialization & update-migration guards.
- * Ensures cold-start execution and version-to-version upgrades never crash on schema changes,
- * OEM restrictions, storage errors, or background WorkManager scheduling edge cases across Android 10–15+.
+ * Custom Application entry point with hardened startup initialization, crash-loop self-healing,
+ * and update-migration guards. Ensures cold-start execution, long background runtimes, and
+ * version upgrades never crash on corrupted runtime logs or schema changes across Android 10–15+.
  */
 class AKitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // 0. Install atomic uncaught crash recorder and self-heal repeated startup crashes
+        runCatching {
+            CrashLoopBreaker.install(this)
+            CrashLoopBreaker.healIfCrashLoopDetected(applicationContext)
+        }.onFailure { err ->
+            Log.w(TAG, "CrashLoopBreaker init warning: ${err.message}")
+        }
 
         // 1. Run crash-proof preference schema migration before any repository or UI reads prefs
         runCatching {

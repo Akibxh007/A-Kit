@@ -57,8 +57,8 @@ jobs:
 
       - name: Prepare Signed Release APK
         run: |
-          VERSION_NAME=${GITHUB_REF_NAME:-v1.7.1}
-          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.7.1"; fi
+          VERSION_NAME=${GITHUB_REF_NAME:-v1.8.0}
+          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.8.0"; fi
           mkdir -p release-apk
           cp app/build/outputs/apk/release/app-release.apk "release-apk/A-Kit-${VERSION_NAME}.apk"
 
@@ -71,14 +71,13 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.1' }}
-          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.7.1' }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.8.0' }}
+          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.8.0' }}"
           body: |
-            ### A-Kit v1.7.1 — Bulletproof Update-Migration, 7 High-Craft AOD Animations, New Clocks/Meters & 11 Offline Fonts
-            - **Bulletproof Update-Migration & Cold-Start Safety:** Added `PREF_SCHEMA_VERSION` migration guard, `ReplaceFileCorruptionHandler`, type-safe DataStore/SharedPreferences reads (`SafePrefs`), and safe enum fallbacks so upgrading from older versions never crashes after splash.
-            - **7 High-Craft AOD Background Animations:** Replaced placeholder themes with Pure AMOLED Black, Power Stream (USB-C Flow), Liquid Charge Level (synced to live %), Electric Flux Arcs, Cinematic Aurora Ribbon, Orbital Energy Core, and Sonic Pulse Waves.
-            - **New AOD Clocks & Charging Speed Meters:** Added Minimal Digital, Bold Stacked, Retro Flip, and Analog Hybrid clocks plus Tachometer Arc, Cyber Segmented Bar, and Linear Boost Gauge wattage meters for AOD and the Power tab.
-            - **11 Offline Bundled Font Families:** Switch live across System Default, Inter, Outfit, Space Grotesk, Poppins, Plus Jakarta Sans, JetBrains Mono, Montserrat, Sora, Manrope, and Syne right from Settings with 100% offline bundled fonts.
+            ### A-Kit v1.8.0 — Crash-Loop Self-Healing, Full Tablet/Landscape Optimization & Brand-New Offline Desk Clock Suite
+            - **Bulletproof Startup Stability & Crash-Loop Self-Healing:** Atomic file storage, strict finite-float telemetry & capped history logs (`<= 500` samples), guarded background coroutine scopes, automatic startup crash-loop recovery that preserves your UI themes & Desk Clock settings, and an in-app **Diagnostics / Last Crash Log** viewer in Settings.
+            - **Tablet & Landscape Responsive Redesign:** Multi-column dashboards across Power, Desk Clock, Design, SnapClean, and Drop; Landscape Charging AOD places Clock + Date/Weekday cleanly on the left and Speedometer Gauge + Metrics on the right; the floating Bottom Navigation Bar always stays centered at the bottom across phones, foldables, and tablets.
+            - **Brand-New Offline Desk Clock Suite (100% Free):** Mechanical 3D split-flap Flip Clock, Minimal Digital, Bold Stacked, and Analog Classic faces, 14 free handcrafted & ambient Canvas themes, 60+ offline World Clock cities, Pomodoro Focus Timer, Stopwatch, Fullscreen Standby mode with OLED burn-in shift & Sleep Timer, plus 3 native Home Screen Clock Widgets.
           files: release-apk/*.apk
           draft: false
           prerelease: false

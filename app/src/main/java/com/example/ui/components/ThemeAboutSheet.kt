@@ -3,6 +3,8 @@ package com.example.ui.components
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -18,10 +21,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,12 +44,15 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
@@ -96,6 +105,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
+import com.example.core.CrashLoopBreaker
 import com.example.data.AppFontFamily
 import com.example.data.AppPreferences
 import com.example.data.AppUiStyle
@@ -153,7 +163,7 @@ private fun readPermissionStatus(context: Context): InteractivePermissionStatus 
 }
 
 @SuppressLint("BatteryLife")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsModalSheet(
     preferences: AppPreferences,
@@ -175,6 +185,9 @@ fun SettingsModalSheet(
 
     var refreshTick by remember { mutableIntStateOf(0) }
     var showRestrictedOverlayGuide by remember { mutableStateOf(false) }
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var crashLogText by remember(context, refreshTick) { mutableStateOf(CrashLoopBreaker.readLastCrashLog(context)) }
+    val lastHealSummary = remember(context, refreshTick) { CrashLoopBreaker.getLastHealSummary(context) }
     val permStatus = remember(context, refreshTick) { readPermissionStatus(context) }
 
     // Automatically refresh permission badges when returning from Android System Settings
@@ -716,9 +729,10 @@ fun SettingsModalSheet(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             AKitDestination.entries.forEach { dest ->
                                 val selected = preferences.defaultStartupTab == dest.route
@@ -727,12 +741,13 @@ fun SettingsModalSheet(
                                     selected = selected,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
+                                        .height(42.dp)
                                         .testTag("startup_tab_${dest.route}"),
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                                        modifier = Modifier
+                                            .height(42.dp)
+                                            .padding(horizontal = 14.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
@@ -806,6 +821,64 @@ fun SettingsModalSheet(
                         subtitle = "github.com/sponsors/Akibxh007",
                         onClick = { openExternalUrl(context, "https://github.com/sponsors/Akibxh007") },
                         testTag = "link_github_sponsors",
+                    )
+                }
+            }
+
+            // 5. Stability & Diagnostics Section
+            SettingsSectionLabel(text = "STABILITY & DIAGNOSTICS")
+            LiquidGlassCard(
+                onClick = {
+                    crashLogText = CrashLoopBreaker.readLastCrashLog(context)
+                    showDiagnosticsDialog = true
+                },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_diagnostics_crash_log_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            tint = if (crashLogText != null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Diagnostics / Last Crash Log",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = when {
+                                    crashLogText != null -> "Crash report recorded locally • Tap to view or copy"
+                                    !lastHealSummary.isNullOrBlank() -> "Self-heal active • $lastHealSummary"
+                                    else -> "Crash-loop guard active • No uncaught crashes recorded"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -1099,6 +1172,112 @@ fun SettingsModalSheet(
                     }
                     TextButton(onClick = { showRestrictedOverlayGuide = false }) {
                         Text("Cancel")
+                    }
+                }
+            },
+        )
+    }
+
+    // Diagnostics / Last Crash Log Viewer Dialog
+    if (showDiagnosticsDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiagnosticsDialog = false },
+            containerColor = liquidGlassModalContainerColor(),
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.BugReport,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            title = {
+                Text(
+                    text = "Diagnostics & Last Crash Log",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!lastHealSummary.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        ) {
+                            Text(
+                                text = "Auto-Recovery: $lastHealSummary",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 96.dp, max = 300.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = crashLogText
+                                    ?: "All clear! No uncaught crash trace has been captured on this device.\n\nIf A-Kit ever crashes, the full stack trace is saved atomically here so you can copy it for diagnostics without losing your UI theme or Desk Clock settings.",
+                                style = MonoLabelStyle.copy(
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (crashLogText != null) {
+                        TextButton(
+                            onClick = {
+                                CrashLoopBreaker.clearLastCrashLog(context)
+                                crashLogText = null
+                                refreshTick += 1
+                                Toast.makeText(context, "Crash log cleared.", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.testTag("diagnostics_clear_log_button"),
+                        ) {
+                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Clear")
+                        }
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("A-Kit Crash Log", crashLogText))
+                                    Toast.makeText(context, "Crash log copied to clipboard.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.testTag("diagnostics_copy_log_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Copy Log")
+                        }
+                    } else {
+                        Button(onClick = { showDiagnosticsDialog = false }) {
+                            Text("Close")
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                if (crashLogText != null) {
+                    TextButton(onClick = { showDiagnosticsDialog = false }) {
+                        Text("Close")
                     }
                 }
             },

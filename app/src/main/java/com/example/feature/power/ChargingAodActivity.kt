@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -451,7 +452,7 @@ private fun ChargingAodScreen(
                 .graphicsLayer { alpha = screenDimAlpha },
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -460,161 +461,325 @@ private fun ChargingAodScreen(
                     alpha = screenDimAlpha
                 }
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(top = 64.dp, bottom = 28.dp, start = 24.dp, end = 24.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .navigationBarsPadding(),
         ) {
-            // 1. TOP ANCHOR: Clock (6 styles incl. OFF) + Date Format + Optional Notification Icons
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AodClockDisplay(
-                    clockStyle = prefs.clockNumberStyle,
-                    timeText = currentTimeText,
-                    dateText = currentDateText,
-                    accent = accent,
-                    compactMode = false,
-                )
+            val isLandscapeOrTablet = maxWidth >= 600.dp || maxWidth > maxHeight
+            val availableHeight = maxHeight
+            val effectiveIsCharging = if (state.hasLiveReading) state.isCharging else true
+            val effectiveWatts = if (state.hasLiveReading) state.wattage else 18.5f
+            val (aodSpeedBadgeText, _) = com.example.feature.aod.resolveChargingSpeedBadge(
+                isCharging = effectiveIsCharging,
+                watts = effectiveWatts,
+            )
+            val showMusicCard = mediaSnapshot.shouldDisplayOnAod(
+                mode = prefs.aodMediaVisibilityMode,
+                nowWallMs = currentWallMs,
+            ) || (isManualPreview && prefs.aodMediaVisibilityMode == AodMediaVisibilityMode.ALWAYS_SHOW)
 
-                if (prefs.showAodNotifications) {
-                    AodNotificationIconsRow(
-                        notifications = activeNotifications,
-                        accent = accent,
-                        compactMode = false,
-                        showMockFallback = isManualPreview,
-                    )
-                }
-            }
-
-            // 2. CENTER HERO: 12-Style Speedometer Gauge + 4-Style Battery Details Row + Media + More Info
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
-                    .widthIn(max = 400.dp)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(
+                        top = if (isLandscapeOrTablet) 18.dp else 64.dp,
+                        bottom = if (isLandscapeOrTablet) 16.dp else 28.dp,
+                        start = if (isLandscapeOrTablet) 28.dp else 24.dp,
+                        end = if (isLandscapeOrTablet) 28.dp else 24.dp,
+                    ),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val effectiveIsCharging = if (state.hasLiveReading) state.isCharging else true
-                val effectiveWatts = if (state.hasLiveReading) state.wattage else 18.5f
-                val (aodSpeedBadgeText, _) = com.example.feature.aod.resolveChargingSpeedBadge(
-                    isCharging = effectiveIsCharging,
-                    watts = effectiveWatts,
-                )
+                if (isLandscapeOrTablet) {
+                    // LANDSCAPE / TABLET 2-COLUMN CHARGING AOD:
+                    // LEFT: Large Clock + Date/Weekday + Notifications + Compact Media Controls
+                    // RIGHT: Central Charging Gauge + Speed Meter + 3 Metric Pills + More Info
+                    val landscapeGaugeSize = (availableHeight - 190.dp).coerceIn(146.dp, 214.dp)
 
-                AodSpeedometerGauge(
-                    levelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
-                    wattage = effectiveWatts,
-                    currentNowMa = if (state.hasLiveReading) state.currentNowMa else 3820,
-                    isCharging = effectiveIsCharging,
-                    gaugeStyle = prefs.gaugeStyle,
-                    clockNumberStyle = prefs.clockNumberStyle,
-                    accentColor = accent,
-                    gaugeSize = 232.dp,
-                    compactMode = false,
-                    amoledMode = true,
-                    brightnessAlpha = prefs.speedometerBrightness,
-                    percentagePrimaryDisplay = prefs.percentagePrimaryDisplay,
-                    showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
-                    powerSavingSlowAnim = isPowerSavingIdle,
-                    statusBadgeText = aodSpeedBadgeText,
-                )
-
-                com.example.feature.aod.ChargingSpeedMeter(
-                    style = prefs.chargingSpeedMeterStyle,
-                    liveWatts = effectiveWatts,
-                    peakWatts = if (state.hasLiveReading) state.peakSessionWatts else 33.0f,
-                    isCharging = effectiveIsCharging,
-                    accentColor = accent,
-                    compactMode = true,
-                    onDarkSurface = true,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-
-                AodBatteryDetailsRow(
-                    style = prefs.batteryDetailsStyle,
-                    metrics = resolvedMetrics,
-                    accent = accent,
-                    compactMode = false,
-                )
-
-                val showMusicCard = mediaSnapshot.shouldDisplayOnAod(
-                    mode = prefs.aodMediaVisibilityMode,
-                    nowWallMs = currentWallMs,
-                ) || (isManualPreview && prefs.aodMediaVisibilityMode == AodMediaVisibilityMode.ALWAYS_SHOW)
-
-                AnimatedVisibility(visible = showMusicCard) {
-                    AodMediaControlsBar(
-                        media = mediaSnapshot,
-                        accent = accent,
-                        onPrevious = {
-                            registerUserTouch()
-                            AodNotificationBridgeService.skipPrevious(context)
-                        },
-                        onPlayPause = {
-                            registerUserTouch()
-                            AodNotificationBridgeService.togglePlayPause(context)
-                        },
-                        onNext = {
-                            registerUserTouch()
-                            AodNotificationBridgeService.skipNext(context)
-                        },
-                        onSeekTo = { targetMs ->
-                            registerUserTouch()
-                            AodNotificationBridgeService.seekTo(targetMs)
-                        },
-                        compactMode = false,
-                        showMockFallback = isManualPreview &&
-                            prefs.aodMediaVisibilityMode == com.example.data.AodMediaVisibilityMode.ALWAYS_SHOW,
-                    )
-                }
-
-                if (prefs.showMoreInfoButton) {
-                    Surface(
-                        onClick = {
-                            registerUserTouch()
-                            onOpenFullDashboard()
-                        },
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        modifier = Modifier.testTag("aod_more_info_link"),
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = 1040.dp)
+                            .fillMaxWidth()
+                            .testTag("aod_landscape_two_column"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        // LEFT COLUMN: Clock & Date strictly anchored on the LEFT side
+                        Column(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .testTag("aod_landscape_clock_left"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                         ) {
-                            Text(
-                                text = "More Info",
-                                style = MonoLabelStyle.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.7.sp,
-                                ),
-                                color = Color(0xFF93A5B8),
-                                maxLines = 1,
-                                softWrap = false,
+                            AodClockDisplay(
+                                clockStyle = prefs.clockNumberStyle,
+                                timeText = currentTimeText,
+                                dateText = currentDateText,
+                                accent = accent,
+                                compactMode = false,
                             )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.CallMade,
-                                contentDescription = "Open detailed battery health and telemetry",
-                                tint = accent.copy(alpha = 0.90f),
-                                modifier = Modifier.size(15.dp),
+
+                            if (prefs.showAodNotifications) {
+                                AodNotificationIconsRow(
+                                    notifications = activeNotifications,
+                                    accent = accent,
+                                    compactMode = false,
+                                    showMockFallback = isManualPreview,
+                                )
+                            }
+
+                            AnimatedVisibility(visible = showMusicCard) {
+                                AodMediaControlsBar(
+                                    media = mediaSnapshot,
+                                    accent = accent,
+                                    onPrevious = {
+                                        registerUserTouch()
+                                        AodNotificationBridgeService.skipPrevious(context)
+                                    },
+                                    onPlayPause = {
+                                        registerUserTouch()
+                                        AodNotificationBridgeService.togglePlayPause(context)
+                                    },
+                                    onNext = {
+                                        registerUserTouch()
+                                        AodNotificationBridgeService.skipNext(context)
+                                    },
+                                    onSeekTo = { targetMs ->
+                                        registerUserTouch()
+                                        AodNotificationBridgeService.seekTo(targetMs)
+                                    },
+                                    compactMode = true,
+                                    showMockFallback = isManualPreview &&
+                                        prefs.aodMediaVisibilityMode == com.example.data.AodMediaVisibilityMode.ALWAYS_SHOW,
+                                )
+                            }
+                        }
+
+                        // RIGHT COLUMN: Charging Gauge + Speed Meter + 3 Metric Pills
+                        Column(
+                            modifier = Modifier
+                                .weight(1.05f)
+                                .testTag("aod_landscape_gauge_right"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                        ) {
+                            AodSpeedometerGauge(
+                                levelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
+                                wattage = effectiveWatts,
+                                currentNowMa = if (state.hasLiveReading) state.currentNowMa else 3820,
+                                isCharging = effectiveIsCharging,
+                                gaugeStyle = prefs.gaugeStyle,
+                                clockNumberStyle = prefs.clockNumberStyle,
+                                accentColor = accent,
+                                gaugeSize = landscapeGaugeSize,
+                                compactMode = landscapeGaugeSize < 175.dp,
+                                amoledMode = true,
+                                brightnessAlpha = prefs.speedometerBrightness,
+                                percentagePrimaryDisplay = prefs.percentagePrimaryDisplay,
+                                showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
+                                powerSavingSlowAnim = isPowerSavingIdle,
+                                statusBadgeText = aodSpeedBadgeText,
+                            )
+
+                            com.example.feature.aod.ChargingSpeedMeter(
+                                style = prefs.chargingSpeedMeterStyle,
+                                liveWatts = effectiveWatts,
+                                peakWatts = if (state.hasLiveReading) state.peakSessionWatts else 33.0f,
+                                isCharging = effectiveIsCharging,
+                                accentColor = accent,
+                                compactMode = true,
+                                onDarkSurface = true,
+                                modifier = Modifier
+                                    .widthIn(max = 360.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp),
+                            )
+
+                            AodBatteryDetailsRow(
+                                style = prefs.batteryDetailsStyle,
+                                metrics = resolvedMetrics,
+                                accent = accent,
+                                compactMode = true,
+                            )
+
+                            if (prefs.showMoreInfoButton) {
+                                Surface(
+                                    onClick = {
+                                        registerUserTouch()
+                                        onOpenFullDashboard()
+                                    },
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    modifier = Modifier.testTag("aod_more_info_link"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = "More Info",
+                                            style = MonoLabelStyle.copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 0.7.sp,
+                                            ),
+                                            color = Color(0xFF93A5B8),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.CallMade,
+                                            contentDescription = "Open detailed battery health and telemetry",
+                                            tint = accent.copy(alpha = 0.90f),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // PORTRAIT VERTICAL 3-ANCHOR CHARGING AOD
+                    // 1. TOP ANCHOR: Clock + Date Format + Optional Notification Icons
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AodClockDisplay(
+                            clockStyle = prefs.clockNumberStyle,
+                            timeText = currentTimeText,
+                            dateText = currentDateText,
+                            accent = accent,
+                            compactMode = false,
+                        )
+
+                        if (prefs.showAodNotifications) {
+                            AodNotificationIconsRow(
+                                notifications = activeNotifications,
+                                accent = accent,
+                                compactMode = false,
+                                showMockFallback = isManualPreview,
                             )
                         }
                     }
-                }
-            }
 
-            // 3. BOTTOM ANCHOR: Optional Exit Pill (for preview or double-tap OFF) + Hold-to-Trigger Torch | Live Power | Camera
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+                    // 2. CENTER HERO: 12-Style Speedometer Gauge + 4-Style Battery Details Row + Media + More Info
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .widthIn(max = 400.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        AodSpeedometerGauge(
+                            levelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
+                            wattage = effectiveWatts,
+                            currentNowMa = if (state.hasLiveReading) state.currentNowMa else 3820,
+                            isCharging = effectiveIsCharging,
+                            gaugeStyle = prefs.gaugeStyle,
+                            clockNumberStyle = prefs.clockNumberStyle,
+                            accentColor = accent,
+                            gaugeSize = 232.dp,
+                            compactMode = false,
+                            amoledMode = true,
+                            brightnessAlpha = prefs.speedometerBrightness,
+                            percentagePrimaryDisplay = prefs.percentagePrimaryDisplay,
+                            showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
+                            powerSavingSlowAnim = isPowerSavingIdle,
+                            statusBadgeText = aodSpeedBadgeText,
+                        )
+
+                        com.example.feature.aod.ChargingSpeedMeter(
+                            style = prefs.chargingSpeedMeterStyle,
+                            liveWatts = effectiveWatts,
+                            peakWatts = if (state.hasLiveReading) state.peakSessionWatts else 33.0f,
+                            isCharging = effectiveIsCharging,
+                            accentColor = accent,
+                            compactMode = true,
+                            onDarkSurface = true,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+
+                        AodBatteryDetailsRow(
+                            style = prefs.batteryDetailsStyle,
+                            metrics = resolvedMetrics,
+                            accent = accent,
+                            compactMode = false,
+                        )
+
+                        AnimatedVisibility(visible = showMusicCard) {
+                            AodMediaControlsBar(
+                                media = mediaSnapshot,
+                                accent = accent,
+                                onPrevious = {
+                                    registerUserTouch()
+                                    AodNotificationBridgeService.skipPrevious(context)
+                                },
+                                onPlayPause = {
+                                    registerUserTouch()
+                                    AodNotificationBridgeService.togglePlayPause(context)
+                                },
+                                onNext = {
+                                    registerUserTouch()
+                                    AodNotificationBridgeService.skipNext(context)
+                                },
+                                onSeekTo = { targetMs ->
+                                    registerUserTouch()
+                                    AodNotificationBridgeService.seekTo(targetMs)
+                                },
+                                compactMode = false,
+                                showMockFallback = isManualPreview &&
+                                    prefs.aodMediaVisibilityMode == com.example.data.AodMediaVisibilityMode.ALWAYS_SHOW,
+                            )
+                        }
+
+                        if (prefs.showMoreInfoButton) {
+                            Surface(
+                                onClick = {
+                                    registerUserTouch()
+                                    onOpenFullDashboard()
+                                },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                modifier = Modifier.testTag("aod_more_info_link"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = "More Info",
+                                        style = MonoLabelStyle.copy(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.7.sp,
+                                        ),
+                                        color = Color(0xFF93A5B8),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.CallMade,
+                                        contentDescription = "Open detailed battery health and telemetry",
+                                        tint = accent.copy(alpha = 0.90f),
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. BOTTOM ANCHOR: Optional Exit Pill + Hold-to-Trigger Torch | Live Power | Camera
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = if (isLandscapeOrTablet) 980.dp else 420.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                 AnimatedVisibility(
                     visible = showTapHud || !prefs.doubleTapToExit,
                     enter = fadeIn(tween(200)),
@@ -788,6 +953,7 @@ private fun ChargingAodScreen(
                     }
                 }
             }
+        }
         }
     }
 }

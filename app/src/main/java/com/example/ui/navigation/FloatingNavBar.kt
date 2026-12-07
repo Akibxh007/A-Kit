@@ -29,9 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -130,14 +127,14 @@ fun AKitBottomNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 580.dp)
                 .fillMaxWidth()
-                .height(68.dp)
+                .height(66.dp)
                 .then(
                     if (uiStyle == AppUiStyle.LIQUID_GLASS) {
                         Modifier
@@ -492,14 +489,14 @@ fun AKitBottomNavigationBar(
                                     },
                                     contentDescription = label,
                                     tint = contentColor,
-                                    modifier = Modifier.size(21.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                                 Text(
                                     text = label,
                                     fontFamily = RobotoCondensedFontFamily,
                                     fontWeight = if (isActiveVisual) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.5.sp,
-                                    letterSpacing = 0.35.sp,
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 0.25.sp,
                                     color = contentColor,
                                     maxLines = 1,
                                     softWrap = false,
@@ -509,59 +506,6 @@ fun AKitBottomNavigationBar(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun AKitNavigationRail(
-    currentDestination: AKitDestination,
-    onSelectDestination: (AKitDestination) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    NavigationRail(
-        modifier = modifier.testTag("akit_navigation_rail"),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            AKitDestination.entries.forEach { destination ->
-                val isSelected = destination == currentDestination
-                val label = stringResource(destination.labelRes)
-                NavigationRailItem(
-                    selected = isSelected,
-                    onClick = { onSelectDestination(destination) },
-                    icon = {
-                        Icon(
-                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                            contentDescription = label,
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = label,
-                            fontFamily = RobotoCondensedFontFamily,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    },
-                    colors = NavigationRailItemDefaults.colors(
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier.testTag("${destination.testTag}_rail"),
-                )
             }
         }
     }

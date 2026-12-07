@@ -5,9 +5,15 @@
 
     <!-- Navigation Tabs -->
     <string name="nav_power">Power</string>
+    <string name="nav_clock">Clock</string>
     <string name="nav_design">Design</string>
     <string name="nav_snapclean">SnapClean</string>
     <string name="nav_drop">Drop</string>
+
+    <!-- Desk Clock Widgets -->
+    <string name="widget_flip_clock_name">A-Kit Flip Clock</string>
+    <string name="widget_minimal_clock_name">A-Kit Minimal Clock &amp; Date</string>
+    <string name="widget_world_clock_name">A-Kit World Clock</string>
 
     <!-- Top Bar & Theme/About Modal -->
     <string name="cd_theme_about_button">Open appearance and about A-Kit</string>

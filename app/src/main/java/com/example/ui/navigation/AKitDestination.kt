@@ -5,10 +5,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.R
@@ -26,6 +28,13 @@ enum class AKitDestination(
         selectedIcon = Icons.Rounded.Bolt,
         unselectedIcon = Icons.Outlined.Bolt,
         testTag = "nav_tab_power",
+    ),
+    CLOCK(
+        route = "clock",
+        labelRes = R.string.nav_clock,
+        selectedIcon = Icons.Rounded.Schedule,
+        unselectedIcon = Icons.Outlined.Schedule,
+        testTag = "nav_tab_clock",
     ),
     DESIGN(
         route = "design",

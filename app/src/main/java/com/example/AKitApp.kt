@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.graphics.Color
+import com.example.core.CrashLoopBreaker
 import com.example.core.ServiceWatchdogWorker
 import com.example.data.AccentSwatch
 import com.example.data.AodBackgroundTheme
@@ -60,6 +61,8 @@ import com.example.data.GaugeStyle
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.design.DesignScreen
+import com.example.feature.deskclock.DeskClockScreen
+import com.example.feature.deskclock.DeskClockViewModel
 import com.example.feature.drop.DropScreen
 import com.example.feature.drop.DropViewModel
 import com.example.feature.power.PowerScreen
@@ -78,7 +81,6 @@ import com.example.ui.components.AkitStyleBackdrop
 import com.example.ui.components.SettingsModalSheet
 import com.example.ui.navigation.AKitBottomNavigationBar
 import com.example.ui.navigation.AKitDestination
-import com.example.ui.navigation.AKitNavigationRail
 import com.example.ui.theme.AKitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -342,6 +344,8 @@ class AKitViewModelFactory(
                 AKitAppViewModel(application, preferencesRepository) as T
             modelClass.isAssignableFrom(PowerViewModel::class.java) ->
                 PowerViewModel(application) as T
+            modelClass.isAssignableFrom(DeskClockViewModel::class.java) ->
+                DeskClockViewModel(application) as T
             modelClass.isAssignableFrom(SnapCleanViewModel::class.java) ->
                 SnapCleanViewModel(application, preferencesRepository) as T
             modelClass.isAssignableFrom(DropViewModel::class.java) ->
@@ -369,6 +373,7 @@ fun AKitApp(
 
     val appViewModel: AKitAppViewModel = viewModel(factory = factory)
     val powerViewModel: PowerViewModel = viewModel(factory = factory)
+    val deskClockViewModel: DeskClockViewModel = viewModel(factory = factory)
     val snapCleanViewModel: SnapCleanViewModel = viewModel(factory = factory)
     val dropViewModel: DropViewModel = viewModel(factory = factory)
 
@@ -401,6 +406,14 @@ fun AKitApp(
         }
         delay(950L)
         appViewModel.checkForUpdates(silent = true)
+    }
+
+    // Mark launch healthy after 15 seconds of stable foreground UI to clear CrashLoopBreaker streak
+    LaunchedEffect(Unit) {
+        delay(15_000L)
+        withContext(Dispatchers.IO) {
+            CrashLoopBreaker.markLaunchHealthy(application)
+        }
     }
 
     // Keep Charging AOD & Design Studio styles synchronized with PowerTelemetryEngine (HUD + AOD)
@@ -468,9 +481,7 @@ fun AKitApp(
         accentSwatch = preferences.accentSwatch,
         use24HourTime = preferences.use24HourTime,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavigationRail = maxWidth >= 840.dp
-
+        Box(modifier = Modifier.fillMaxSize()) {
             // Reactive style-aware full-screen backdrop (Liquid Glass ambient mesh, Aurora, Neumorphic flat canvas, etc.)
             AkitStyleBackdrop(
                 style = preferences.uiStyle,
@@ -478,94 +489,87 @@ fun AKitApp(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (useNavigationRail) {
-                    AKitNavigationRail(
-                        currentDestination = currentDestination,
-                        onSelectDestination = { currentDestination = it },
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    AKitTopBar(
+                        onOpenSettings = { showSettingsSheet = true },
                     )
-                }
+                },
+            ) { innerPadding ->
+                val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    val listContentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 118.dp + navBarBottomInset,
+                    )
 
-                Scaffold(
-                    modifier = Modifier.weight(1f),
-                    containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = {
-                        AKitTopBar(
-                            onOpenSettings = { showSettingsSheet = true },
-                        )
-                    },
-                ) { innerPadding ->
-                    val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                    ) {
-                        val listContentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 8.dp,
-                            bottom = if (useNavigationRail) 40.dp else 118.dp + navBarBottomInset,
-                        )
-
-                        AnimatedContent(
-                            targetState = currentDestination,
-                            transitionSpec = {
-                                val movingForward = targetState.ordinal >= initialState.ordinal
-                                val slideSpec = spring<IntOffset>(
-                                    dampingRatio = 0.86f,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                )
-                                val slideIn = slideInHorizontally(
-                                    animationSpec = slideSpec,
-                                    initialOffsetX = { fullWidth ->
-                                        if (movingForward) fullWidth / 5 else -fullWidth / 5
-                                    },
-                                ) + fadeIn(animationSpec = tween(220))
-                                val slideOut = slideOutHorizontally(
-                                    animationSpec = slideSpec,
-                                    targetOffsetX = { fullWidth ->
-                                        if (movingForward) -fullWidth / 6 else fullWidth / 6
-                                    },
-                                ) + fadeOut(animationSpec = tween(160))
-                                slideIn togetherWith slideOut
-                            },
-                            label = "akit_tab_transition",
-                        ) { destination ->
-                            when (destination) {
-                                AKitDestination.POWER -> PowerScreen(
-                                    viewModel = powerViewModel,
-                                    contentPadding = listContentPadding,
-                                    entranceVisible = !showSplashOverlay,
-                                )
-                                AKitDestination.DESIGN -> DesignScreen(
-                                    preferences = preferences,
-                                    powerViewModel = powerViewModel,
-                                    onUpdatePreferences = appViewModel::updatePreferences,
-                                    onToggleAutoLaunchCharging = appViewModel::setAutoLaunchAodOnPlugIn,
-                                    contentPadding = listContentPadding,
-                                )
-                                AKitDestination.SNAPCLEAN -> SnapCleanScreen(
-                                    viewModel = snapCleanViewModel,
-                                    contentPadding = listContentPadding,
-                                )
-                                AKitDestination.DROP -> DropScreen(
-                                    viewModel = dropViewModel,
-                                    contentPadding = listContentPadding,
-                                )
-                            }
-                        }
-
-                        // Floating Liquid Glass Bottom Navigation Bar overlaid so scrolled cards glide visibly underneath
-                        if (!useNavigationRail) {
-                            AKitBottomNavigationBar(
-                                currentDestination = currentDestination,
-                                onSelectDestination = { currentDestination = it },
-                                modifier = Modifier.align(Alignment.BottomCenter),
+                    AnimatedContent(
+                        targetState = currentDestination,
+                        transitionSpec = {
+                            val movingForward = targetState.ordinal >= initialState.ordinal
+                            val slideSpec = spring<IntOffset>(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                            val slideIn = slideInHorizontally(
+                                animationSpec = slideSpec,
+                                initialOffsetX = { fullWidth ->
+                                    if (movingForward) fullWidth / 5 else -fullWidth / 5
+                                },
+                            ) + fadeIn(animationSpec = tween(220))
+                            val slideOut = slideOutHorizontally(
+                                animationSpec = slideSpec,
+                                targetOffsetX = { fullWidth ->
+                                    if (movingForward) -fullWidth / 6 else fullWidth / 6
+                                },
+                            ) + fadeOut(animationSpec = tween(160))
+                            slideIn togetherWith slideOut
+                        },
+                        label = "akit_tab_transition",
+                    ) { destination ->
+                        when (destination) {
+                            AKitDestination.POWER -> PowerScreen(
+                                viewModel = powerViewModel,
+                                contentPadding = listContentPadding,
+                                entranceVisible = !showSplashOverlay,
+                            )
+                            AKitDestination.CLOCK -> DeskClockScreen(
+                                viewModel = deskClockViewModel,
+                                contentPadding = listContentPadding,
+                            )
+                            AKitDestination.DESIGN -> DesignScreen(
+                                preferences = preferences,
+                                powerViewModel = powerViewModel,
+                                onUpdatePreferences = appViewModel::updatePreferences,
+                                onToggleAutoLaunchCharging = appViewModel::setAutoLaunchAodOnPlugIn,
+                                contentPadding = listContentPadding,
+                            )
+                            AKitDestination.SNAPCLEAN -> SnapCleanScreen(
+                                viewModel = snapCleanViewModel,
+                                contentPadding = listContentPadding,
+                            )
+                            AKitDestination.DROP -> DropScreen(
+                                viewModel = dropViewModel,
+                                contentPadding = listContentPadding,
                             )
                         }
                     }
+
+                    // Always keep the centered Bottom Navigation Bar across phones, foldables, tablets & landscape
+                    AKitBottomNavigationBar(
+                        currentDestination = currentDestination,
+                        onSelectDestination = { currentDestination = it },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             }
 

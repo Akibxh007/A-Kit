@@ -419,21 +419,27 @@ class BatteryHealthEstimator(context: Context) {
         incrementSessionCount: Boolean,
         nowWallMs: Long,
     ) {
+        val safeMeasured = measuredFullMah.safeFinite(0.0)
+        if (safeMeasured !in minValidMah..maxValidMah) return
         val blended = if (persistedCalibratedFullMah in minValidMah..maxValidMah) {
-            (persistedCalibratedFullMah * 0.65) + (measuredFullMah * 0.35)
+            ((persistedCalibratedFullMah * 0.65) + (safeMeasured * 0.35)).safeFinite(safeMeasured)
         } else {
-            measuredFullMah
+            safeMeasured
         }
+        val safeFloat = blended.toFloat().safeFinite(0f)
+        if (safeFloat <= 0f) return
         persistedCalibratedFullMah = blended
         if (incrementSessionCount) {
             calibrationSessions += 1
         }
         lastCalibratedAtMs = nowWallMs
-        prefs.edit()
-            .putFloat(KEY_CALIBRATED_FULL_MAH, blended.toFloat())
-            .putInt(KEY_CALIBRATION_SESSIONS, calibrationSessions)
-            .putLong(KEY_LAST_CALIBRATED_AT_MS, nowWallMs)
-            .apply()
+        runCatching {
+            prefs.edit()
+                .putFloat(KEY_CALIBRATED_FULL_MAH, safeFloat)
+                .putInt(KEY_CALIBRATION_SESSIONS, calibrationSessions)
+                .putLong(KEY_LAST_CALIBRATED_AT_MS, nowWallMs)
+                .apply()
+        }
     }
 
     private fun persistHardwareEstimateIfNeeded(
@@ -441,16 +447,20 @@ class BatteryHealthEstimator(context: Context) {
         source: BatteryHealthSource,
         nowWallMs: Long,
     ) {
+        val safeFloat = fullMah.safeFinite(0.0).toFloat().safeFinite(0f)
+        if (safeFloat <= 0f) return
         if (nowWallMs - lastHardwarePersistMs < HARDWARE_PERSIST_INTERVAL_MS && lastCalibratedAtMs > 0L) {
             return
         }
         lastHardwarePersistMs = nowWallMs
         lastCalibratedAtMs = nowWallMs
-        prefs.edit()
-            .putFloat(KEY_HARDWARE_FULL_MAH, fullMah.toFloat())
-            .putString(KEY_HARDWARE_SOURCE, source.name)
-            .putLong(KEY_LAST_CALIBRATED_AT_MS, nowWallMs)
-            .apply()
+        runCatching {
+            prefs.edit()
+                .putFloat(KEY_HARDWARE_FULL_MAH, safeFloat)
+                .putString(KEY_HARDWARE_SOURCE, source.name)
+                .putLong(KEY_LAST_CALIBRATED_AT_MS, nowWallMs)
+                .apply()
+        }
     }
 
     private fun resetChargingCalibrationState() {

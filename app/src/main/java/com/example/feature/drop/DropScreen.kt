@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -236,14 +237,18 @@ fun DropScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("drop_screen_list"),
-        contentPadding = effectiveContentPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 640.dp
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("drop_screen_list"),
+            contentPadding = effectiveContentPadding,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Optional Status Banner (with 1-tap Copy Password & Open Wi-Fi Settings fallback if auto-join fails)
         if (state.statusBanner != null) {
             item(key = "drop_status_banner") {
@@ -252,7 +257,7 @@ fun DropScreen(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("drop_status_banner"),
                 ) {
@@ -338,7 +343,7 @@ fun DropScreen(
                     onDownloadFile = viewModel::downloadPeerFile,
                     onOpenDownloadedFile = { openFileUri(context, it) },
                     onDisconnect = viewModel::disconnectPeer,
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
@@ -354,7 +359,7 @@ fun DropScreen(
                 accentContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 onAccentContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .testTag("drop_hero_card"),
             ) {
                 Surface(
@@ -621,7 +626,7 @@ fun DropScreen(
                     accentColor = MaterialTheme.colorScheme.tertiary,
                     selected = true,
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("drop_qr_url_card"),
                 ) {
@@ -807,7 +812,7 @@ fun DropScreen(
                 LiveTransferProgressCard(
                     progress = activeHostTransfer,
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .testTag("drop_host_transfer_progress_card"),
                 )
             }
@@ -821,7 +826,7 @@ fun DropScreen(
                     savingFileId = state.savingHostFileId,
                     onOpenFile = { openFileUri(context, it) },
                     onSaveFile = viewModel::saveHostReceivedFile,
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
@@ -830,7 +835,7 @@ fun DropScreen(
         item(key = "drop_offline_hotspot_guide") {
             OfflineHotspotPcGuideCard(
                 displayedUrl = state.serverUrl ?: "http://192.168.x.x:${state.serverPort}",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -839,7 +844,7 @@ fun DropScreen(
             SectionHeader(
                 title = "Quick Text & Snippet Drop",
                 badgeText = "${state.snippets.size} SYNCED",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
@@ -847,7 +852,7 @@ fun DropScreen(
             LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .testTag("drop_snippet_composer_card"),
             ) {
@@ -922,7 +927,7 @@ fun DropScreen(
                     snippet = snippet,
                     onCopy = { copyToClipboard(context, "Snippet", snippet.text) },
                     onShare = { sharePlainText(context, snippet.text) },
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
         }
@@ -933,14 +938,14 @@ fun DropScreen(
             SectionHeader(
                 title = "Shared Media & Files",
                 badgeText = "${stagedPhoneFiles.size} ITEMS",
-                modifier = Modifier.widthIn(max = 640.dp),
+                modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
 
         item(key = "drop_files_stage_buttons") {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -999,7 +1004,7 @@ fun DropScreen(
                 LiquidGlassCard(
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = contentMaxWidth)
                         .fillMaxWidth()
                         .testTag("drop_files_empty_card"),
                 ) {
@@ -1029,9 +1034,10 @@ fun DropScreen(
                     fileItem = fileItem,
                     onOpen = { openFileUri(context, fileItem) },
                     onShare = { shareFileUri(context, fileItem) },
-                    modifier = Modifier.widthIn(max = 640.dp),
+                    modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
+        }
         }
     }
 

@@ -39,13 +39,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.core.AKitCoroutineGuards
 import com.example.data.AccentSwatch
 import com.example.data.FloatingPillStyle
 import com.example.data.ThemePreferencesRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -56,7 +55,7 @@ import kotlin.math.roundToInt
 
 class PowerMonitorService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val serviceScope = AKitCoroutineGuards.safeScope(Dispatchers.Main.immediate, "PowerMonitorService")
 
     private var windowManager: WindowManager? = null
     private var hudContainer: LinearLayout? = null
