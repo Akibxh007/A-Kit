@@ -106,6 +106,14 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.AKit" />
 
+        <activity
+            android:name=".feature.deskclock.widgets.WidgetTextEditActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AKit.TranslucentDialog" />
+
         <receiver
             android:name=".feature.deskclock.widgets.TransparentTypoClockWidgetProvider"
             android:exported="true"
@@ -116,8 +124,6 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.USER_PRESENT" />
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

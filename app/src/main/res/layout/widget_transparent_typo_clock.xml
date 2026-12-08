@@ -6,9 +6,9 @@
     android:background="@android:color/transparent"
     android:gravity="start|center_vertical"
     android:orientation="horizontal"
-    android:padding="6dp">
+    android:padding="4dp">
 
-    <!-- Compact Left-Aligned Poster Block (Zero layout_weight stretching on tablets/wide grids) -->
+    <!-- Compact Left-Aligned Poster Block (Zero layout_weight stretching on phones & tablets) -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -32,8 +32,8 @@
                 android:letterSpacing="0.03"
                 android:maxLines="1"
                 android:text="Morning"
-                android:textColor="#FF283593"
-                android:textSize="15sp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -46,7 +46,7 @@
                 android:src="@drawable/ic_widget_gear" />
         </LinearLayout>
 
-        <!-- Row 2: Massive Native TextClock HH + 4dp + mm  |  Tight 10dp Gap  |  EEE + Live ss + 3.5dp Bar -->
+        <!-- Row 2: Massive Native TextClock HH + 4dp + mm  |  Tight 10dp Gap  |  Flush EEE + Live ss + 3.5dp Bar -->
         <LinearLayout
             android:id="@+id/typo_widget_clock_tap_area"
             android:layout_width="wrap_content"
@@ -54,12 +54,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <!-- 4 Pre-Styled Native TextClock Variants (Toggled via View.VISIBLE / View.GONE) -->
+            <!-- 4 Clearly Distinct Native TextClock Variants (Toggled via View.VISIBLE / View.GONE) -->
             <FrameLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
 
-                <!-- Style 0: Solid Heavy Bold (Montserrat Bold) -->
+                <!-- Style 0: Ultra-Bold Solid (Montserrat Heavy Poster Block) -->
                 <LinearLayout
                     android:id="@+id/typo_time_style_0"
                     android:layout_width="wrap_content"
@@ -79,8 +79,8 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:textColor="#FF283593"
-                        android:textSize="58sp"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="68sp"
                         android:textStyle="bold" />
 
                     <TextClock
@@ -95,12 +95,12 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:textColor="#FF283593"
-                        android:textSize="58sp"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="68sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Style 1: Horizontal Cut / Striped (Bold TextClock + Crisp 2dp Midline Cut Bar) -->
+                <!-- Style 1: Horizontal Cut / Stencil Split (Bold TextClock + Crisp 3dp Midline Cut Overlay) -->
                 <FrameLayout
                     android:id="@+id/typo_time_style_1"
                     android:layout_width="wrap_content"
@@ -124,8 +124,8 @@
                             android:includeFontPadding="false"
                             android:letterSpacing="0.06"
                             android:maxLines="1"
-                            android:textColor="#FF283593"
-                            android:textSize="58sp"
+                            android:textColor="#FFFBC02D"
+                            android:textSize="68sp"
                             android:textStyle="bold" />
 
                         <TextClock
@@ -140,17 +140,17 @@
                             android:includeFontPadding="false"
                             android:letterSpacing="0.06"
                             android:maxLines="1"
-                            android:textColor="#FF283593"
-                            android:textSize="58sp"
+                            android:textColor="#FFFBC02D"
+                            android:textSize="68sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
                     <ImageView
                         android:id="@+id/typo_time_midline_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="2dp"
+                        android:layout_height="3dp"
                         android:layout_gravity="center_vertical"
-                        android:background="#FFE53935"
+                        android:background="#EB101318"
                         android:contentDescription="@null" />
                 </FrameLayout>
 
@@ -174,8 +174,8 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:textColor="#FF283593"
-                        android:textSize="64sp"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="76sp"
                         android:textStyle="bold" />
 
                     <TextClock
@@ -190,12 +190,12 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:textColor="#FF283593"
-                        android:textSize="64sp"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="76sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Style 3: Stylized Geometric / Display (Orbitron with Crisp Edge Definition) -->
+                <!-- Style 3: Geometric / Mono Display (Orbitron with Crisp Shadow Outline Contrast) -->
                 <LinearLayout
                     android:id="@+id/typo_time_style_3"
                     android:layout_width="wrap_content"
@@ -215,12 +215,12 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:shadowColor="#66000000"
+                        android:shadowColor="#99000000"
                         android:shadowDx="0"
                         android:shadowDy="0"
-                        android:shadowRadius="2.5"
-                        android:textColor="#FF283593"
-                        android:textSize="50sp"
+                        android:shadowRadius="3.2"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="56sp"
                         android:textStyle="bold" />
 
                     <TextClock
@@ -235,23 +235,24 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="0.06"
                         android:maxLines="1"
-                        android:shadowColor="#66000000"
+                        android:shadowColor="#99000000"
                         android:shadowDx="0"
                         android:shadowDy="0"
-                        android:shadowRadius="2.5"
-                        android:textColor="#FF283593"
-                        android:textSize="50sp"
+                        android:shadowRadius="3.2"
+                        android:textColor="#FFFBC02D"
+                        android:textSize="56sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- Right Stacked Column Matching HHmm Height: Uppercase EEE + Vibrant Live Seconds + 3.5dp Bar -->
+            <!-- Right Stacked Column Flush with HHmm Cap-Height & Baseline: EEE + Vibrant Live ss + 3.5dp Bar -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingTop="4dp">
 
                 <TextClock
                     android:id="@+id/typo_widget_weekday"
@@ -264,8 +265,8 @@
                     android:letterSpacing="0.04"
                     android:maxLines="1"
                     android:textAllCaps="true"
-                    android:textColor="#FF283593"
-                    android:textSize="18sp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextClock
@@ -281,20 +282,20 @@
                     android:letterSpacing="0.04"
                     android:maxLines="1"
                     android:textColor="#FFE53935"
-                    android:textSize="28sp"
+                    android:textSize="32sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/typo_widget_seconds_underline"
-                    android:layout_width="36dp"
+                    android:layout_width="38dp"
                     android:layout_height="3.5dp"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="1dp"
                     android:background="#FFE53935"
                     android:contentDescription="@null" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Row 3: Large Bold Native MM/dd  |  Tight 10dp Gap  |  Stacked yyyy. & Battery/Temp -->
+        <!-- Row 3: Large Bold Native MM/dd  |  Tight 10dp Gap  |  Stacked yyyy. & Personal Greeting -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -302,12 +303,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <!-- 3 Pre-Styled Native Date TextClock Variants -->
+            <!-- 3 Clearly Distinct Native Date TextClock Variants -->
             <FrameLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
 
-                <!-- Date Style 0: Clean Bold -->
+                <!-- Date Style 0: Heavy Poster Bold -->
                 <TextClock
                     android:id="@+id/typo_date_style_0"
                     android:layout_width="wrap_content"
@@ -319,29 +320,43 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="0.04"
                     android:maxLines="1"
-                    android:textColor="#FF283593"
-                    android:textSize="32sp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="36sp"
                     android:textStyle="bold"
                     android:visibility="visible" />
 
-                <!-- Date Style 1: Stencil Cut -->
-                <TextClock
-                    android:id="@+id/typo_date_style_1"
+                <!-- Date Style 1: Stencil Split (Stardos Stencil + Crisp Horizontal Accent Split Bar) -->
+                <FrameLayout
+                    android:id="@+id/typo_date_style_1_container"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/stardos_stencil"
-                    android:fontFeatureSettings="tnum"
-                    android:format12Hour="MM/dd"
-                    android:format24Hour="MM/dd"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="0.04"
-                    android:maxLines="1"
-                    android:textColor="#FF283593"
-                    android:textSize="33sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
+                    android:visibility="gone">
 
-                <!-- Date Style 2: Geometric Mono -->
+                    <TextClock
+                        android:id="@+id/typo_date_style_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/stardos_stencil"
+                        android:fontFeatureSettings="tnum"
+                        android:format12Hour="MM/dd"
+                        android:format24Hour="MM/dd"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.04"
+                        android:maxLines="1"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="37sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/typo_date_midline_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="2.5dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="#FFE53935"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <!-- Date Style 2: Clean Editorial Mono -->
                 <TextClock
                     android:id="@+id/typo_date_style_2"
                     android:layout_width="wrap_content"
@@ -353,13 +368,13 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="0.04"
                     android:maxLines="1"
-                    android:textColor="#FF283593"
-                    android:textSize="30sp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="32sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </FrameLayout>
 
-            <!-- 2-Line Stacked Year & Offline Battery Telemetry -->
+            <!-- 2-Line Stacked Year & Tappable Personal Greeting (Zero Battery/Temp) -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -377,28 +392,28 @@
                     android:format24Hour="yyyy."
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:textColor="#FF283593"
-                    android:textSize="14sp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="15.5sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/typo_widget_battery"
+                    android:id="@+id/typo_widget_personal_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
                     android:fontFamily="@font/montserrat"
-                    android:fontFeatureSettings="tnum"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="70% · 27°C"
-                    android:textColor="#FF283593"
-                    android:textSize="12.5sp"
+                    android:text="Have a great day"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Floating Inline 4-Button Vertical Customization Toolbar Tightly Right of the Clock Block -->
+    <!-- Unclipped Collapsible 5-Button Floating Vertical Toolbar Tightly Right of the Clock Block -->
     <LinearLayout
         android:id="@+id/typo_widget_inline_toolbar"
         android:layout_width="wrap_content"
@@ -407,62 +422,106 @@
         android:background="@drawable/widget_typo_toolbar_bg"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="5dp"
+        android:padding="6dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/typo_btn_time_style"
-            android:layout_width="70dp"
-            android:layout_height="24dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:background="@drawable/widget_typo_btn_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:minHeight="28dp"
+            android:minWidth="82dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
             android:text="time style"
             android:textColor="#FFF4F7FA"
-            android:textSize="9.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/typo_btn_time_color"
-            android:layout_width="70dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="4dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
             android:background="@drawable/widget_typo_btn_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:minHeight="28dp"
+            android:minWidth="82dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
             android:text="COLOR"
             android:textColor="#FFF4F7FA"
-            android:textSize="9.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/typo_btn_date_style"
-            android:layout_width="70dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="4dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
             android:background="@drawable/widget_typo_btn_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:minHeight="28dp"
+            android:minWidth="82dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
             android:text="date style"
             android:textColor="#FFF4F7FA"
-            android:textSize="9.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/typo_btn_accent_color"
-            android:layout_width="70dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="4dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
             android:background="@drawable/widget_typo_btn_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:minHeight="28dp"
+            android:minWidth="82dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
             android:text="color"
             android:textColor="#FFF4F7FA"
-            android:textSize="9.5sp"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/typo_btn_edit_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/widget_typo_btn_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:minHeight="28dp"
+            android:minWidth="82dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:text="text"
+            android:textColor="#FFF4F7FA"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

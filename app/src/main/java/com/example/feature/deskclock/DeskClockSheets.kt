@@ -78,7 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AppFontFamily
 import com.example.feature.deskclock.widgets.FlipClockWidgetProvider
@@ -87,9 +86,9 @@ import com.example.feature.deskclock.widgets.TransparentTypoClockWidgetProvider
 import com.example.feature.deskclock.widgets.TransparentTypoWidgetConfig
 import com.example.feature.deskclock.widgets.TransparentTypoWidgetPrefs
 import com.example.feature.deskclock.widgets.TypoDateStyle
+import com.example.feature.deskclock.widgets.TypoGreetingPrefix
 import com.example.feature.deskclock.widgets.TypoTimeStyle
 import com.example.feature.deskclock.widgets.WorldClockWidgetProvider
-import com.example.feature.power.PowerTelemetryEngine
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.resolveAppFontFamily
 import kotlinx.coroutines.delay
@@ -623,7 +622,6 @@ fun DeskClockWidgetsOverlay(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
-    val powerState by PowerTelemetryEngine.state.collectAsStateWithLifecycle()
     var fallbackTip by remember { mutableStateOf<String?>(null) }
 
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
@@ -780,22 +778,28 @@ fun DeskClockWidgetsOverlay(
                             use24Hour = prefs.use24HourFormat,
                             config = typoConfig,
                             appAccentColor = appAccentColor,
-                            batteryPct = if (powerState.hasLiveReading) powerState.levelPercent else 87,
-                            tempC = if (powerState.hasLiveReading) powerState.temperatureCelsius else 31f,
                             onCycleTimeStyle = {
                                 updateTypoConfig { it.copy(timeStyle = TypoTimeStyle.fromIndex(it.timeStyle.index + 1)) }
                             },
                             onCycleTimeColor = {
                                 updateTypoConfig {
-                                    it.copy(timeColorIndex = (it.timeColorIndex + 1) % TransparentTypoWidgetPrefs.COLOR_PRESETS.size)
+                                    it.copy(timeColorIndex = (it.timeColorIndex + 1) % TransparentTypoWidgetPrefs.PRIMARY_COLOR_PRESETS.size)
                                 }
                             },
                             onCycleDateStyle = {
                                 updateTypoConfig { it.copy(dateStyle = TypoDateStyle.fromIndex(it.dateStyle.index + 1)) }
                             },
-                            onCycleAccentColor = {
+                            onCycleSecondaryPreset = {
                                 updateTypoConfig {
-                                    it.copy(accentColorIndex = (it.accentColorIndex + 1) % TransparentTypoWidgetPrefs.COLOR_PRESETS.size)
+                                    it.copy(secondaryPresetIndex = (it.secondaryPresetIndex + 1) % TransparentTypoWidgetPrefs.SECONDARY_PRESETS.size)
+                                }
+                            },
+                            onUpdatePersonalGreeting = { prefix, text ->
+                                updateTypoConfig {
+                                    it.copy(
+                                        prefixMode = prefix,
+                                        customText = text.take(TransparentTypoWidgetPrefs.MAX_CUSTOM_TEXT_LENGTH),
+                                    )
                                 }
                             },
                             onAddClick = {
@@ -1023,12 +1027,12 @@ fun DeskClockWidgetsOverlay(
 }
 
 /**
- * Interactive preview card for the Xiaomi-style Transparent Typographic Clock Widget (`4×2`).
+ * Interactive preview card for the Xiaomi-style Transparent Typographic Clock Widget (`4×2` resizable).
  * Mirrors the exact native `TextClock` tight left-aligned compact poster block:
- * - Row 1: Greeting + Gear icon
- * - Row 2: Massive bold `HH` + `4.dp` + `mm` (`0.06.em` letterSpacing, `tnum`) + `10.dp` +
- *   stacked uppercase `EEE`, vibrant live ticking `ss`, and thick `3.5.dp` solid accent underline
- * - Row 3: Large bold `MM/dd` (`0.04.em`) + `10.dp` + 2-line stacked `yyyy.` & offline battery
+ * - Row 1: Greeting (`Morning`) + Gear icon
+ * - Row 2: Massive bold `HH` + `4.dp` + `mm` (`COLOR` ONLY) + `10.dp` + cap-height-aligned `EEE`,
+ *   vibrant live ticking `ss`, and thick `3.5.dp` solid accent underline (`color` preset)
+ * - Row 3: Large bold `MM/dd` + `10.dp` + 2-line stacked `yyyy.` & personal greeting (`Hello, ...`)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1037,20 +1041,23 @@ private fun TransparentTypoWidgetGalleryCard(
     use24Hour: Boolean,
     config: TransparentTypoWidgetConfig,
     appAccentColor: Color,
-    batteryPct: Int,
-    tempC: Float,
     onCycleTimeStyle: () -> Unit,
     onCycleTimeColor: () -> Unit,
     onCycleDateStyle: () -> Unit,
-    onCycleAccentColor: () -> Unit,
+    onCycleSecondaryPreset: () -> Unit,
+    onUpdatePersonalGreeting: (TypoGreetingPrefix, String) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val appAccentArgb = appAccentColor.toArgb()
-    val primaryArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.timeColorIndex, appAccentArgb)
-    val accentArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.accentColorIndex, appAccentArgb)
-    val primaryComposeColor = Color(primaryArgb)
-    val accentComposeColor = Color(accentArgb)
+    val primaryArgb = TransparentTypoWidgetPrefs.resolvePrimaryColorArgb(config.timeColorIndex, appAccentArgb)
+    val secondaryPreset = TransparentTypoWidgetPrefs.resolveSecondaryPreset(config.secondaryPresetIndex)
+    val primaryDigitColor = Color(primaryArgb)
+    val secondaryTextColor = Color(secondaryPreset.secondaryTextArgb)
+    val secondsAccentColor = Color(secondaryPreset.secondsAccentArgb)
+    val cutBarColor = Color(
+        TransparentTypoWidgetPrefs.computeContrastingCutBarArgb(primaryArgb, secondaryPreset.secondsAccentArgb),
+    )
 
     val montserratFont = remember { FontFamily(Font(R.font.montserrat, FontWeight.Bold)) }
     val condensedFont = remember { FontFamily(Font(R.font.roboto_condensed, FontWeight.Bold)) }
@@ -1071,44 +1078,45 @@ private fun TransparentTypoWidgetGalleryCard(
     val secondsStr = String.format(Locale.US, "%02d", now.second)
     val dateStr = now.format(DateTimeFormatter.ofPattern("MM/dd", Locale.US))
     val yearStr = "${now.year}."
-    val batteryStr = "$batteryPct% · ${tempC.toInt()}°C"
+    val personalGreeting = TransparentTypoWidgetPrefs.formatPersonalGreeting(config.prefixMode, config.customText)
 
-    // Pick a contrasting soft wallpaper backdrop so White or Dark presets both look razor-sharp
-    val useDarkBackdrop = config.timeColorIndex == 2 || config.timeColorIndex == 4 || config.timeColorIndex == 5
+    // Pick a contrasting realistic wallpaper backdrop matching the selected secondary text tone
+    val useDarkBackdrop = secondaryPreset.secondaryTextArgb != 0xFF121212.toInt()
     val wallpaperBrush = if (useDarkBackdrop) {
         Brush.linearGradient(
-            listOf(Color(0xFF182A46), Color(0xFF2C4266), Color(0xFF1D2940)),
+            listOf(Color(0xFF121E33), Color(0xFF213454), Color(0xFF162135)),
         )
     } else {
         Brush.linearGradient(
-            listOf(Color(0xFFDDE7F6), Color(0xFFEBE4F5), Color(0xFFF6E6DF)),
+            listOf(Color(0xFFDCE7F7), Color(0xFFECE4F6), Color(0xFFF7E7E0)),
         )
     }
 
     val timeFont = when (config.timeStyle) {
-        TypoTimeStyle.SOLID_BOLD -> montserratFont
+        TypoTimeStyle.ULTRA_BOLD_SOLID -> montserratFont
         TypoTimeStyle.HORIZONTAL_CUT -> montserratFont
         TypoTimeStyle.TALL_CONDENSED -> condensedFont
         TypoTimeStyle.GEOMETRIC_DISPLAY -> orbitronFont
     }
     val timeSize = when (config.timeStyle) {
-        TypoTimeStyle.TALL_CONDENSED -> 58.sp
-        TypoTimeStyle.GEOMETRIC_DISPLAY -> 44.sp
-        else -> 52.sp
+        TypoTimeStyle.TALL_CONDENSED -> 64.sp
+        TypoTimeStyle.GEOMETRIC_DISPLAY -> 48.sp
+        else -> 58.sp
     }
 
     val dateFont = when (config.dateStyle) {
-        TypoDateStyle.CLEAN_BOLD -> montserratFont
-        TypoDateStyle.STENCIL_CUT -> stencilFont
-        TypoDateStyle.GEOMETRIC_MONO -> monoFont
+        TypoDateStyle.HEAVY_POSTER -> montserratFont
+        TypoDateStyle.STENCIL_SPLIT -> stencilFont
+        TypoDateStyle.EDITORIAL_MONO -> monoFont
     }
     val dateSize = when (config.dateStyle) {
-        TypoDateStyle.STENCIL_CUT -> 30.sp
-        TypoDateStyle.GEOMETRIC_MONO -> 27.sp
-        TypoDateStyle.CLEAN_BOLD -> 29.sp
+        TypoDateStyle.STENCIL_SPLIT -> 32.sp
+        TypoDateStyle.EDITORIAL_MONO -> 27.sp
+        TypoDateStyle.HEAVY_POSTER -> 31.sp
     }
 
     var previewToolbarOpen by remember { mutableStateOf(false) }
+    var textEditorOpen by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -1133,7 +1141,7 @@ private fun TransparentTypoWidgetGalleryCard(
                         color = OverlayTextPrimary,
                     )
                     Text(
-                        text = "100% native TextClock • tap ⚙ on home screen to style live",
+                        text = "100% native TextClock • tap ⚙ or personal text on home screen",
                         fontSize = 11.5.sp,
                         color = OverlayTextSecondary,
                     )
@@ -1167,7 +1175,7 @@ private fun TransparentTypoWidgetGalleryCard(
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        // Row 1: Greeting + Subtle Gear Icon
+                        // Row 1: Greeting + Subtle Gear Icon (Secondary Color)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1175,15 +1183,15 @@ private fun TransparentTypoWidgetGalleryCard(
                             Text(
                                 text = greeting,
                                 fontFamily = montserratFont,
-                                color = primaryComposeColor,
+                                color = secondaryTextColor,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.5.sp,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
                                 contentDescription = "Toggle inline widget toolbar preview",
-                                tint = primaryComposeColor.copy(alpha = 0.85f),
+                                tint = secondaryTextColor.copy(alpha = 0.85f),
                                 modifier = Modifier
                                     .size(18.dp)
                                     .clip(CircleShape)
@@ -1191,9 +1199,9 @@ private fun TransparentTypoWidgetGalleryCard(
                             )
                         }
 
-                        // Row 2: Massive HH + 4.dp + mm  |  10.dp  |  EEE + Vibrant Seconds + 3.5.dp Bar
+                        // Row 2: Massive HH + 4.dp + mm (Primary COLOR ONLY) | 10.dp | Cap-Aligned EEE + Seconds + 3.5.dp Bar
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Row(
@@ -1203,10 +1211,10 @@ private fun TransparentTypoWidgetGalleryCard(
                                     Text(
                                         text = hhText,
                                         fontFamily = timeFont,
-                                        color = primaryComposeColor,
-                                        fontWeight = FontWeight.Bold,
+                                        color = primaryDigitColor,
+                                        fontWeight = FontWeight.Black,
                                         fontSize = timeSize,
-                                        letterSpacing = 0.06.em,
+                                        letterSpacing = 0.05.em,
                                         maxLines = 1,
                                         softWrap = false,
                                         style = TextStyle(
@@ -1217,10 +1225,10 @@ private fun TransparentTypoWidgetGalleryCard(
                                     Text(
                                         text = mmText,
                                         fontFamily = timeFont,
-                                        color = primaryComposeColor,
-                                        fontWeight = FontWeight.Bold,
+                                        color = primaryDigitColor,
+                                        fontWeight = FontWeight.Black,
                                         fontSize = timeSize,
-                                        letterSpacing = 0.06.em,
+                                        letterSpacing = 0.05.em,
                                         maxLines = 1,
                                         softWrap = false,
                                         style = TextStyle(
@@ -1231,15 +1239,14 @@ private fun TransparentTypoWidgetGalleryCard(
                                 }
                                 if (config.timeStyle == TypoTimeStyle.HORIZONTAL_CUT) {
                                     Box(
-                                        modifier = Modifier
-                                            .matchParentSize(),
+                                        modifier = Modifier.matchParentSize(),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(2.dp)
-                                                .background(accentComposeColor),
+                                                .height(3.dp)
+                                                .background(cutBarColor),
                                         )
                                     }
                                 }
@@ -1250,22 +1257,23 @@ private fun TransparentTypoWidgetGalleryCard(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(top = 4.dp),
                             ) {
                                 Text(
                                     text = weekday,
                                     fontFamily = montserratFont,
-                                    color = primaryComposeColor,
+                                    color = secondaryTextColor,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
-                                    letterSpacing = 0.04.em,
+                                    letterSpacing = 0.05.em,
                                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                                 )
                                 Text(
                                     text = secondsStr,
                                     fontFamily = montserratFont,
-                                    color = accentComposeColor,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 25.sp,
+                                    color = secondsAccentColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 26.sp,
                                     style = TextStyle(
                                         fontFeatureSettings = "tnum",
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1275,83 +1283,166 @@ private fun TransparentTypoWidgetGalleryCard(
                                     modifier = Modifier
                                         .width(34.dp)
                                         .height(3.5.dp)
-                                        .background(accentComposeColor),
+                                        .background(secondsAccentColor),
                                 )
                             }
                         }
 
-                        // Row 3: Large Bold MM/dd  |  10.dp  |  Stacked yyyy. & Offline Battery
+                        // Row 3: Large Bold MM/dd | 10.dp | Stacked yyyy. & Personal Greeting (Secondary Color)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(top = 2.dp),
                         ) {
-                            Text(
-                                text = dateStr,
-                                fontFamily = dateFont,
-                                color = primaryComposeColor,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = dateSize,
-                                letterSpacing = 0.04.em,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = TextStyle(
-                                    fontFeatureSettings = "tnum",
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = dateStr,
+                                    fontFamily = dateFont,
+                                    color = secondaryTextColor,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = dateSize,
+                                    letterSpacing = 0.04.em,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = TextStyle(
+                                        fontFeatureSettings = "tnum",
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                if (config.dateStyle == TypoDateStyle.STENCIL_SPLIT) {
+                                    Box(
+                                        modifier = Modifier.matchParentSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(2.5.dp)
+                                                .background(secondsAccentColor),
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(
                                 horizontalAlignment = Alignment.Start,
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
                                     text = yearStr,
                                     fontFamily = montserratFont,
-                                    color = primaryComposeColor,
+                                    color = secondaryTextColor,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.5.sp,
                                     style = TextStyle(
                                         fontFeatureSettings = "tnum",
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
                                 )
                                 Text(
-                                    text = batteryStr,
+                                    text = personalGreeting,
                                     fontFamily = montserratFont,
-                                    color = primaryComposeColor,
+                                    color = secondaryTextColor,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = TextStyle(
-                                        fontFeatureSettings = "tnum",
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { textEditorOpen = !textEditorOpen },
                                 )
                             }
                         }
                     }
 
-                    // Inline 4-button vertical customization toolbar tightly right of the compact block
+                    // Inline 5-button vertical customization toolbar tightly right of the compact block
                     if (previewToolbarOpen) {
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xDE121720))
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                                .padding(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xD914161A))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             InlineToolbarPreviewButton("time style", onCycleTimeStyle)
                             InlineToolbarPreviewButton("COLOR", onCycleTimeColor)
                             InlineToolbarPreviewButton("date style", onCycleDateStyle)
-                            InlineToolbarPreviewButton("color", onCycleAccentColor)
+                            InlineToolbarPreviewButton("color", onCycleSecondaryPreset)
+                            InlineToolbarPreviewButton("text") { textEditorOpen = !textEditorOpen }
                         }
                     }
                 }
             }
 
-            // 4 Interactive Quick-Preview Chips
+            // Compact inline personal greeting editor (prefix chips + name/motto input)
+            if (textEditorOpen) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF141820),
+                    border = BorderStroke(1.dp, appAccentColor.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TypoGreetingPrefix.entries.forEach { prefix ->
+                                val selected = config.prefixMode == prefix
+                                Surface(
+                                    onClick = { onUpdatePersonalGreeting(prefix, config.customText) },
+                                    shape = CircleShape,
+                                    color = if (selected) appAccentColor else Color(0xFF202632),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) appAccentColor else OverlayCardBorder,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = prefix.chipLabel,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) Color(0xFF070C10) else OverlayTextPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = config.customText,
+                            onValueChange = { raw ->
+                                val cleaned = raw.replace("\n", " ").take(TransparentTypoWidgetPrefs.MAX_CUSTOM_TEXT_LENGTH)
+                                onUpdatePersonalGreeting(config.prefixMode, cleaned)
+                            },
+                            singleLine = true,
+                            placeholder = {
+                                Text("Enter your name or motto", color = OverlayTextSecondary, fontSize = 13.sp)
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = appAccentColor,
+                                unfocusedBorderColor = OverlayCardBorder,
+                                focusedTextColor = OverlayTextPrimary,
+                                unfocusedTextColor = OverlayTextPrimary,
+                                cursorColor = appAccentColor,
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("typo_preview_personal_text_input"),
+                        )
+                    }
+                }
+            }
+
+            // 5 Interactive Quick-Preview Chips
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1363,8 +1454,8 @@ private fun TransparentTypoWidgetGalleryCard(
                     testTag = "typo_preview_time_style",
                 )
                 WidgetQuickChip(
-                    label = "Color: ${TransparentTypoWidgetPrefs.colorLabel(config.timeColorIndex)}",
-                    swatchColor = primaryComposeColor,
+                    label = "COLOR: ${TransparentTypoWidgetPrefs.primaryColorLabel(config.timeColorIndex)}",
+                    swatchColor = primaryDigitColor,
                     onClick = onCycleTimeColor,
                     testTag = "typo_preview_time_color",
                 )
@@ -1374,10 +1465,15 @@ private fun TransparentTypoWidgetGalleryCard(
                     testTag = "typo_preview_date_style",
                 )
                 WidgetQuickChip(
-                    label = "Accent: ${TransparentTypoWidgetPrefs.colorLabel(config.accentColorIndex)}",
-                    swatchColor = accentComposeColor,
-                    onClick = onCycleAccentColor,
-                    testTag = "typo_preview_accent_color",
+                    label = "color: ${secondaryPreset.label}",
+                    swatchColor = secondsAccentColor,
+                    onClick = onCycleSecondaryPreset,
+                    testTag = "typo_preview_secondary_color",
+                )
+                WidgetQuickChip(
+                    label = if (textEditorOpen) "Done Text" else "Edit Text",
+                    onClick = { textEditorOpen = !textEditorOpen },
+                    testTag = "typo_preview_edit_text",
                 )
             }
 
@@ -1414,19 +1510,20 @@ private fun InlineToolbarPreviewButton(
 ) {
     Box(
         modifier = Modifier
-            .width(64.dp)
-            .height(22.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .widthIn(min = 76.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(Color.White.copy(alpha = 0.16f))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = Color(0xFFF4F7FA),
-            fontSize = 9.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

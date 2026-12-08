@@ -55,30 +55,31 @@ jobs:
         if: always()
         run: rm -f app/release.p12
 
+      - name: Extract App Version
+        id: app_version
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+
       - name: Prepare Signed Release APK
         run: |
-          VERSION_NAME=${GITHUB_REF_NAME:-v1.8.0}
-          if [[ "$VERSION_NAME" == "main" || "$VERSION_NAME" == "master" ]]; then VERSION_NAME="v1.8.0"; fi
           mkdir -p release-apk
-          cp app/build/outputs/apk/release/app-release.apk "release-apk/A-Kit-${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-apk/A-Kit-${{ steps.app_version.outputs.tag }}.apk"
 
       - name: Upload A-Kit Signed Release APK
         uses: actions/upload-artifact@v4
         with:
           name: A-Kit-Release-APK
-          path: release-apk/*.apk
+          path: release-apk/A-Kit-${{ steps.app_version.outputs.tag }}.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.8.0' }}
-          name: "A-Kit ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.8.0' }}"
-          body: |
-            ### A-Kit v1.8.0 — Crash-Loop Self-Healing, Full Tablet/Landscape Optimization & Brand-New Offline Desk Clock Suite
-            - **Bulletproof Startup Stability & Crash-Loop Self-Healing:** Atomic file storage, strict finite-float telemetry & capped history logs (`<= 500` samples), guarded background coroutine scopes, automatic startup crash-loop recovery that preserves your UI themes & Desk Clock settings, and an in-app **Diagnostics / Last Crash Log** viewer in Settings.
-            - **Tablet & Landscape Responsive Redesign:** Multi-column dashboards across Power, Desk Clock, Design, SnapClean, and Drop; Landscape Charging AOD places Clock + Date/Weekday cleanly on the left and Speedometer Gauge + Metrics on the right; the floating Bottom Navigation Bar always stays centered at the bottom across phones, foldables, and tablets.
-            - **Brand-New Offline Desk Clock Suite (100% Free):** Mechanical 3D split-flap Flip Clock, Minimal Digital, Bold Stacked, and Analog Classic faces, 14 free handcrafted & ambient Canvas themes, 60+ offline World Clock cities, Pomodoro Focus Timer, Stopwatch, Fullscreen Standby mode with OLED burn-in shift & Sleep Timer, plus 3 native Home Screen Clock Widgets.
-          files: release-apk/*.apk
+          tag_name: ${{ steps.app_version.outputs.tag }}
+          name: A-Kit ${{ steps.app_version.outputs.tag }}
+          generate_release_notes: true
+          files: release-apk/A-Kit-${{ steps.app_version.outputs.tag }}.apk
           draft: false
           prerelease: false
         env:
