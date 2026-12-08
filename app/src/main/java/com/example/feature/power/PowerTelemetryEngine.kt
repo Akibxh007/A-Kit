@@ -54,6 +54,7 @@ object PowerTelemetryEngine {
     private const val AOD_POLLING_INTERVAL_MS = 1_000L
 
     private val scope = AKitCoroutineGuards.safeScope(Dispatchers.Default, "PowerTelemetryEngine")
+    private val ioScope = AKitCoroutineGuards.safeScope(Dispatchers.IO, "PowerTelemetryIO")
 
     private val _state = MutableStateFlow(PowerTelemetryState())
     val state: StateFlow<PowerTelemetryState> = _state.asStateFlow()
@@ -143,59 +144,85 @@ object PowerTelemetryEngine {
         val store = PowerPreferencesStore(app)
         preferencesStore = store
         batteryManager = app.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        healthEstimator = BatteryHealthEstimator(app)
         initialized = true
 
-        // Collect persisted Power settings
-        scope.launch {
-            store.settingsFlow.collect { settings ->
-                healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
-                _state.update { it.copy(settings = settings) }
-                lastIntent?.let { processReading(it, recordSample = false) }
+        // Perform ALL disk I/O (persisted telemetry ring buffer, SharedPreferences health cache,
+        // DataStore collectors, and initial sticky battery reading) asynchronously off the UI thread.
+        ioScope.launch {
+            runCatching {
+                com.example.core.CrashLoopBreaker.purgeOversizedHistoryFilesIfNeeded(app)
             }
-        }
-
-        // Collect persisted session history
-        scope.launch {
-            store.sessionHistoryFlow.collect { history ->
-                _state.update { it.copy(sessionHistory = history) }
+            runCatching {
+                healthEstimator = BatteryHealthEstimator(app)
             }
-        }
 
-        // Collect persisted bracket stats
-        scope.launch {
-            store.bracketStatsFlow.collect { savedBrackets ->
-                _state.update { current ->
-                    val merged = current.bracketStats.map { live ->
-                        val persisted = savedBrackets.firstOrNull { it.id == live.id }
-                        if (persisted != null && persisted.sampleCount > live.sampleCount) persisted else live
+            // Hydrate persisted telemetry history ring buffer (<= 250 samples / <= 64 KB)
+            runCatching {
+                val restored = store.loadTelemetryHistorySafely()
+                if (restored.isNotEmpty()) {
+                    _state.update { prev ->
+                        val merged = sanitizeTelemetrySamples(restored + prev.sessionSamples, MAX_RETAINED_SAMPLES)
+                        val restoredPeak = merged.maxOfOrNull { it.watts }?.safeFinite(0f) ?: 0f
+                        prev.copy(
+                            sessionSamples = merged,
+                            peakSessionWatts = max(prev.peakSessionWatts.safeFinite(0f), restoredPeak),
+                        )
                     }
-                    current.copy(bracketStats = merged)
                 }
             }
-        }
 
-        val sticky = runCatching {
-            ContextCompat.registerReceiver(
-                app,
-                batteryReceiver,
-                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-        }.getOrElse {
-            runCatching { app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+            // Collect persisted Power settings
+            ioScope.launch {
+                store.settingsFlow.collect { settings ->
+                    healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
+                    _state.update { it.copy(settings = settings) }
+                    lastIntent?.let { processReading(it, recordSample = false) }
+                }
+            }
+
+            // Collect persisted session history
+            ioScope.launch {
+                store.sessionHistoryFlow.collect { history ->
+                    _state.update { it.copy(sessionHistory = history) }
+                }
+            }
+
+            // Collect persisted bracket stats
+            ioScope.launch {
+                store.bracketStatsFlow.collect { savedBrackets ->
+                    val cleanSaved = sanitizeLevelBrackets(savedBrackets)
+                    _state.update { current ->
+                        val merged = current.bracketStats.map { live ->
+                            val persisted = cleanSaved.firstOrNull { it.id == live.id }
+                            if (persisted != null && persisted.sampleCount > live.sampleCount) persisted else live
+                        }
+                        current.copy(bracketStats = sanitizeLevelBrackets(merged))
+                    }
+                }
+            }
+
+            val sticky = runCatching {
+                ContextCompat.registerReceiver(
+                    app,
+                    batteryReceiver,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+            }.getOrElse {
+                runCatching { app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+            }
+            if (sticky != null) {
+                lastIntent = sticky
+                val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+                val status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                lastBroadcastWasCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL ||
+                    plugged != 0
+                processReading(sticky, recordSample = true)
+            }
+            refreshPermissions()
+            updatePollingState()
         }
-        if (sticky != null) {
-            lastIntent = sticky
-            val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-            val status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-            lastBroadcastWasCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                status == BatteryManager.BATTERY_STATUS_FULL ||
-                plugged != 0
-            processReading(sticky, recordSample = true)
-        }
-        refreshPermissions()
-        updatePollingState()
     }
 
     fun setPowerScreenVisible(visible: Boolean) {
@@ -373,8 +400,9 @@ object PowerTelemetryEngine {
                 sessionHistory = emptyList(),
             )
         }
-        scope.launch {
+        ioScope.launch {
             store.clearSessions()
+            store.clearTelemetryHistory()
         }
     }
 
@@ -615,8 +643,12 @@ object PowerTelemetryEngine {
                 samplesSincePersist += 1
                 if (samplesSincePersist >= 10) {
                     samplesSincePersist = 0
+                    val samplesToPersist = newSamples
                     preferencesStore?.let { store ->
-                        scope.launch { store.saveBracketStats(updatedBrackets) }
+                        ioScope.launch {
+                            store.saveBracketStats(updatedBrackets)
+                            store.saveTelemetryHistoryAtomically(samplesToPersist)
+                        }
                     }
                 }
             }
@@ -844,5 +876,5 @@ object PowerTelemetryEngine {
 
     private const val NOMINAL_CELL_VOLTAGE_V = 3.85f
     private const val SIX_HOURS_MS = 6L * 3_600_000L
-    private const val MAX_RETAINED_SAMPLES = 500
+    private const val MAX_RETAINED_SAMPLES = 250
 }

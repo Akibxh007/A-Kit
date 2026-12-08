@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.safeFinite
 import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlassModalContainerColor
@@ -122,9 +123,9 @@ fun PowerMetricDetailSheet(
         metricTechnicalExplanation(metricType)
     }
 
-    // Filter samples by selected time range
+    // Sanitize and filter samples by selected time range
     val filteredSamples = remember(state.sessionSamples, selectedRange) {
-        val all = state.sessionSamples
+        val all = sanitizeTelemetrySamples(state.sessionSamples, maxSamples = 250)
         if (all.isEmpty()) {
             emptyList()
         } else {
@@ -498,7 +499,7 @@ private fun MetricDetailLineChart(
         ) {
             val w = size.width
             val h = size.height
-            if (w <= 4f || h <= 4f) return@Canvas
+            if (w <= 0f || h <= 0f || !w.isFinite() || !h.isFinite()) return@Canvas
 
             // Horizontal dashed reference lines (top, mid, bottom)
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
@@ -512,31 +513,30 @@ private fun MetricDetailLineChart(
                 )
             }
 
-            if (values.isEmpty()) return@Canvas
+            val cleanValues = values.filter { it.isFinite() }
+            if (cleanValues.size < 2) return@Canvas
 
-            val minV = values.minOrNull() ?: 0f
-            val maxV = values.maxOrNull() ?: 1f
-            val span = max(0.01f, maxV - minV)
-            val padY = h * 0.12f
-            val usableH = (h - padY * 2f).coerceAtLeast(4f)
+            val minV = (cleanValues.minOrNull() ?: 0f).safeFinite(0f)
+            val maxV = (cleanValues.maxOrNull() ?: 1f).safeFinite(1f)
+            val span = (maxV - minV).safeFinite(0f).coerceAtLeast(0.001f)
+            val padY = (h * 0.12f).coerceAtMost(h * 0.25f)
+            val usableH = (h - padY * 2f).coerceAtLeast(1f)
 
-            val pts = if (values.size == 1) {
-                val midY = h * 0.5f
-                listOf(Offset(0f, midY), Offset(w, midY))
-            } else {
-                val stepX = w / (values.size - 1).coerceAtLeast(1)
-                values.mapIndexed { idx, v ->
-                    val norm = if (maxV - minV < 0.0005f) 0.5f else ((v - minV) / span).coerceIn(0f, 1f)
-                    Offset(idx * stepX, (h - padY) - norm * usableH)
-                }
+            val stepX = w / (cleanValues.size - 1).coerceAtLeast(1)
+            val pts = cleanValues.mapIndexed { idx, v ->
+                val norm = if (maxV - minV < 0.001f) 0.5f else ((v - minV) / span).safeFinite(0.5f).coerceIn(0f, 1f)
+                val px = (idx * stepX).safeFinite(0f).coerceIn(0f, w)
+                val py = ((h - padY) - norm * usableH).safeFinite(h * 0.5f).coerceIn(0f, h)
+                Offset(px, py)
             }
+            if (pts.size < 2) return@Canvas
 
             val linePath = Path().apply {
                 moveTo(pts.first().x, pts.first().y)
                 for (i in 1 until pts.size) {
                     val prev = pts[i - 1]
                     val curr = pts[i]
-                    val midX = (prev.x + curr.x) / 2f
+                    val midX = ((prev.x + curr.x) / 2f).safeFinite(curr.x)
                     cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
                 }
             }

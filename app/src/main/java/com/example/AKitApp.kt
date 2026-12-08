@@ -103,11 +103,13 @@ class AKitAppViewModel(
     private val preferencesRepository: ThemePreferencesRepository,
 ) : AndroidViewModel(application) {
 
+    // Start immediately with safe empty defaults (zero main-thread SharedPreferences/disk reads);
+    // DataStore & cached style prefs hydrate asynchronously on Dispatchers.IO.
     val preferences: StateFlow<AppPreferences> = preferencesRepository.preferencesFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = preferencesRepository.readCachedInitialPreferences(),
+            initialValue = AppPreferences(),
         )
 
     fun setThemeMode(mode: ThemeMode) {
@@ -415,9 +417,9 @@ fun AKitApp(
         appViewModel.checkForUpdates(silent = true)
     }
 
-    // Mark launch healthy after 15 seconds of stable foreground UI to clear CrashLoopBreaker streak
+    // Reset startup_attempt_count to 0 once the first Compose frame renders cleanly (1500ms)
     LaunchedEffect(Unit) {
-        delay(15_000L)
+        delay(1_500L)
         withContext(Dispatchers.IO) {
             CrashLoopBreaker.markLaunchHealthy(application)
         }

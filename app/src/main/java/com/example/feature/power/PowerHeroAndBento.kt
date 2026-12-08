@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.safeFinite
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
@@ -165,42 +166,51 @@ fun BentoMetricCard(
             ) {
                 val width = size.width
                 val height = size.height
+                if (width <= 0f || height <= 0f || !width.isFinite() || !height.isFinite()) return@Canvas
+
                 val baselineTop = height * 0.44f
                 val baselineBottom = height * 0.90f
-                val spanY = (baselineBottom - baselineTop).coerceAtLeast(8f)
+                val spanY = (baselineBottom - baselineTop).coerceAtLeast(1f)
+                val safePhase = wavePhase.safeFinite(0f)
 
-                val points = if (sparklineValues.size >= 3) {
-                    val minVal = sparklineValues.minOrNull() ?: 0f
-                    val maxVal = sparklineValues.maxOrNull() ?: 1f
-                    val range = max(0.001f, maxVal - minVal)
-                    val stepX = width / (sparklineValues.size - 1).coerceAtLeast(1)
-                    sparklineValues.mapIndexed { idx, v ->
-                        val normalized = if (maxVal - minVal < 0.0005f) {
-                            0.48f + 0.14f * sin(wavePhase + idx * 0.65f)
+                val cleanValues = sparklineValues.filter { it.isFinite() }
+                val points = if (cleanValues.size >= 2) {
+                    val minVal = (cleanValues.minOrNull() ?: 0f).safeFinite(0f)
+                    val maxVal = (cleanValues.maxOrNull() ?: 1f).safeFinite(1f)
+                    val range = (maxVal - minVal).safeFinite(0f).coerceAtLeast(0.001f)
+                    val stepX = width / (cleanValues.size - 1).coerceAtLeast(1)
+                    cleanValues.mapIndexed { idx, v ->
+                        val normalized = if (maxVal - minVal < 0.001f) {
+                            0.48f + 0.14f * sin(safePhase + idx * 0.65f)
                         } else {
-                            ((v - minVal) / range).coerceIn(0.08f, 0.92f) +
-                                0.06f * sin(wavePhase + idx * 0.55f)
+                            ((v - minVal) / range).safeFinite(0.5f).coerceIn(0.08f, 0.92f) +
+                                0.06f * sin(safePhase + idx * 0.55f)
                         }
-                        val y = baselineBottom - (normalized.coerceIn(0.05f, 0.95f) * spanY)
-                        Offset(idx * stepX, y)
+                        val px = (idx * stepX).safeFinite(0f).coerceIn(0f, width)
+                        val py = (baselineBottom - (normalized.safeFinite(0.5f).coerceIn(0.05f, 0.95f) * spanY))
+                            .safeFinite(baselineBottom)
+                            .coerceIn(0f, height)
+                        Offset(px, py)
                     }
                 } else {
                     // Smooth ambient hardware pulse when first samples are warming up
                     val sampleCount = 12
                     val stepX = width / (sampleCount - 1)
                     List(sampleCount) { idx ->
-                        val norm = 0.45f + 0.22f * sin(wavePhase + idx * 0.62f)
-                        Offset(idx * stepX, baselineBottom - norm * spanY)
+                        val norm = 0.45f + 0.22f * sin(safePhase + idx * 0.62f)
+                        val px = (idx * stepX).safeFinite(0f).coerceIn(0f, width)
+                        val py = (baselineBottom - norm.safeFinite(0.5f) * spanY).safeFinite(baselineBottom).coerceIn(0f, height)
+                        Offset(px, py)
                     }
                 }
 
-                if (points.size >= 2) {
+                if (points.size >= 2 && height > baselineTop) {
                     val linePath = Path().apply {
                         moveTo(points.first().x, points.first().y)
                         for (i in 1 until points.size) {
                             val prev = points[i - 1]
                             val curr = points[i]
-                            val midX = (prev.x + curr.x) / 2f
+                            val midX = ((prev.x + curr.x) / 2f).safeFinite(curr.x)
                             cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
                         }
                     }
@@ -461,7 +471,7 @@ fun FloatingPillStylePreview(
 }
 
 fun formatDynamicPowerBadge(isCharging: Boolean, watts: Float): String {
-    val absWatts = abs(watts)
+    val absWatts = abs(watts.safeFinite(0f))
     val sign = if (isCharging) "+" else "-"
     return if (!isCharging && absWatts < 2.0f && absWatts > 0.01f) {
         val mw = (absWatts * 1000f).roundToInt()
@@ -472,6 +482,7 @@ fun formatDynamicPowerBadge(isCharging: Boolean, watts: Float): String {
 }
 
 fun buildSparklineList(samples: List<TelemetrySample>, extractor: (TelemetrySample) -> Float): List<Float> {
-    if (samples.isEmpty()) return emptyList()
-    return samples.takeLast(16).map(extractor)
+    val sanitized = sanitizeTelemetrySamples(samples, maxSamples = 250)
+    if (sanitized.isEmpty()) return emptyList()
+    return sanitized.takeLast(16).map(extractor).filter { it.isFinite() }
 }

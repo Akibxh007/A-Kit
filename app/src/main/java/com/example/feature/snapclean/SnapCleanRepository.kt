@@ -20,12 +20,14 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.safeGet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,11 +66,13 @@ class SnapCleanRepository(private val context: Context) {
             }.getOrDefault(SnapCleanSettings())
         }
         .catch { emit(SnapCleanSettings()) }
+        .flowOn(Dispatchers.IO)
 
     val trackedScreenshotsFlow: Flow<List<TrackedScreenshot>> = context.snapCleanDataStore.data
         .catch { emit(emptyPreferences()) }
         .map { p -> runCatching { decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, "")) }.getOrDefault(emptyList()) }
         .catch { emit(emptyList()) }
+        .flowOn(Dispatchers.IO)
 
     suspend fun getSettingsOnce(): SnapCleanSettings =
         runCatching { settingsFlow.first() }.getOrDefault(SnapCleanSettings())
@@ -205,8 +209,8 @@ class SnapCleanRepository(private val context: Context) {
         }
 
     private fun decodeItems(raw: String): List<TrackedScreenshot> {
-        if (raw.isBlank() || raw.length > 262_144) return emptyList()
-        return raw.lineSequence().take(200).mapNotNull { line ->
+        if (raw.isBlank() || raw.length > 65_536) return emptyList()
+        return raw.lineSequence().take(150).mapNotNull { line ->
             val parts = line.split("|")
             if (parts.size < 9) return@mapNotNull null
             runCatching {

@@ -54,12 +54,13 @@ object AtomicFileStore {
 
     fun readTextSafely(
         target: File,
-        maxBytes: Long = 512L * 1024L,
+        maxBytes: Long = 150L * 1024L,
         deleteIfCorrupt: Boolean = true,
     ): String? {
         if (!target.exists() || !target.isFile) return null
         return runCatching {
             if (target.length() > maxBytes) {
+                Log.w(TAG, "Deleting oversized file ${target.name} (${target.length()} bytes > $maxBytes)")
                 if (deleteIfCorrupt) runCatching { target.delete() }
                 return null
             }
@@ -68,6 +69,17 @@ object AtomicFileStore {
             Log.w(TAG, "Safe read failed for ${target.name}: ${err.message}")
             if (deleteIfCorrupt) runCatching { target.delete() }
         }.getOrNull()
+    }
+
+    fun deleteIfOversized(target: File, maxBytes: Long = 150L * 1024L): Boolean {
+        return runCatching {
+            if (target.exists() && target.isFile && target.length() > maxBytes) {
+                Log.w(TAG, "Purging oversized persisted file ${target.name} (${target.length()} bytes)")
+                target.delete()
+            } else {
+                false
+            }
+        }.getOrDefault(false)
     }
 }
 
@@ -86,24 +98,33 @@ object AKitCoroutineGuards {
 }
 
 /**
- * Self-healing startup crash-loop breaker & persistent local crash log recorder.
+ * Bulletproof startup crash-loop breaker & persistent local crash log recorder.
  *
- * Guarantees A-Kit never gets stuck in a post-data-clear crash loop:
- * 1. Installs an UncaughtExceptionHandler that atomically writes the full stack trace to
- *    `filesDir/last_crash.txt` (viewable & copyable in Settings -> Diagnostics).
- * 2. Tracks crashes occurring within 15 seconds of process startup.
- * 3. If 2+ rapid startup crashes occur back-to-back, automatically purges runtime telemetry
- *    caches and battery/snapclean history stores on the next launch while preserving valid
- *    user UI & theme preferences.
+ * Guarantees A-Kit ALWAYS opens cleanly without requiring manual Clear Storage:
+ * 1. Installs an UncaughtExceptionHandler wrapper that atomically writes the full stack trace to
+ *    `filesDir/last_crash.txt` (readable & copyable in Settings -> Diagnostics) before delegating.
+ * 2. In `Application.onCreate()` (BEFORE Compose initializes), synchronously increments
+ *    `startup_attempt_count` in a dedicated lightweight SharedPreferences file (`akit_crash_guard_v1`).
+ *    The counter is reset to 0 only after the first Compose frame renders cleanly (`LaunchedEffect`
+ *    after 1500ms). This catches BOTH uncaught Kotlin/Java exceptions AND native/RenderThread/ANR
+ *    startup crashes where `UncaughtExceptionHandler` never fires.
+ * 3. If `startup_attempt_count >= 2` (or rapid crash count >= 2), immediately purges all cached
+ *    telemetry/chart history files and non-essential runtime state files while preserving user
+ *    Home Screen Widget configs and UI theme preferences.
  */
 object CrashLoopBreaker {
     private const val TAG = "CrashLoopBreaker"
     private const val GUARD_PREFS = "akit_crash_guard_v1"
+    private const val KEY_STARTUP_ATTEMPT_COUNT = "startup_attempt_count"
     private const val KEY_RAPID_CRASH_COUNT = "rapid_crash_count"
     private const val KEY_LAST_CRASH_WALL_MS = "last_crash_wall_ms"
     private const val KEY_SELF_HEAL_COUNT = "self_heal_count"
     private const val KEY_LAST_HEAL_SUMMARY = "last_heal_summary"
     private const val LAST_CRASH_FILE_NAME = "last_crash.txt"
+
+    const val TELEMETRY_HISTORY_FILE_NAME = "power_telemetry_history.csv"
+    const val MAX_HISTORY_FILE_BYTES = 64L * 1024L
+    const val CORRUPT_FILE_MAX_BYTES = 150L * 1024L
 
     private const val STARTUP_CRASH_WINDOW_MS = 15_000L
     private const val RAPID_CRASH_RESET_GAP_MS = 5 * 60_000L
@@ -114,6 +135,15 @@ object CrashLoopBreaker {
 
     @Volatile
     private var processStartElapsedMs: Long = SystemClock.elapsedRealtime()
+
+    /**
+     * Call at the very top of `Application.onCreate()` before any other initialization or Compose.
+     * Installs the crash logger and synchronously checks/increments `startup_attempt_count`.
+     */
+    fun onApplicationStart(application: Application): Boolean {
+        install(application)
+        return checkAndRecordStartupAttempt(application.applicationContext)
+    }
 
     fun install(application: Application) {
         if (installed) return
@@ -134,60 +164,117 @@ object CrashLoopBreaker {
     }
 
     /**
-     * Must run at the very start of Application.onCreate() before any repositories or UI
-     * read persisted runtime telemetry/history data.
+     * Synchronously increments `startup_attempt_count` in the lightweight guard prefs file.
+     * If `startup_attempt_count >= 2` (or `rapid_crash_count >= 2`), automatically purges all
+     * cached telemetry/chart history files and non-essential state files while preserving user
+     * widget configs (`akit_transparent_typo_widget_prefs`, Desk Clock prefs, and UI preferences).
      */
-    fun healIfCrashLoopDetected(context: Context): Boolean {
+    fun checkAndRecordStartupAttempt(context: Context): Boolean {
         val app = context.applicationContext
         return runCatching {
             val prefs = app.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
-            val rapidCount = prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0)
+            val prevAttempts = prefs.safeGetInt(KEY_STARTUP_ATTEMPT_COUNT, 0).coerceAtLeast(0)
+            val rapidCount = prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0).coerceAtLeast(0)
             val lastCrashWall = prefs.safeGetLong(KEY_LAST_CRASH_WALL_MS, 0L)
             val now = System.currentTimeMillis()
 
-            // Expire stale rapid crash counters after 5 minutes
-            if (rapidCount > 0 && lastCrashWall > 0L && (now - lastCrashWall) > RAPID_CRASH_RESET_GAP_MS) {
-                prefs.edit().putInt(KEY_RAPID_CRASH_COUNT, 0).apply()
-                return false
+            val effectiveRapidCount = if (rapidCount > 0 && lastCrashWall > 0L && (now - lastCrashWall) > RAPID_CRASH_RESET_GAP_MS) {
+                0
+            } else {
+                rapidCount
             }
 
-            if (rapidCount < CRASH_LOOP_THRESHOLD) return false
+            val nextAttemptCount = prevAttempts + 1
 
-            Log.w(TAG, "Crash loop detected ($rapidCount rapid startup crashes). Purging runtime caches & history.")
-            val healedTargets = purgeRuntimeTelemetryAndCaches(app)
-            val healStamp = formatWallTime(now)
-            val summary = "Self-healed at $healStamp after $rapidCount rapid crashes. Cleared: ${healedTargets.joinToString(", ")}. UI preferences preserved."
+            if (nextAttemptCount >= CRASH_LOOP_THRESHOLD || effectiveRapidCount >= CRASH_LOOP_THRESHOLD) {
+                Log.w(
+                    TAG,
+                    "Startup crash loop detected (startup_attempt_count=$nextAttemptCount, rapid_crash_count=$effectiveRapidCount). Auto-purging telemetry/history caches.",
+                )
+                val healedTargets = purgeRuntimeTelemetryAndCaches(app)
+                val healStamp = formatWallTime(now)
+                val summary = "Auto-recovered at $healStamp (attempt #$nextAttemptCount). Purged: ${healedTargets.joinToString(", ")}. Widget & theme settings preserved."
 
-            prefs.edit()
-                .putInt(KEY_RAPID_CRASH_COUNT, 0)
-                .putInt(KEY_SELF_HEAL_COUNT, prefs.safeGetInt(KEY_SELF_HEAL_COUNT, 0) + 1)
-                .putString(KEY_LAST_HEAL_SUMMARY, summary)
-                .commit()
+                // Reset to 1 for this recovery launch; markLaunchHealthy() resets to 0 after first Compose frame
+                prefs.edit()
+                    .putInt(KEY_STARTUP_ATTEMPT_COUNT, 1)
+                    .putInt(KEY_RAPID_CRASH_COUNT, 0)
+                    .putInt(KEY_SELF_HEAL_COUNT, prefs.safeGetInt(KEY_SELF_HEAL_COUNT, 0) + 1)
+                    .putString(KEY_LAST_HEAL_SUMMARY, summary)
+                    .commit()
 
-            // Prepend self-heal note to last_crash.txt so user sees recovery info in Diagnostics
-            val crashFile = File(app.filesDir, LAST_CRASH_FILE_NAME)
-            val existing = AtomicFileStore.readTextSafely(crashFile).orEmpty()
-            val updatedLog = buildString {
-                appendLine("=== AUTO-RECOVERY PERFORMED ===")
-                appendLine(summary)
-                appendLine()
-                if (existing.isNotBlank()) append(existing)
+                // Prepend self-heal note to last_crash.txt so user sees recovery info in Settings -> Diagnostics
+                val crashFile = File(app.filesDir, LAST_CRASH_FILE_NAME)
+                val existing = AtomicFileStore.readTextSafely(crashFile, maxBytes = 128L * 1024L, deleteIfCorrupt = false).orEmpty()
+                val updatedLog = buildString {
+                    appendLine("=== AUTO-RECOVERY PERFORMED ===")
+                    appendLine(summary)
+                    appendLine()
+                    if (existing.isNotBlank()) append(existing.take(24_000))
+                }
+                AtomicFileStore.writeTextAtomically(crashFile, updatedLog)
+                true
+            } else {
+                // Synchronously commit the incremented startup_attempt_count BEFORE Compose initializes
+                prefs.edit()
+                    .putInt(KEY_STARTUP_ATTEMPT_COUNT, nextAttemptCount)
+                    .putInt(KEY_RAPID_CRASH_COUNT, effectiveRapidCount)
+                    .commit()
+                false
             }
-            AtomicFileStore.writeTextAtomically(crashFile, updatedLog)
-            true
         }.onFailure { err ->
-            Log.w(TAG, "Self-heal check failed cleanly: ${err.message}")
+            Log.w(TAG, "Startup guard check failed cleanly: ${err.message}")
         }.getOrDefault(false)
     }
 
     /**
-     * Call once the app has stayed alive cleanly past startup to clear any single-crash counter.
+     * Kept for source compatibility; delegates to [checkAndRecordStartupAttempt].
+     */
+    fun healIfCrashLoopDetected(context: Context): Boolean = checkAndRecordStartupAttempt(context)
+
+    /**
+     * Runs off the main thread (`Dispatchers.IO`) after the first Compose frame renders cleanly
+     * (1500ms) to reset `startup_attempt_count` and `rapid_crash_count` back to 0.
      */
     fun markLaunchHealthy(context: Context) {
         runCatching {
             val prefs = context.applicationContext.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
-            if (prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0) != 0) {
-                prefs.edit().putInt(KEY_RAPID_CRASH_COUNT, 0).apply()
+            if (prefs.safeGetInt(KEY_STARTUP_ATTEMPT_COUNT, 0) != 0 ||
+                prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0) != 0
+            ) {
+                prefs.edit()
+                    .putInt(KEY_STARTUP_ATTEMPT_COUNT, 0)
+                    .putInt(KEY_RAPID_CRASH_COUNT, 0)
+                    .apply()
+            }
+        }
+    }
+
+    /**
+     * Lightweight off-main-thread hygiene check: silently deletes any persisted telemetry/history
+     * file that grew past 150 KB before repositories parse it.
+     */
+    fun purgeOversizedHistoryFilesIfNeeded(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            AtomicFileStore.deleteIfOversized(
+                File(app.filesDir, TELEMETRY_HISTORY_FILE_NAME),
+                maxBytes = CORRUPT_FILE_MAX_BYTES,
+            )
+            AtomicFileStore.deleteIfOversized(
+                File(app.filesDir, "$TELEMETRY_HISTORY_FILE_NAME.tmp"),
+                maxBytes = CORRUPT_FILE_MAX_BYTES,
+            )
+            val dsDir = File(app.filesDir, "datastore")
+            if (dsDir.exists() && dsDir.isDirectory) {
+                AtomicFileStore.deleteIfOversized(
+                    File(dsDir, "akit_power_suite_prefs.preferences_pb"),
+                    maxBytes = CORRUPT_FILE_MAX_BYTES,
+                )
+                AtomicFileStore.deleteIfOversized(
+                    File(dsDir, "akit_snapclean_local_store.preferences_pb"),
+                    maxBytes = CORRUPT_FILE_MAX_BYTES,
+                )
             }
         }
     }
@@ -209,6 +296,7 @@ object CrashLoopBreaker {
             File(app.filesDir, LAST_CRASH_FILE_NAME).delete()
             app.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
                 .edit()
+                .putInt(KEY_STARTUP_ATTEMPT_COUNT, 0)
                 .putInt(KEY_RAPID_CRASH_COUNT, 0)
                 .remove(KEY_LAST_HEAL_SUMMARY)
                 .apply()
@@ -251,16 +339,40 @@ object CrashLoopBreaker {
     private fun purgeRuntimeTelemetryAndCaches(app: Context): List<String> {
         val cleared = mutableListOf<String>()
 
-        // 1. Clear battery health telemetry SharedPreferences (both current & legacy names)
+        // 1. Delete telemetry/chart history files & leftover .tmp files in filesDir
+        runCatching {
+            val historyFile = File(app.filesDir, TELEMETRY_HISTORY_FILE_NAME)
+            val historyTmp = File(app.filesDir, "$TELEMETRY_HISTORY_FILE_NAME.tmp")
+            if (historyFile.exists() && historyFile.delete()) {
+                cleared.add("telemetry_history")
+            }
+            if (historyTmp.exists()) {
+                historyTmp.delete()
+            }
+            app.filesDir?.listFiles()?.forEach { f ->
+                val name = f.name
+                val isNonEssentialHistory = f.isFile && (
+                    name.endsWith(".tmp") ||
+                        name.endsWith(".csv") ||
+                        (name.endsWith(".json") && name != LAST_CRASH_FILE_NAME) ||
+                        (name != LAST_CRASH_FILE_NAME && f.length() > CORRUPT_FILE_MAX_BYTES)
+                    )
+                if (isNonEssentialHistory && f.delete()) {
+                    cleared.add(name)
+                }
+            }
+        }
+
+        // 2. Clear battery health telemetry SharedPreferences (preserving widget prefs & UI style prefs)
         runCatching {
             app.getSharedPreferences("akit_battery_health_prefs", Context.MODE_PRIVATE).edit().clear().commit()
             app.getSharedPreferences("akit_battery_health_v1", Context.MODE_PRIVATE).edit().clear().commit()
             cleared.add("battery_health_cache")
         }
 
-        // 2. Delete corrupted runtime DataStore files for Power telemetry & SnapClean queue
-        //    while explicitly preserving `akit_local_preferences.preferences_pb` (UI/theme prefs)
-        //    and `akit_desk_clock_prefs.preferences_pb`.
+        // 3. Delete corrupted/bloated runtime DataStore files for Power telemetry & SnapClean queue
+        //    while explicitly preserving `akit_local_preferences.preferences_pb` (UI/theme prefs),
+        //    `akit_desk_clock_prefs.preferences_pb`, and `akit_transparent_typo_widget_prefs`.
         runCatching {
             val dsDir = File(app.filesDir, "datastore")
             if (dsDir.exists() && dsDir.isDirectory) {
@@ -276,7 +388,7 @@ object CrashLoopBreaker {
             }
         }
 
-        // 3. Purge app cache directory
+        // 4. Purge app cache directory
         runCatching {
             app.cacheDir?.listFiles()?.forEach { child ->
                 runCatching { child.deleteRecursively() }
@@ -284,7 +396,7 @@ object CrashLoopBreaker {
             cleared.add("app_cache")
         }
 
-        return cleared.ifEmpty { listOf("runtime_state") }
+        return cleared.distinct().ifEmpty { listOf("runtime_state") }
     }
 
     private fun formatWallTime(wallMs: Long): String {

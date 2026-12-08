@@ -11,12 +11,18 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.AtomicFileStore
+import com.example.core.CrashLoopBreaker
 import com.example.core.safeFinite
 import com.example.core.safeGet
 import com.example.core.safeGetOrNull
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val Context.powerSuiteDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "akit_power_suite_prefs",
@@ -72,16 +78,73 @@ class PowerPreferencesStore(private val context: Context) {
         .catch { emit(emptyPreferences()) }
         .map { p -> runCatching { decodeSettings(p) }.getOrDefault(PowerSettings()) }
         .catch { emit(PowerSettings()) }
+        .flowOn(Dispatchers.IO)
 
     val sessionHistoryFlow: Flow<List<ChargingSessionRecord>> = context.powerSuiteDataStore.data
         .catch { emit(emptyPreferences()) }
         .map { p -> runCatching { decodeSessions(p.safeGet(Keys.SESSION_HISTORY_RAW, "")) }.getOrDefault(emptyList()) }
         .catch { emit(emptyList()) }
+        .flowOn(Dispatchers.IO)
 
     val bracketStatsFlow: Flow<List<LevelBracketStat>> = context.powerSuiteDataStore.data
         .catch { emit(emptyPreferences()) }
         .map { p -> runCatching { decodeBrackets(p.safeGet(Keys.BRACKET_STATS_RAW, "")) }.getOrDefault(defaultBracketStats()) }
         .catch { emit(defaultBracketStats()) }
+        .flowOn(Dispatchers.IO)
+
+    private fun telemetryHistoryFile(): File =
+        File(context.applicationContext.filesDir, CrashLoopBreaker.TELEMETRY_HISTORY_FILE_NAME)
+
+    /**
+     * Loads persisted ring-buffer telemetry samples exclusively on [Dispatchers.IO].
+     * If the file exceeds 150 KB or throws any parsing exception, deletes ONLY the corrupted
+     * history file and returns an empty list cleanly without crashing.
+     */
+    suspend fun loadTelemetryHistorySafely(): List<TelemetrySample> = withContext(Dispatchers.IO) {
+        val file = telemetryHistoryFile()
+        runCatching {
+            if (!file.exists() || !file.isFile) return@withContext emptyList()
+            if (file.length() > CrashLoopBreaker.CORRUPT_FILE_MAX_BYTES) {
+                runCatching { file.delete() }
+                return@withContext emptyList()
+            }
+            val raw = AtomicFileStore.readTextSafely(
+                target = file,
+                maxBytes = CrashLoopBreaker.CORRUPT_FILE_MAX_BYTES,
+                deleteIfCorrupt = true,
+            ) ?: return@withContext emptyList()
+
+            val parsed = decodeTelemetrySamples(raw)
+            if (parsed.isEmpty() && raw.isNotBlank()) {
+                runCatching { file.delete() }
+            }
+            parsed
+        }.getOrElse {
+            runCatching { file.delete() }
+            emptyList()
+        }
+    }
+
+    /**
+     * Atomically saves a strictly capped ring-buffer of telemetry samples (max 250 samples AND
+     * <= 64 KB on disk) via sibling `.tmp` + fsync + rename on [Dispatchers.IO].
+     */
+    suspend fun saveTelemetryHistoryAtomically(samples: List<TelemetrySample>) = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleaned = sanitizeTelemetrySamples(samples, maxSamples = MAX_RING_BUFFER_SAMPLES)
+            val encoded = encodeTelemetrySamplesWithinByteCap(cleaned, CrashLoopBreaker.MAX_HISTORY_FILE_BYTES.toInt())
+            AtomicFileStore.writeTextAtomically(telemetryHistoryFile(), encoded)
+        }
+    }
+
+    suspend fun clearTelemetryHistory() = withContext(Dispatchers.IO) {
+        runCatching {
+            val f = telemetryHistoryFile()
+            if (f.exists()) f.delete()
+            val tmp = File(f.parentFile, "${f.name}.tmp")
+            if (tmp.exists()) tmp.delete()
+        }
+    }
 
     suspend fun updateSettings(transform: (PowerSettings) -> PowerSettings) {
         runCatching {
@@ -203,7 +266,63 @@ class PowerPreferencesStore(private val context: Context) {
         }
     }
 
+    private fun encodeTelemetrySamplesWithinByteCap(
+        samples: List<TelemetrySample>,
+        maxBytes: Int,
+    ): String {
+        if (samples.isEmpty()) return ""
+        val trimmed = samples.takeLast(MAX_RING_BUFFER_SAMPLES)
+        val lines = ArrayList<String>(trimmed.size)
+        var totalBytes = 0
+        // Iterate from newest to oldest so oldest samples are trimmed first if approaching 64 KB
+        for (i in trimmed.lastIndex downTo 0) {
+            val s = trimmed[i]
+            val line = listOf(
+                s.timestampMs.coerceAtLeast(0L),
+                s.watts.safeFinite(0f).coerceIn(0f, 300f),
+                s.tempCelsius.safeFinite(25f).coerceIn(-30f, 95f),
+                s.levelPercent.coerceIn(0, 100),
+                s.currentMa.coerceIn(-50_000, 50_000),
+                s.voltageMv.coerceIn(0, 20_000),
+                s.healthPercent.coerceIn(0, 100),
+                s.estimatedCapacityMah.coerceIn(0, 30_000),
+            ).joinToString(",")
+            val lineBytes = line.length + 1
+            if (totalBytes + lineBytes > maxBytes) break
+            lines.add(line)
+            totalBytes += lineBytes
+        }
+        lines.reverse()
+        return lines.joinToString("\n")
+    }
+
+    private fun decodeTelemetrySamples(raw: String): List<TelemetrySample> {
+        if (raw.isBlank() || raw.length > MAX_RAW_PAYLOAD_CHARS) return emptyList()
+        val parsed = raw.lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val p = line.split(",")
+                if (p.size < 8) return@mapNotNull null
+                runCatching {
+                    val sample = TelemetrySample(
+                        timestampMs = p[0].toLong(),
+                        watts = p[1].toFloat(),
+                        tempCelsius = p[2].toFloat(),
+                        levelPercent = p[3].toInt(),
+                        currentMa = p[4].toInt(),
+                        voltageMv = p[5].toInt(),
+                        healthPercent = p[6].toInt(),
+                        estimatedCapacityMah = p[7].toInt(),
+                    )
+                    if (sample.isPhysicallyValid()) sample else null
+                }.getOrNull()
+            }
+            .toList()
+        return sanitizeTelemetrySamples(parsed, maxSamples = MAX_RING_BUFFER_SAMPLES)
+    }
+
     private val MAX_SESSIONS get() = 15
+    private val MAX_RING_BUFFER_SAMPLES get() = 250
     private val MAX_RAW_PAYLOAD_CHARS get() = 65_536
 
     companion object {

@@ -15,8 +15,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.safeGet
 import com.example.core.safeGetOrNull
 import com.example.core.safeGetString
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -459,6 +461,7 @@ class ThemePreferencesRepository(private val context: Context) {
         .catch { emit(emptyPreferences()) }
         .map { prefs -> decodePreferences(prefs) }
         .catch { emit(readCachedInitialPreferences()) }
+        .flowOn(Dispatchers.IO)
 
     private fun decodePreferences(prefs: Preferences): AppPreferences {
         return runCatching {

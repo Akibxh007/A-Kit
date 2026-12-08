@@ -153,3 +153,44 @@ fun defaultBracketStats(): List<LevelBracketStat> = listOf(
     LevelBracketStat("b2", "50-80%", 51, 80, 0f, 0f, 0),
     LevelBracketStat("b3", "80-100%", 81, 100, 0f, 0f, 0),
 )
+
+/**
+ * Validates that every numeric field of a [TelemetrySample] is finite and within sane physical
+ * battery telemetry bounds so corrupted readings never reach Compose Canvas charts.
+ */
+fun TelemetrySample.isPhysicallyValid(): Boolean =
+    timestampMs >= 0L &&
+        watts.isFinite() && watts in 0f..300f &&
+        tempCelsius.isFinite() && tempCelsius in -30f..95f &&
+        levelPercent in 0..100 &&
+        currentMa in -50_000..50_000 &&
+        voltageMv in 0..20_000 &&
+        healthPercent in 0..100 &&
+        estimatedCapacityMah in 0..30_000
+
+/**
+ * Filters out any sample containing NaN, Infinity, or out-of-range physical values and caps
+ * the resulting list to [maxSamples] most recent points.
+ */
+fun sanitizeTelemetrySamples(
+    samples: List<TelemetrySample>,
+    maxSamples: Int = 250,
+): List<TelemetrySample> {
+    if (samples.isEmpty()) return emptyList()
+    val safeMax = maxSamples.coerceAtLeast(1)
+    val cleaned = samples.filter { it.isPhysicallyValid() }
+    return if (cleaned.size > safeMax) cleaned.takeLast(safeMax) else cleaned
+}
+
+fun sanitizeLevelBrackets(brackets: List<LevelBracketStat>): List<LevelBracketStat> {
+    if (brackets.isEmpty()) return defaultBracketStats()
+    return brackets.map { b ->
+        val avg = if (b.avgWatts.isFinite() && b.avgWatts in 0f..300f) b.avgWatts else 0f
+        val peak = if (b.peakWatts.isFinite() && b.peakWatts in 0f..300f) b.peakWatts else 0f
+        b.copy(
+            avgWatts = avg,
+            peakWatts = peak,
+            sampleCount = b.sampleCount.coerceAtLeast(0),
+        )
+    }
+}

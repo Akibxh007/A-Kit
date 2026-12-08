@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import com.example.core.safeFinite
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.theme.MonoLabelStyle
 import java.text.SimpleDateFormat
@@ -66,16 +68,15 @@ fun ChargingPowerByLevelCard(
     currentWatts: Float,
     modifier: Modifier = Modifier,
 ) {
-    val safeCurrentWatts = if (currentWatts.isFinite()) currentWatts.coerceAtLeast(0f) else 0f
-    val maxBracketWatt = brackets.maxOfOrNull {
-        val avg = if (it.avgWatts.isFinite()) it.avgWatts else 0f
-        val peak = if (it.peakWatts.isFinite()) it.peakWatts else 0f
-        max(avg, peak)
+    val cleanBrackets = remember(brackets) { sanitizeLevelBrackets(brackets) }
+    val safeCurrentWatts = currentWatts.safeFinite(0f).coerceIn(0f, 300f)
+    val maxBracketWatt = cleanBrackets.maxOfOrNull {
+        max(it.avgWatts.safeFinite(0f), it.peakWatts.safeFinite(0f))
     } ?: 0f
     val maxWattScale = max(
         10f,
         max(maxBracketWatt, safeCurrentWatts) * 1.18f,
-    ).coerceAtLeast(10f)
+    ).safeFinite(10f).coerceAtLeast(0.001f)
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
@@ -132,7 +133,7 @@ fun ChargingPowerByLevelCard(
             }
 
             // Animated bar fractions
-            val animatedFractions = brackets.map { b ->
+            val animatedFractions = cleanBrackets.map { b ->
                 val rawDisplay = if (b.sampleCount > 0) {
                     b.avgWatts
                 } else if (currentLevelPercent in b.minPercent..b.maxPercent) {
@@ -140,8 +141,8 @@ fun ChargingPowerByLevelCard(
                 } else {
                     0f
                 }
-                val displayWatts = if (rawDisplay.isFinite()) rawDisplay.coerceAtLeast(0f) else 0f
-                val targetFrac = (displayWatts / maxWattScale).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+                val displayWatts = rawDisplay.safeFinite(0f).coerceIn(0f, 300f)
+                val targetFrac = (displayWatts / maxWattScale.coerceAtLeast(0.001f)).safeFinite(0f).coerceIn(0f, 1f)
                 animateFloatAsState(
                     targetValue = targetFrac,
                     animationSpec = spring(
@@ -158,10 +159,12 @@ fun ChargingPowerByLevelCard(
                     .height(156.dp),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (size.width <= 0f || size.height <= 0f || cleanBrackets.isEmpty()) return@Canvas
+
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                     val gridSteps = 3
                     for (i in 0..gridSteps) {
-                        val y = size.height * (i.toFloat() / gridSteps)
+                        val y = (size.height * (i.toFloat() / gridSteps)).safeFinite(0f).coerceIn(0f, size.height)
                         drawLine(
                             color = gridColor,
                             start = Offset(0f, y),
@@ -171,46 +174,51 @@ fun ChargingPowerByLevelCard(
                         )
                     }
 
-                    val count = brackets.size.coerceAtLeast(1)
+                    val count = cleanBrackets.size.coerceAtLeast(1)
                     val slotWidth = size.width / count
-                    val barWidth = (slotWidth * 0.44f).coerceAtMost(44.dp.toPx())
-                    val corner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                    val barWidth = (slotWidth * 0.44f).coerceIn(1f, 44.dp.toPx())
+                    val topPad = 6.dp.toPx().coerceAtMost(size.height * 0.25f)
+                    val usableHeight = (size.height - topPad).coerceAtLeast(1f)
+                    val cornerPx = 12.dp.toPx().coerceAtMost(barWidth / 2f)
+                    val corner = CornerRadius(cornerPx, cornerPx)
 
-                    brackets.forEachIndexed { index, bracket ->
+                    cleanBrackets.forEachIndexed { index, bracket ->
                         val centerX = slotWidth * index + slotWidth / 2f
-                        val left = centerX - barWidth / 2f
+                        val left = (centerX - barWidth / 2f).safeFinite(0f)
                         val isActiveBracket = currentLevelPercent in bracket.minPercent..bracket.maxPercent
 
                         // Background capsule track
                         drawRoundRect(
                             color = trackColor.copy(alpha = 0.7f),
-                            topLeft = Offset(left, 6.dp.toPx()),
-                            size = Size(barWidth, size.height - 6.dp.toPx()),
+                            topLeft = Offset(left, topPad),
+                            size = Size(barWidth, usableHeight),
                             cornerRadius = corner,
                         )
 
-                        val barFraction = animatedFractions[index]
+                        val barFraction = animatedFractions.getOrElse(index) { 0f }.safeFinite(0f).coerceIn(0f, 1f)
                         if (barFraction > 0.01f) {
-                            val usableHeight = size.height - 6.dp.toPx()
-                            val barHeight = (usableHeight * barFraction).coerceAtLeast(10.dp.toPx())
-                            val topY = size.height - barHeight
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colors = if (isActiveBracket) {
-                                        listOf(primaryColor, secondaryColor)
-                                    } else {
-                                        listOf(
-                                            primaryColor.copy(alpha = 0.65f),
-                                            primaryColor.copy(alpha = 0.30f),
-                                        )
-                                    },
-                                    startY = topY,
-                                    endY = size.height,
-                                ),
-                                topLeft = Offset(left, topY),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = corner,
-                            )
+                            val minBarPx = 10.dp.toPx().coerceAtMost(usableHeight)
+                            val barHeight = (usableHeight * barFraction).coerceIn(minBarPx, usableHeight)
+                            val topY = (size.height - barHeight).coerceIn(0f, size.height - 1f)
+                            if (topY.isFinite() && barHeight.isFinite() && topY < size.height) {
+                                drawRoundRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = if (isActiveBracket) {
+                                            listOf(primaryColor, secondaryColor)
+                                        } else {
+                                            listOf(
+                                                primaryColor.copy(alpha = 0.65f),
+                                                primaryColor.copy(alpha = 0.30f),
+                                            )
+                                        },
+                                        startY = topY,
+                                        endY = size.height,
+                                    ),
+                                    topLeft = Offset(left, topY),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = corner,
+                                )
+                            }
                         }
                     }
                 }
@@ -221,12 +229,12 @@ fun ChargingPowerByLevelCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                brackets.forEach { bracket ->
+                cleanBrackets.forEach { bracket ->
                     val isActive = currentLevelPercent in bracket.minPercent..bracket.maxPercent
                     val displayWatts = if (bracket.sampleCount > 0) {
-                        bracket.avgWatts
+                        bracket.avgWatts.safeFinite(0f)
                     } else if (isActive) {
-                        currentWatts
+                        safeCurrentWatts
                     } else {
                         0f
                     }
@@ -283,29 +291,34 @@ fun LiveThermalSpeedChartCard(
     val tempColor = MaterialTheme.colorScheme.tertiary
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
-    val latestSample = samples.lastOrNull()
-    val maxTempC = samples.maxOfOrNull { it.tempCelsius } ?: 0f
+    val cleanedSamples = remember(samples) {
+        sanitizeTelemetrySamples(samples, maxSamples = 250)
+    }
+    val safePeakWatts = peakWatts.safeFinite(0f).coerceIn(0f, 300f)
+
+    val latestSample = cleanedSamples.lastOrNull()
+    val maxTempC = cleanedSamples.maxOfOrNull { it.tempCelsius }?.safeFinite(0f) ?: 0f
 
     // Exponential Moving Average (EMA) smoothing + clean downsampled rolling window (max 48 pts)
-    val smoothedWatts = androidx.compose.runtime.remember(samples) {
+    val smoothedWatts = remember(cleanedSamples) {
         smoothAndWindowSeries(
-            raw = samples.map { it.watts },
+            raw = cleanedSamples.map { it.watts },
             maxPoints = 48,
             emaAlpha = 0.28f,
         )
     }
-    val smoothedTempsC = androidx.compose.runtime.remember(samples) {
+    val smoothedTempsC = remember(cleanedSamples) {
         smoothAndWindowSeries(
-            raw = samples.map { it.tempCelsius },
+            raw = cleanedSamples.map { it.tempCelsius },
             maxPoints = 48,
             emaAlpha = 0.24f,
         )
     }
 
-    val maxWattsInWindow = smoothedWatts.maxOrNull() ?: (latestSample?.watts ?: 0f)
-    val minWattsInWindow = smoothedWatts.minOrNull() ?: (latestSample?.watts ?: 0f)
-    val maxTempInWindow = smoothedTempsC.maxOrNull() ?: (latestSample?.tempCelsius ?: 0f)
-    val minTempInWindow = smoothedTempsC.minOrNull() ?: (latestSample?.tempCelsius ?: 0f)
+    val maxWattsInWindow = (smoothedWatts.maxOrNull() ?: (latestSample?.watts ?: 0f)).safeFinite(0f)
+    val minWattsInWindow = (smoothedWatts.minOrNull() ?: (latestSample?.watts ?: 0f)).safeFinite(0f)
+    val maxTempInWindow = (smoothedTempsC.maxOrNull() ?: (latestSample?.tempCelsius ?: 0f)).safeFinite(0f)
+    val minTempInWindow = (smoothedTempsC.minOrNull() ?: (latestSample?.tempCelsius ?: 0f)).safeFinite(0f)
 
     LiquidGlassCard(
         modifier = modifier
@@ -365,13 +378,13 @@ fun LiveThermalSpeedChartCard(
                     label = String.format(
                         Locale.US,
                         "Power: %.1fW (Peak %.1fW)",
-                        latestSample?.watts ?: 0f,
-                        peakWatts,
+                        (latestSample?.watts ?: 0f).safeFinite(0f),
+                        safePeakWatts,
                     ),
                 )
                 ChartLegendChip(
                     color = tempColor,
-                    label = "Temp: ${tempUnit.format(latestSample?.tempCelsius ?: 0f)}",
+                    label = "Temp: ${tempUnit.format((latestSample?.tempCelsius ?: 0f).safeFinite(0f))}",
                 )
             }
 
@@ -391,7 +404,7 @@ fun LiveThermalSpeedChartCard(
                 ) {
                     val w = size.width
                     val h = size.height
-                    if (w <= 4f || h <= 4f) return@Canvas
+                    if (w <= 0f || h <= 0f || !w.isFinite() || !h.isFinite()) return@Canvas
 
                     val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                     listOf(0f, h * 0.5f, h).forEach { y ->
@@ -404,50 +417,43 @@ fun LiveThermalSpeedChartCard(
                         )
                     }
 
-                    if (smoothedWatts.size < 2) {
-                        val midY = h * 0.55f
-                        drawLine(
-                            color = wattsColor.copy(alpha = 0.45f),
-                            start = Offset(0f, midY),
-                            end = Offset(w, midY),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                        drawCircle(
-                            color = wattsColor.copy(alpha = 0.25f),
-                            radius = 7.dp.toPx(),
-                            center = Offset(w, midY),
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = 3.dp.toPx(),
-                            center = Offset(w, midY),
-                        )
-                        return@Canvas
+                    // Only draw chart curves when >= 2 sanitized samples exist
+                    val seriesCount = minOf(smoothedWatts.size, smoothedTempsC.size)
+                    if (cleanedSamples.size < 2 || seriesCount < 2) return@Canvas
+
+                    val padY = (h * 0.10f).coerceAtMost(h * 0.25f)
+                    val usableH = (h - padY * 2f).coerceAtLeast(1f)
+
+                    val wattsSlice = smoothedWatts.takeLast(seriesCount)
+                    val tempsSlice = smoothedTempsC.takeLast(seriesCount)
+
+                    val wMin = (wattsSlice.minOrNull() ?: 0f).safeFinite(0f).coerceAtLeast(0f)
+                    val wMax = max(wMin + 2.5f, (wattsSlice.maxOrNull() ?: 5f).safeFinite(5f) * 1.15f)
+                    val wSpan = (wMax - wMin).safeFinite(0f).coerceAtLeast(0.001f)
+
+                    val tMin = (tempsSlice.minOrNull() ?: 25f).safeFinite(25f) - 2.5f
+                    val tMax = max(tMin + 6f, (tempsSlice.maxOrNull() ?: 35f).safeFinite(35f) + 2.5f)
+                    val tSpan = (tMax - tMin).safeFinite(0f).coerceAtLeast(0.001f)
+
+                    val stepX = w / (seriesCount - 1).coerceAtLeast(1)
+
+                    val wattPoints = wattsSlice.mapIndexedNotNull { idx, value ->
+                        if (!value.isFinite()) return@mapIndexedNotNull null
+                        val normY = ((value - wMin) / wSpan).safeFinite(0f).coerceIn(0f, 1f)
+                        val px = (idx * stepX).safeFinite(0f).coerceIn(0f, w)
+                        val py = ((h - padY) - (normY * usableH)).safeFinite(h * 0.5f).coerceIn(0f, h)
+                        Offset(px, py)
                     }
 
-                    val padY = h * 0.10f
-                    val usableH = (h - padY * 2f).coerceAtLeast(6f)
-
-                    val wMin = (smoothedWatts.minOrNull() ?: 0f).coerceAtLeast(0f)
-                    val wMax = max(wMin + 2.5f, (smoothedWatts.maxOrNull() ?: 5f) * 1.15f)
-                    val wSpan = max(0.5f, wMax - wMin)
-
-                    val tMin = (smoothedTempsC.minOrNull() ?: 25f) - 2.5f
-                    val tMax = max(tMin + 6f, (smoothedTempsC.maxOrNull() ?: 35f) + 2.5f)
-                    val tSpan = max(1f, tMax - tMin)
-
-                    val stepX = w / (smoothedWatts.size - 1).coerceAtLeast(1)
-
-                    val wattPoints = smoothedWatts.mapIndexed { idx, value ->
-                        val normY = ((value - wMin) / wSpan).coerceIn(0f, 1f)
-                        Offset(idx * stepX, (h - padY) - (normY * usableH))
+                    val tempPoints = tempsSlice.mapIndexedNotNull { idx, tempVal ->
+                        if (!tempVal.isFinite()) return@mapIndexedNotNull null
+                        val normY = ((tempVal - tMin) / tSpan).safeFinite(0f).coerceIn(0f, 1f)
+                        val px = (idx * stepX).safeFinite(0f).coerceIn(0f, w)
+                        val py = ((h - padY) - (normY * usableH)).safeFinite(h * 0.5f).coerceIn(0f, h)
+                        Offset(px, py)
                     }
 
-                    val tempPoints = smoothedTempsC.mapIndexed { idx, tempVal ->
-                        val normY = ((tempVal - tMin) / tSpan).coerceIn(0f, 1f)
-                        Offset(idx * stepX, (h - padY) - (normY * usableH))
-                    }
+                    if (wattPoints.size < 2 || tempPoints.size < 2) return@Canvas
 
                     val wattLinePath = buildSmoothPath(wattPoints)
                     val wattAreaPath = Path().apply {
@@ -757,12 +763,13 @@ private fun smoothAndWindowSeries(
 
 private fun buildSmoothPath(points: List<Offset>): Path {
     val path = Path()
-    if (points.isEmpty()) return path
-    path.moveTo(points.first().x, points.first().y)
-    for (i in 1 until points.size) {
-        val prev = points[i - 1]
-        val curr = points[i]
-        val midX = (prev.x + curr.x) / 2f
+    val safePoints = points.filter { it.x.isFinite() && it.y.isFinite() }
+    if (safePoints.size < 2) return path
+    path.moveTo(safePoints.first().x, safePoints.first().y)
+    for (i in 1 until safePoints.size) {
+        val prev = safePoints[i - 1]
+        val curr = safePoints[i]
+        val midX = ((prev.x + curr.x) / 2f).safeFinite(curr.x)
         path.cubicTo(
             midX,
             prev.y,
