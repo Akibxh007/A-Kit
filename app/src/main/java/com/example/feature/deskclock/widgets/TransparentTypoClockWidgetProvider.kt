@@ -1,6 +1,5 @@
 package com.example.feature.deskclock.widgets
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -15,21 +14,16 @@ import com.example.R
 import com.example.feature.deskclock.DeskClockActivity
 import com.example.feature.deskclock.DeskClockRepository
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
  * Xiaomi-Style Transparent Typographic Clock Home Screen Widget (`4×2` Resizable).
  *
- * - 100% transparent background floating cleanly over any wallpaper.
- * - Top Row: Offline time-of-day greeting + subtle tappable Settings Gear (`⚙`).
- * - Middle Hero Row: Massive ultra-bold `HHmm` (no colon, 4 Canvas Bitmap styles) + stacked
- *   3-letter uppercase weekday (`TUE`) and live-ticking native `TextClock` seconds (`01`–`59`)
- *   with crisp underline bar.
- * - Bottom Row: Bold stylized `MM/dd` date (3 Canvas Bitmap styles) + year (`2026.`) + live
- *   offline battery % & temperature (`87% · 32°C`).
- * - On-Widget Inline Customization: Tapping `⚙` toggles a compact 4-button vertical floating
- *   toolbar (`time style`, `COLOR`, `date style`, `color`) persisted per `appWidgetId`.
+ * - **100% Native Android `TextClock`** for `HH`, `mm`, `EEE`, `ss`, `MM/dd`, and `yyyy.` — zero
+ *   static Bitmaps and zero minute freezing on any Android version or launcher.
+ * - **100% Transparent Background** in a tight left-aligned compact poster block (no tablet gaps).
+ * - **On-Widget Inline Customization:** Tapping `⚙` toggles a compact 4-button vertical toolbar
+ *   (`time style`, `COLOR`, `date style`, `color`) persisted per `appWidgetId`.
  */
 class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
 
@@ -39,7 +33,6 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         updateWidgets(context, appWidgetManager, appWidgetIds)
-        scheduleNextMinuteTick(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -89,13 +82,15 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
                 refreshSingle(context, appWidgetId)
             }
 
-            ACTION_MINUTE_TICK,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_USER_PRESENT,
+            Intent.ACTION_POWER_CONNECTED,
+            Intent.ACTION_POWER_DISCONNECTED,
+            Intent.ACTION_BATTERY_CHANGED,
             -> {
                 refreshAll(context)
-                scheduleNextMinuteTick(context)
             }
         }
     }
@@ -105,18 +100,39 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
         appWidgetIds.forEach { TransparentTypoWidgetPrefs.deleteWidgetConfig(context, it) }
     }
 
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        cancelMinuteTick(context)
-    }
-
     companion object {
         const val ACTION_TOGGLE_TOOLBAR = "com.aistudio.akit.action.TYPO_WIDGET_TOGGLE_TOOLBAR"
         const val ACTION_CYCLE_TIME_STYLE = "com.aistudio.akit.action.TYPO_WIDGET_CYCLE_TIME_STYLE"
         const val ACTION_CYCLE_TIME_COLOR = "com.aistudio.akit.action.TYPO_WIDGET_CYCLE_TIME_COLOR"
         const val ACTION_CYCLE_DATE_STYLE = "com.aistudio.akit.action.TYPO_WIDGET_CYCLE_DATE_STYLE"
         const val ACTION_CYCLE_ACCENT_COLOR = "com.aistudio.akit.action.TYPO_WIDGET_CYCLE_ACCENT_COLOR"
-        const val ACTION_MINUTE_TICK = "com.aistudio.akit.action.TYPO_WIDGET_MINUTE_TICK"
+
+        private val TIME_STYLE_CONTAINERS = intArrayOf(
+            R.id.typo_time_style_0,
+            R.id.typo_time_style_1,
+            R.id.typo_time_style_2,
+            R.id.typo_time_style_3,
+        )
+
+        private val HOUR_TEXTCLOCK_IDS = intArrayOf(
+            R.id.typo_hh_0,
+            R.id.typo_hh_1,
+            R.id.typo_hh_2,
+            R.id.typo_hh_3,
+        )
+
+        private val MINUTE_TEXTCLOCK_IDS = intArrayOf(
+            R.id.typo_mm_0,
+            R.id.typo_mm_1,
+            R.id.typo_mm_2,
+            R.id.typo_mm_3,
+        )
+
+        private val DATE_STYLE_TEXTCLOCK_IDS = intArrayOf(
+            R.id.typo_date_style_0,
+            R.id.typo_date_style_1,
+            R.id.typo_date_style_2,
+        )
 
         fun refreshAll(context: Context) {
             runCatching {
@@ -143,12 +159,9 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
             appWidgetIds: IntArray,
         ) {
             val use24h = DeskClockRepository.readWidgetUse24Hour(context)
+            val hourFormat = if (use24h) "HH" else "hh"
             val now = ZonedDateTime.now()
-            val hhmm = TransparentTypoWidgetPrefs.formatHHmm(now, use24h)
             val greeting = TransparentTypoWidgetPrefs.greetingForHour(now.hour)
-            val weekday = now.format(DateTimeFormatter.ofPattern("EEE", Locale.US)).uppercase(Locale.US)
-            val dateText = now.format(DateTimeFormatter.ofPattern("MM/dd", Locale.US))
-            val yearText = "${now.year}."
             val batteryLine = readOfflineBatterySummary(context)
 
             val launchIntent = Intent(context, DeskClockActivity::class.java).apply {
@@ -167,44 +180,55 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
                     val primaryArgb = TransparentTypoWidgetPrefs.resolveColorArgb(context, cfg.timeColorIndex)
                     val accentArgb = TransparentTypoWidgetPrefs.resolveColorArgb(context, cfg.accentColorIndex)
 
-                    val timeBitmap = TransparentTypoWidgetPrefs.renderStylizedTimeBitmap(
-                        hhmm = hhmm,
-                        style = cfg.timeStyle,
-                        colorArgb = primaryArgb,
-                    )
-                    val dateBitmap = TransparentTypoWidgetPrefs.renderStylizedDateBitmap(
-                        dateText = dateText,
-                        style = cfg.dateStyle,
-                        colorArgb = accentArgb,
-                    )
-
                     val views = RemoteViews(context.packageName, R.layout.widget_transparent_typo_clock)
 
-                    // Top row: greeting + gear button
+                    // Row 1: Offline Greeting + Tappable Gear Icon
                     views.setTextViewText(R.id.typo_widget_greeting, greeting)
-                    views.setTextColor(R.id.typo_widget_greeting, accentArgb)
-                    views.setInt(R.id.typo_widget_gear, "setColorFilter", accentArgb)
+                    views.setTextColor(R.id.typo_widget_greeting, primaryArgb)
+                    views.setInt(R.id.typo_widget_gear, "setColorFilter", primaryArgb)
                     views.setOnClickPendingIntent(
                         R.id.typo_widget_gear,
                         createWidgetActionPendingIntent(context, widgetId, ACTION_TOGGLE_TOOLBAR, 1),
                     )
 
-                    // Middle Hero row: massive HHmm Bitmap + stacked Weekday / live ticking seconds / underline
-                    views.setImageViewBitmap(R.id.typo_widget_time_bitmap, timeBitmap)
-                    views.setTextViewText(R.id.typo_widget_weekday, weekday)
-                    views.setTextColor(R.id.typo_widget_weekday, accentArgb)
+                    // Row 2 Left: Toggle active native HH + mm TextClock variant & apply colors/formats
+                    TIME_STYLE_CONTAINERS.forEachIndexed { idx, containerId ->
+                        views.setViewVisibility(
+                            containerId,
+                            if (idx == cfg.timeStyle.index) View.VISIBLE else View.GONE,
+                        )
+                    }
+                    HOUR_TEXTCLOCK_IDS.forEach { hhId ->
+                        views.setCharSequence(hhId, "setFormat12Hour", hourFormat)
+                        views.setCharSequence(hhId, "setFormat24Hour", hourFormat)
+                        views.setTextColor(hhId, primaryArgb)
+                    }
+                    MINUTE_TEXTCLOCK_IDS.forEach { mmId ->
+                        views.setTextColor(mmId, primaryArgb)
+                    }
+                    views.setInt(R.id.typo_time_midline_bar, "setBackgroundColor", accentArgb)
+
+                    // Row 2 Right: Native EEE (primary) + Vibrant Live Ticking Seconds & 3.5dp Bar (accent)
+                    views.setTextColor(R.id.typo_widget_weekday, primaryArgb)
                     views.setTextColor(R.id.typo_widget_seconds, accentArgb)
                     views.setInt(R.id.typo_widget_seconds_underline, "setBackgroundColor", accentArgb)
 
-                    // Bottom row: stylized MM/dd + Year + Offline Battery % & Temp
-                    views.setImageViewBitmap(R.id.typo_widget_date_bitmap, dateBitmap)
-                    views.setTextViewText(R.id.typo_widget_year_battery, "$yearText  $batteryLine")
-                    views.setTextColor(R.id.typo_widget_year_battery, accentArgb)
+                    // Row 3: Toggle active native MM/dd TextClock variant + Stacked Native yyyy. & Battery
+                    DATE_STYLE_TEXTCLOCK_IDS.forEachIndexed { idx, dateId ->
+                        views.setViewVisibility(
+                            dateId,
+                            if (idx == cfg.dateStyle.index) View.VISIBLE else View.GONE,
+                        )
+                        views.setTextColor(dateId, primaryArgb)
+                    }
+                    views.setTextColor(R.id.typo_widget_year, primaryArgb)
+                    views.setTextViewText(R.id.typo_widget_battery, batteryLine)
+                    views.setTextColor(R.id.typo_widget_battery, primaryArgb)
 
-                    // Tap digits/hero area to launch Fullscreen Desk Clock
+                    // Tap clock digits to launch Fullscreen Desk Clock
                     views.setOnClickPendingIntent(R.id.typo_widget_clock_tap_area, launchPi)
 
-                    // Inline 4-button vertical customization toolbar (toggled per appWidgetId)
+                    // Inline 4-button vertical customization toolbar (persisted per appWidgetId)
                     views.setViewVisibility(
                         R.id.typo_widget_inline_toolbar,
                         if (cfg.toolbarVisible) View.VISIBLE else View.GONE,
@@ -267,44 +291,6 @@ class TransparentTypoClockWidgetProvider : AppWidgetProvider() {
                 }
                 if (pct >= 0) "$pct%$tempPart" else "--%"
             }.getOrDefault("--%")
-        }
-
-        private fun scheduleNextMinuteTick(context: Context) {
-            runCatching {
-                val manager = AppWidgetManager.getInstance(context) ?: return
-                val ids = manager.getAppWidgetIds(
-                    ComponentName(context, TransparentTypoClockWidgetProvider::class.java),
-                )
-                if (ids.isEmpty()) {
-                    cancelMinuteTick(context)
-                    return
-                }
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-                val pi = buildMinuteTickPendingIntent(context)
-                val nowMs = System.currentTimeMillis()
-                val nextMinuteMs = ((nowMs / 60_000L) + 1L) * 60_000L + 120L
-                // Non-wakeup RTC alarm: zero battery drain while screen sleeps, crisp refresh when awake
-                alarmManager.set(AlarmManager.RTC, nextMinuteMs, pi)
-            }
-        }
-
-        private fun cancelMinuteTick(context: Context) {
-            runCatching {
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-                alarmManager.cancel(buildMinuteTickPendingIntent(context))
-            }
-        }
-
-        private fun buildMinuteTickPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, TransparentTypoClockWidgetProvider::class.java).apply {
-                action = ACTION_MINUTE_TICK
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                4099,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
         }
     }
 }

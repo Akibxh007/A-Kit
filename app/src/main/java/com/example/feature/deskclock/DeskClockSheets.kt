@@ -6,7 +6,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,19 +65,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.AppFontFamily
 import com.example.feature.deskclock.widgets.FlipClockWidgetProvider
 import com.example.feature.deskclock.widgets.MinimalClockWidgetProvider
@@ -841,12 +842,15 @@ fun DeskClockWidgetsOverlay(
                                                     text = d,
                                                     fontWeight = FontWeight.Black,
                                                     fontSize = 32.sp,
-                                                    letterSpacing = (-2).sp,
+                                                    letterSpacing = 1.sp,
                                                     color = digitColor,
-                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                                    style = TextStyle(
+                                                        fontFeatureSettings = "tnum",
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
                                                     modifier = Modifier.graphicsLayer {
-                                                        scaleX = 0.80f
-                                                        scaleY = 1.08f
+                                                        scaleX = 0.84f
+                                                        scaleY = 1.06f
                                                     },
                                                 )
                                                 Box(
@@ -1020,9 +1024,11 @@ fun DeskClockWidgetsOverlay(
 
 /**
  * Interactive preview card for the Xiaomi-style Transparent Typographic Clock Widget (`4×2`).
- * Renders the actual high-DPI Canvas Bitmaps over a realistic soft pastel/sky wallpaper backdrop
- * and provides 4 quick-preview chips (`Time Style`, `Time Color`, `Date Style`, `Accent Color`)
- * plus an interactive inline gear demo!
+ * Mirrors the exact native `TextClock` tight left-aligned compact poster block:
+ * - Row 1: Greeting + Gear icon
+ * - Row 2: Massive bold `HH` + `4.dp` + `mm` (`0.06.em` letterSpacing, `tnum`) + `10.dp` +
+ *   stacked uppercase `EEE`, vibrant live ticking `ss`, and thick `3.5.dp` solid accent underline
+ * - Row 3: Large bold `MM/dd` (`0.04.em`) + `10.dp` + 2-line stacked `yyyy.` & offline battery
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1043,14 +1049,29 @@ private fun TransparentTypoWidgetGalleryCard(
     val appAccentArgb = appAccentColor.toArgb()
     val primaryArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.timeColorIndex, appAccentArgb)
     val accentArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.accentColorIndex, appAccentArgb)
+    val primaryComposeColor = Color(primaryArgb)
     val accentComposeColor = Color(accentArgb)
 
-    val hhmm = TransparentTypoWidgetPrefs.formatHHmm(now, use24Hour)
+    val montserratFont = remember { FontFamily(Font(R.font.montserrat, FontWeight.Bold)) }
+    val condensedFont = remember { FontFamily(Font(R.font.roboto_condensed, FontWeight.Bold)) }
+    val orbitronFont = remember { FontFamily(Font(R.font.orbitron, FontWeight.Bold)) }
+    val stencilFont = remember { FontFamily(Font(R.font.stardos_stencil, FontWeight.Bold)) }
+    val monoFont = remember { FontFamily(Font(R.font.jetbrains_mono, FontWeight.Bold)) }
+
+    val rawHour = if (use24Hour) {
+        now.hour
+    } else {
+        val h12 = now.hour % 12
+        if (h12 == 0) 12 else h12
+    }
+    val hhText = String.format(Locale.US, "%02d", rawHour)
+    val mmText = String.format(Locale.US, "%02d", now.minute)
     val greeting = TransparentTypoWidgetPrefs.greetingForHour(now.hour)
     val weekday = now.format(DateTimeFormatter.ofPattern("EEE", Locale.US)).uppercase(Locale.US)
     val secondsStr = String.format(Locale.US, "%02d", now.second)
     val dateStr = now.format(DateTimeFormatter.ofPattern("MM/dd", Locale.US))
-    val yearBattery = "${now.year}.  $batteryPct% · ${tempC.toInt()}°C"
+    val yearStr = "${now.year}."
+    val batteryStr = "$batteryPct% · ${tempC.toInt()}°C"
 
     // Pick a contrasting soft wallpaper backdrop so White or Dark presets both look razor-sharp
     val useDarkBackdrop = config.timeColorIndex == 2 || config.timeColorIndex == 4 || config.timeColorIndex == 5
@@ -1064,12 +1085,29 @@ private fun TransparentTypoWidgetGalleryCard(
         )
     }
 
-    val timeBitmap = remember(hhmm, config.timeStyle, primaryArgb) {
-        TransparentTypoWidgetPrefs.renderStylizedTimeBitmap(hhmm, config.timeStyle, primaryArgb).asImageBitmap()
+    val timeFont = when (config.timeStyle) {
+        TypoTimeStyle.SOLID_BOLD -> montserratFont
+        TypoTimeStyle.HORIZONTAL_CUT -> montserratFont
+        TypoTimeStyle.TALL_CONDENSED -> condensedFont
+        TypoTimeStyle.GEOMETRIC_DISPLAY -> orbitronFont
     }
-    val dateBitmap = remember(dateStr, config.dateStyle, accentArgb) {
-        TransparentTypoWidgetPrefs.renderStylizedDateBitmap(dateStr, config.dateStyle, accentArgb).asImageBitmap()
+    val timeSize = when (config.timeStyle) {
+        TypoTimeStyle.TALL_CONDENSED -> 58.sp
+        TypoTimeStyle.GEOMETRIC_DISPLAY -> 44.sp
+        else -> 52.sp
     }
+
+    val dateFont = when (config.dateStyle) {
+        TypoDateStyle.CLEAN_BOLD -> montserratFont
+        TypoDateStyle.STENCIL_CUT -> stencilFont
+        TypoDateStyle.GEOMETRIC_MONO -> monoFont
+    }
+    val dateSize = when (config.dateStyle) {
+        TypoDateStyle.STENCIL_CUT -> 30.sp
+        TypoDateStyle.GEOMETRIC_MONO -> 27.sp
+        TypoDateStyle.CLEAN_BOLD -> 29.sp
+    }
+
     var previewToolbarOpen by remember { mutableStateOf(false) }
 
     Surface(
@@ -1095,7 +1133,7 @@ private fun TransparentTypoWidgetGalleryCard(
                         color = OverlayTextPrimary,
                     )
                     Text(
-                        text = "100% transparent • tap ⚙ on home screen to style live",
+                        text = "100% native TextClock • tap ⚙ on home screen to style live",
                         fontSize = 11.5.sp,
                         color = OverlayTextSecondary,
                     )
@@ -1105,7 +1143,7 @@ private fun TransparentTypoWidgetGalleryCard(
                     color = appAccentColor.copy(alpha = 0.16f),
                 ) {
                     Text(
-                        text = "NEW",
+                        text = "LIVE",
                         style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                         color = appAccentColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1113,124 +1151,202 @@ private fun TransparentTypoWidgetGalleryCard(
                 }
             }
 
-            // Realistic wallpaper backdrop showcasing 100% transparent floating typography
+            // Realistic wallpaper backdrop with tight left-aligned compact poster block
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(wallpaperBrush)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Top Row: Greeting + Tappable Gear
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = greeting,
-                            color = accentComposeColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Toggle inline widget toolbar preview",
-                            tint = accentComposeColor.copy(alpha = 0.85f),
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .clickable { previewToolbarOpen = !previewToolbarOpen },
-                        )
-                    }
-
-                    // Middle Hero Row: Massive Stylized HHmm + Stacked Weekday / Live Seconds / Underline
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            bitmap = timeBitmap,
-                            contentDescription = "Typographic clock preview",
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.CenterStart,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(68.dp),
-                        )
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(start = 6.dp),
+                        // Row 1: Greeting + Subtle Gear Icon
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = weekday,
-                                color = accentComposeColor,
+                                text = greeting,
+                                fontFamily = montserratFont,
+                                color = primaryComposeColor,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                letterSpacing = 1.sp,
+                                fontSize = 14.5.sp,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             )
-                            Text(
-                                text = secondsStr,
-                                color = accentComposeColor,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 24.sp,
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            )
-                            Box(
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Toggle inline widget toolbar preview",
+                                tint = primaryComposeColor.copy(alpha = 0.85f),
                                 modifier = Modifier
-                                    .width(30.dp)
-                                    .height(3.dp)
-                                    .background(accentComposeColor),
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .clickable { previewToolbarOpen = !previewToolbarOpen },
                             )
+                        }
+
+                        // Row 2: Massive HH + 4.dp + mm  |  10.dp  |  EEE + Vibrant Seconds + 3.5.dp Bar
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = hhText,
+                                        fontFamily = timeFont,
+                                        color = primaryComposeColor,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = timeSize,
+                                        letterSpacing = 0.06.em,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = TextStyle(
+                                            fontFeatureSettings = "tnum",
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Text(
+                                        text = mmText,
+                                        fontFamily = timeFont,
+                                        color = primaryComposeColor,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = timeSize,
+                                        letterSpacing = 0.06.em,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = TextStyle(
+                                            fontFeatureSettings = "tnum",
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                                if (config.timeStyle == TypoTimeStyle.HORIZONTAL_CUT) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(2.dp)
+                                                .background(accentComposeColor),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = weekday,
+                                    fontFamily = montserratFont,
+                                    color = primaryComposeColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    letterSpacing = 0.04.em,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                )
+                                Text(
+                                    text = secondsStr,
+                                    fontFamily = montserratFont,
+                                    color = accentComposeColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 25.sp,
+                                    style = TextStyle(
+                                        fontFeatureSettings = "tnum",
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(34.dp)
+                                        .height(3.5.dp)
+                                        .background(accentComposeColor),
+                                )
+                            }
+                        }
+
+                        // Row 3: Large Bold MM/dd  |  10.dp  |  Stacked yyyy. & Offline Battery
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp),
+                        ) {
+                            Text(
+                                text = dateStr,
+                                fontFamily = dateFont,
+                                color = primaryComposeColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = dateSize,
+                                letterSpacing = 0.04.em,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = TextStyle(
+                                    fontFeatureSettings = "tnum",
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(
+                                horizontalAlignment = Alignment.Start,
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = yearStr,
+                                    fontFamily = montserratFont,
+                                    color = primaryComposeColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    style = TextStyle(
+                                        fontFeatureSettings = "tnum",
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                Text(
+                                    text = batteryStr,
+                                    fontFamily = montserratFont,
+                                    color = primaryComposeColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    style = TextStyle(
+                                        fontFeatureSettings = "tnum",
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
                         }
                     }
 
-                    // Bottom Row: Stylized Date + Year & Live Battery/Temp
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Image(
-                            bitmap = dateBitmap,
-                            contentDescription = "Stylized date preview",
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.CenterStart,
+                    // Inline 4-button vertical customization toolbar tightly right of the compact block
+                    if (previewToolbarOpen) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(
                             modifier = Modifier
-                                .width(84.dp)
-                                .height(24.dp),
-                        )
-                        Text(
-                            text = yearBattery,
-                            color = accentComposeColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                // Interactive preview of the on-widget 4-button inline toolbar when gear is tapped
-                if (previewToolbarOpen) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xDE121720))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                            .padding(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        InlineToolbarPreviewButton("time style", onCycleTimeStyle)
-                        InlineToolbarPreviewButton("COLOR", onCycleTimeColor)
-                        InlineToolbarPreviewButton("date style", onCycleDateStyle)
-                        InlineToolbarPreviewButton("color", onCycleAccentColor)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xDE121720))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                                .padding(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            InlineToolbarPreviewButton("time style", onCycleTimeStyle)
+                            InlineToolbarPreviewButton("COLOR", onCycleTimeColor)
+                            InlineToolbarPreviewButton("date style", onCycleDateStyle)
+                            InlineToolbarPreviewButton("color", onCycleAccentColor)
+                        }
                     }
                 }
             }
@@ -1248,7 +1364,7 @@ private fun TransparentTypoWidgetGalleryCard(
                 )
                 WidgetQuickChip(
                     label = "Color: ${TransparentTypoWidgetPrefs.colorLabel(config.timeColorIndex)}",
-                    swatchColor = Color(primaryArgb),
+                    swatchColor = primaryComposeColor,
                     onClick = onCycleTimeColor,
                     testTag = "typo_preview_time_color",
                 )

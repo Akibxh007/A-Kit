@@ -105,17 +105,18 @@ private fun FullCardDigitFace(
             fontWeight = FontWeight.Black,
             fontSize = digitFontSize,
             lineHeight = digitFontSize,
-            letterSpacing = (-3).sp,
+            letterSpacing = 1.5.sp,
             color = palette.digitColor,
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center,
             style = TextStyle(
+                fontFeatureSettings = "tnum",
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
             modifier = Modifier.graphicsLayer {
-                scaleX = 0.80f
-                scaleY = 1.08f
+                scaleX = 0.84f
+                scaleY = 1.06f
             },
         )
 

@@ -1033,13 +1033,16 @@ fun DeskClockThemeThumbnail(
                             fontWeight = FontWeight.Black,
                             fontSize = digitSp,
                             lineHeight = digitSp,
-                            letterSpacing = (-2).sp,
+                            letterSpacing = 1.sp,
                             maxLines = 1,
                             softWrap = false,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            style = TextStyle(
+                                fontFeatureSettings = "tnum",
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
                             modifier = Modifier.graphicsLayer {
-                                scaleX = 0.80f
-                                scaleY = 1.08f
+                                scaleX = 0.84f
+                                scaleY = 1.06f
                             },
                         )
                         // Clearly visible contrasting center split line
@@ -1122,13 +1125,16 @@ fun DeskClockThemeThumbnail(
                                 fontWeight = FontWeight.Black,
                                 fontSize = 30.sp,
                                 lineHeight = 30.sp,
-                                letterSpacing = (-2).sp,
+                                letterSpacing = 1.sp,
                                 maxLines = 1,
                                 softWrap = false,
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                style = TextStyle(
+                                    fontFeatureSettings = "tnum",
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
                                 modifier = Modifier.graphicsLayer {
-                                    scaleX = 0.80f
-                                    scaleY = 1.08f
+                                    scaleX = 0.84f
+                                    scaleY = 1.06f
                                 },
                             )
                             Box(
