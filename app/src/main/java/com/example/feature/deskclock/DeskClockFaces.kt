@@ -105,7 +105,7 @@ private fun FullCardDigitFace(
             fontWeight = FontWeight.Black,
             fontSize = digitFontSize,
             lineHeight = digitFontSize,
-            letterSpacing = (-2).sp,
+            letterSpacing = (-3).sp,
             color = palette.digitColor,
             maxLines = 1,
             softWrap = false,
@@ -113,6 +113,10 @@ private fun FullCardDigitFace(
             style = TextStyle(
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
+            modifier = Modifier.graphicsLayer {
+                scaleX = 0.80f
+                scaleY = 1.08f
+            },
         )
 
         if (!badgeBottomStart.isNullOrBlank()) {
@@ -303,31 +307,31 @@ fun FlipDigitCard(
             )
         }
 
-        // Mechanical horizontal center split gap & subtle side hinge ticks
+        // Crisp visible 3.dp center mechanical split line contrasting cleanly against the card
         if (showAxisLine) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp)
+                    .height(3.dp)
                     .align(Alignment.Center)
-                    .background(palette.hingeColor.copy(alpha = if (palette.isLight) 0.78f else 0.94f)),
+                    .background(palette.hingeColor),
             )
             // Left & right inner mechanical hinge ticks
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 2.dp)
-                    .size(width = 4.dp, height = 14.dp)
+                    .size(width = 4.5.dp, height = 16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(palette.hingeTickColor.copy(alpha = 0.85f)),
+                    .background(palette.hingeTickColor.copy(alpha = 0.90f)),
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 2.dp)
-                    .size(width = 4.dp, height = 14.dp)
+                    .size(width = 4.5.dp, height = 16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(palette.hingeTickColor.copy(alpha = 0.85f)),
+                    .background(palette.hingeTickColor.copy(alpha = 0.90f)),
             )
         }
     }
@@ -433,24 +437,24 @@ fun DeskClockPrimaryDisplay(
                 val showSec = prefs.showSeconds
                 if (isWide || compactPreview) {
                     val cardCount = if (showSec) 3 else 2
-                    val hPad = if (compactPreview) 4.dp else 24.dp
-                    val spacing = if (compactPreview) 10.dp else if (showSec) 16.dp else 20.dp
-                    val targetRowW = ((maxWidth - hPad * 2) * if (compactPreview) 0.96f else 0.94f)
+                    val hPad = if (compactPreview) 4.dp else 18.dp
+                    val spacing = if (compactPreview) 8.dp else if (showSec) 12.dp else 16.dp
+                    val targetRowW = ((maxWidth - hPad * 2) * if (compactPreview) 0.97f else 0.96f)
                         .coerceAtLeast(140.dp)
                     val slotW = ((targetRowW - spacing * (cardCount - 1)) / cardCount).coerceAtLeast(64.dp)
                     val maxAllowedH = if (compactPreview) {
-                        min(maxHeight.value * 0.92f, 152f).dp
+                        min(maxHeight.value * 0.94f, 168f).dp
                     } else {
-                        (maxHeight * 0.90f).coerceIn(156.dp, 420.dp)
+                        (maxHeight * 0.94f).coerceIn(168.dp, 460.dp)
                     }
 
-                    // Keep bold balanced proportions while maximizing viewport coverage
-                    val idealH = (slotW.value * if (showSec) 1.06f else 0.92f).dp
+                    // Commanding tall-condensed flip card proportions dominating landscape viewports
+                    val idealH = (slotW.value * if (showSec) 1.14f else 0.96f).dp
                     val cardH = min(idealH.value, maxAllowedH.value).dp
-                    val cardW = min(slotW.value, cardH.value * if (showSec) 1.08f else 1.24f).dp
-                    val digitSp = min(cardH.value * 0.72f, cardW.value * 0.62f)
-                        .coerceIn(if (compactPreview) 40f else 64f, 240f).sp
-                    val radius = (min(cardW.value, cardH.value) * 0.135f)
+                    val cardW = min(slotW.value, cardH.value * if (showSec) 1.04f else 1.22f).dp
+                    val digitSp = min(cardH.value * 0.82f, cardW.value * 0.84f)
+                        .coerceIn(if (compactPreview) 44f else 74f, 290f).sp
+                    val radius = (min(cardW.value, cardH.value) * 0.13f)
                         .coerceIn(if (compactPreview) 14f else 22f, 28f).dp
 
                     Row(
@@ -498,13 +502,12 @@ fun DeskClockPrimaryDisplay(
                         }
                     }
                 } else {
-                    // Portrait fullscreen: 2 colossal stacked cards (HH over MM) filling ~78% of screen height
-                    // Seconds appear cleanly in the bottom-right inner corner of MM so HH/MM stay gigantic
-                    val spacing = 18.dp
-                    val totalCardsH = (maxHeight * 0.88f).coerceAtLeast(240.dp)
-                    val cardH = ((totalCardsH - spacing) / 2f).coerceIn(136.dp, 340.dp)
-                    val cardW = min((maxWidth - 36.dp).value, cardH.value * 1.18f).dp
-                    val digitSp = min(cardH.value * 0.72f, cardW.value * 0.62f).coerceIn(72f, 220f).sp
+                    // Portrait fullscreen: 2 colossal stacked cards (HH over MM) filling ~82% of screen height
+                    val spacing = 14.dp
+                    val totalCardsH = (maxHeight * 0.90f).coerceAtLeast(250.dp)
+                    val cardH = ((totalCardsH - spacing) / 2f).coerceIn(146.dp, 360.dp)
+                    val cardW = min((maxWidth - 28.dp).value, cardH.value * 1.12f).dp
+                    val digitSp = min(cardH.value * 0.82f, cardW.value * 0.84f).coerceIn(82f, 270f).sp
                     val radius = (min(cardW.value, cardH.value) * 0.13f).coerceIn(22f, 28f).dp
 
                     Column(

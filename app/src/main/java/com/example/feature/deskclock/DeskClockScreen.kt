@@ -74,13 +74,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
-
-private enum class HubOverlay {
-    NONE,
-    THEME_FONT,
-    SETTINGS,
-    WIDGETS,
-}
+import java.util.Locale
 
 class DeskClockViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DeskClockRepository(application.applicationContext)
@@ -126,6 +120,7 @@ class DeskClockViewModel(application: Application) : AndroidViewModel(applicatio
 fun DeskClockScreen(
     viewModel: DeskClockViewModel,
     contentPadding: PaddingValues,
+    onOpenOverlay: (DeskClockOverlayType) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -144,8 +139,16 @@ fun DeskClockScreen(
         }
     }
 
+    val rawHour = if (prefs.use24HourFormat) {
+        now.hour
+    } else {
+        val h12 = now.hour % 12
+        if (h12 == 0) 12 else h12
+    }
+    val liveHourText = if (prefs.showLeadingZero) String.format(Locale.US, "%02d", rawHour) else rawHour.toString()
+    val liveMinuteText = String.format(Locale.US, "%02d", now.minute)
+
     var activeMode by rememberSaveable { mutableStateOf(DeskClockMode.CLOCK) }
-    var activeOverlay by remember { mutableStateOf(HubOverlay.NONE) }
     var showCityPicker by remember { mutableStateOf(false) }
 
     fun launchFullscreen(startMode: DeskClockMode = activeMode) {
@@ -300,9 +303,9 @@ fun DeskClockScreen(
                                 )
                                 QuickToolsColumn(
                                     prefs = prefs,
-                                    onThemesClick = { activeOverlay = HubOverlay.THEME_FONT },
-                                    onSettingsClick = { activeOverlay = HubOverlay.SETTINGS },
-                                    onWidgetsClick = { activeOverlay = HubOverlay.WIDGETS },
+                                    onThemesClick = { onOpenOverlay(DeskClockOverlayType.THEME_FONT) },
+                                    onSettingsClick = { onOpenOverlay(DeskClockOverlayType.SETTINGS) },
+                                    onWidgetsClick = { onOpenOverlay(DeskClockOverlayType.WIDGETS) },
                                 )
                             }
                         }
@@ -327,9 +330,9 @@ fun DeskClockScreen(
 
                         QuickToolsRow(
                             prefs = prefs,
-                            onThemesClick = { activeOverlay = HubOverlay.THEME_FONT },
-                            onSettingsClick = { activeOverlay = HubOverlay.SETTINGS },
-                            onWidgetsClick = { activeOverlay = HubOverlay.WIDGETS },
+                            onThemesClick = { onOpenOverlay(DeskClockOverlayType.THEME_FONT) },
+                            onSettingsClick = { onOpenOverlay(DeskClockOverlayType.SETTINGS) },
+                            onWidgetsClick = { onOpenOverlay(DeskClockOverlayType.WIDGETS) },
                         )
                     }
 
@@ -357,7 +360,7 @@ fun DeskClockScreen(
                                     )
                                 }
                                 Surface(
-                                    onClick = { activeOverlay = HubOverlay.THEME_FONT },
+                                    onClick = { onOpenOverlay(DeskClockOverlayType.THEME_FONT) },
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                                 ) {
@@ -380,6 +383,8 @@ fun DeskClockScreen(
                                         selected = prefs.theme == theme,
                                         appAccentColor = appAccent,
                                         fontFamily = clockFont,
+                                        hourText = liveHourText,
+                                        minuteText = liveMinuteText,
                                         largeGridCard = false,
                                         onClick = { viewModel.updatePreferences { it.copy(theme = theme) } },
                                     )
@@ -389,48 +394,6 @@ fun DeskClockScreen(
                     }
                 }
             }
-        }
-
-        // Full-Screen In-Screen Overlays (identical crisp experience to Fullscreen Standby)
-        AnimatedVisibility(
-            visible = activeOverlay == HubOverlay.THEME_FONT,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150)),
-        ) {
-            DeskClockThemeFontOverlay(
-                selectedTheme = prefs.theme,
-                selectedFont = prefs.clockFont,
-                appAccentColor = appAccent,
-                onSelectTheme = { theme -> viewModel.updatePreferences { it.copy(theme = theme) } },
-                onSelectFont = { font -> viewModel.updatePreferences { it.copy(clockFont = font) } },
-                onDismiss = { activeOverlay = HubOverlay.NONE },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = activeOverlay == HubOverlay.SETTINGS,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150)),
-        ) {
-            DeskClockSettingsOverlay(
-                prefs = prefs,
-                appAccentColor = appAccent,
-                onUpdate = viewModel::updatePreferences,
-                onDismiss = { activeOverlay = HubOverlay.NONE },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = activeOverlay == HubOverlay.WIDGETS,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150)),
-        ) {
-            DeskClockWidgetsOverlay(
-                prefs = prefs,
-                appAccentColor = appAccent,
-                onUpdateWidgetDarkStyle = { dark -> viewModel.updatePreferences { it.copy(widgetDarkStyle = dark) } },
-                onDismiss = { activeOverlay = HubOverlay.NONE },
-            )
         }
 
         if (showCityPicker) {
@@ -650,7 +613,7 @@ private fun QuickToolsRow(
         DeskQuickActionTile(
             icon = Icons.Rounded.Widgets,
             title = "Widgets",
-            subtitle = "3 Styles",
+            subtitle = "4 Styles",
             onClick = onWidgetsClick,
             testTag = "desk_clock_open_widgets",
             modifier = Modifier.weight(1f),
@@ -688,7 +651,7 @@ private fun QuickToolsColumn(
         DeskQuickActionTile(
             icon = Icons.Rounded.Widgets,
             title = "Home Widgets",
-            subtitle = "Flip, Minimal & World Clock",
+            subtitle = "Transparent, Flip & World",
             onClick = onWidgetsClick,
             testTag = "desk_clock_open_widgets",
             modifier = Modifier.fillMaxWidth(),

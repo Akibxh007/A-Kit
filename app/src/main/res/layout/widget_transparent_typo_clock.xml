@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/typo_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:padding="6dp">
+
+    <!-- Main 100% Transparent Typographic Clock Layout -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <!-- Top Row: Offline Time-of-Day Greeting + Subtle Tappable Settings Gear -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/typo_widget_greeting"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.03"
+                android:maxLines="1"
+                android:text="Morning"
+                android:textColor="#FF283593"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/typo_widget_gear"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="Customize widget style"
+                android:padding="5dp"
+                android:src="@drawable/ic_widget_gear" />
+        </LinearLayout>
+
+        <!-- Middle Hero Row: Massive Stylized HHmm + Stacked Weekday & Live Ticking Seconds -->
+        <LinearLayout
+            android:id="@+id/typo_widget_clock_tap_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/typo_widget_time_bitmap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:adjustViewBounds="true"
+                android:contentDescription="Current time"
+                android:scaleType="fitStart" />
+
+            <!-- Right stacked column: 3-letter Weekday on top + Live Ticking Seconds + Crisp Underline -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/typo_widget_weekday"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.08"
+                    android:maxLines="1"
+                    android:text="TUE"
+                    android:textColor="#FF283593"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextClock
+                    android:id="@+id/typo_widget_seconds"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:format12Hour="ss"
+                    android:format24Hour="ss"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF283593"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/typo_widget_seconds_underline"
+                    android:layout_width="32dp"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="2dp"
+                    android:background="#FF283593"
+                    android:contentDescription="@null" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bottom Row: Stylized Date (MM/dd) + Year & Offline Live Battery % / Temp -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="2dp"
+            android:paddingEnd="4dp">
+
+            <ImageView
+                android:id="@+id/typo_widget_date_bitmap"
+                android:layout_width="104dp"
+                android:layout_height="28dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="Current date"
+                android:scaleType="fitStart" />
+
+            <TextView
+                android:id="@+id/typo_widget_year_battery"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="2026.  87% · 32°C"
+                android:textColor="#FF283593"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Compact Floating Right-Side Inline 4-Button Customization Toolbar (Hidden Until Gear Tapped) -->
+    <LinearLayout
+        android:id="@+id/typo_widget_inline_toolbar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:background="@drawable/widget_typo_toolbar_bg"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="5dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/typo_btn_time_style"
+            android:layout_width="70dp"
+            android:layout_height="24dp"
+            android:background="@drawable/widget_typo_btn_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="time style"
+            android:textColor="#FFF4F7FA"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/typo_btn_time_color"
+            android:layout_width="70dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/widget_typo_btn_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="COLOR"
+            android:textColor="#FFF4F7FA"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/typo_btn_date_style"
+            android:layout_width="70dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/widget_typo_btn_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="date style"
+            android:textColor="#FFF4F7FA"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/typo_btn_accent_color"
+            android:layout_width="70dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/widget_typo_btn_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="color"
+            android:textColor="#FFF4F7FA"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

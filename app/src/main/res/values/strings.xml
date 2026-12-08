@@ -11,6 +11,7 @@
     <string name="nav_drop">Drop</string>
 
     <!-- Desk Clock Widgets -->
+    <string name="widget_transparent_typo_clock_name">A-Kit Transparent Clock</string>
     <string name="widget_flip_clock_name">A-Kit Flip Clock</string>
     <string name="widget_minimal_clock_name">A-Kit Minimal Clock &amp; Date</string>
     <string name="widget_world_clock_name">A-Kit World Clock</string>

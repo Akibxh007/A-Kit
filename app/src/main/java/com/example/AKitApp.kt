@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -61,8 +62,12 @@ import com.example.data.GaugeStyle
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.design.DesignScreen
+import com.example.feature.deskclock.DeskClockOverlayType
 import com.example.feature.deskclock.DeskClockScreen
+import com.example.feature.deskclock.DeskClockSettingsOverlay
+import com.example.feature.deskclock.DeskClockThemeFontOverlay
 import com.example.feature.deskclock.DeskClockViewModel
+import com.example.feature.deskclock.DeskClockWidgetsOverlay
 import com.example.feature.drop.DropScreen
 import com.example.feature.drop.DropViewModel
 import com.example.feature.power.PowerScreen
@@ -378,10 +383,12 @@ fun AKitApp(
     val dropViewModel: DropViewModel = viewModel(factory = factory)
 
     val preferences by appViewModel.preferences.collectAsStateWithLifecycle()
+    val deskClockPrefs by deskClockViewModel.preferences.collectAsStateWithLifecycle()
     val updateState by appViewModel.updateState.collectAsStateWithLifecycle()
     var currentDestination by rememberSaveable { mutableStateOf(AKitDestination.POWER) }
     var appliedStartupTab by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var deskClockOverlay by remember { mutableStateOf(DeskClockOverlayType.NONE) }
     var showSplashOverlay by rememberSaveable {
         mutableStateOf(incomingDropUrl.isNullOrBlank() && !openPowerTabRequested && !openUpdateDialogRequested)
     }
@@ -545,6 +552,7 @@ fun AKitApp(
                             AKitDestination.CLOCK -> DeskClockScreen(
                                 viewModel = deskClockViewModel,
                                 contentPadding = listContentPadding,
+                                onOpenOverlay = { deskClockOverlay = it },
                             )
                             AKitDestination.DESIGN -> DesignScreen(
                                 preferences = preferences,
@@ -598,6 +606,52 @@ fun AKitApp(
                     onDownloadUpdate = appViewModel::downloadUpdateToDownloads,
                     onInstallReadyApk = { callerContext -> appViewModel.installReadyApk(callerContext) },
                     onDismiss = appViewModel::dismissUpdateSheet,
+                )
+            }
+
+            // Root-level fullscreen Desk Clock overlays rendered ABOVE Scaffold (zero top/bottom nav overlap)
+            AnimatedVisibility(
+                visible = deskClockOverlay == DeskClockOverlayType.THEME_FONT,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
+            ) {
+                DeskClockThemeFontOverlay(
+                    selectedTheme = deskClockPrefs.theme,
+                    selectedFont = deskClockPrefs.clockFont,
+                    appAccentColor = MaterialTheme.colorScheme.primary,
+                    use24HourFormat = deskClockPrefs.use24HourFormat,
+                    showLeadingZero = deskClockPrefs.showLeadingZero,
+                    onSelectTheme = { theme -> deskClockViewModel.updatePreferences { it.copy(theme = theme) } },
+                    onSelectFont = { font -> deskClockViewModel.updatePreferences { it.copy(clockFont = font) } },
+                    onDismiss = { deskClockOverlay = DeskClockOverlayType.NONE },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = deskClockOverlay == DeskClockOverlayType.SETTINGS,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
+            ) {
+                DeskClockSettingsOverlay(
+                    prefs = deskClockPrefs,
+                    appAccentColor = MaterialTheme.colorScheme.primary,
+                    onUpdate = deskClockViewModel::updatePreferences,
+                    onDismiss = { deskClockOverlay = DeskClockOverlayType.NONE },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = deskClockOverlay == DeskClockOverlayType.WIDGETS,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
+            ) {
+                DeskClockWidgetsOverlay(
+                    prefs = deskClockPrefs,
+                    appAccentColor = MaterialTheme.colorScheme.primary,
+                    onUpdateWidgetDarkStyle = { dark ->
+                        deskClockViewModel.updatePreferences { it.copy(widgetDarkStyle = dark) }
+                    },
+                    onDismiss = { deskClockOverlay = DeskClockOverlayType.NONE },
                 )
             }
 

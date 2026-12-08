@@ -615,6 +615,8 @@ private fun DeskClockFullscreenContent(
                 selectedTheme = prefs.theme,
                 selectedFont = prefs.clockFont,
                 appAccentColor = appAccent,
+                use24HourFormat = prefs.use24HourFormat,
+                showLeadingZero = prefs.showLeadingZero,
                 onSelectTheme = { theme -> onUpdatePrefs { it.copy(theme = theme) } },
                 onSelectFont = { font -> onUpdatePrefs { it.copy(clockFont = font) } },
                 onDismiss = {

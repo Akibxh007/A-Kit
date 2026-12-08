@@ -6,12 +6,14 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -35,12 +37,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +64,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -70,29 +78,54 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppFontFamily
 import com.example.feature.deskclock.widgets.FlipClockWidgetProvider
 import com.example.feature.deskclock.widgets.MinimalClockWidgetProvider
+import com.example.feature.deskclock.widgets.TransparentTypoClockWidgetProvider
+import com.example.feature.deskclock.widgets.TransparentTypoWidgetConfig
+import com.example.feature.deskclock.widgets.TransparentTypoWidgetPrefs
+import com.example.feature.deskclock.widgets.TypoDateStyle
+import com.example.feature.deskclock.widgets.TypoTimeStyle
 import com.example.feature.deskclock.widgets.WorldClockWidgetProvider
+import com.example.feature.power.PowerTelemetryEngine
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.resolveAppFontFamily
+import kotlinx.coroutines.delay
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val OverlayScrimBg = Color(0xF2090C11)
+enum class DeskClockOverlayType {
+    NONE,
+    THEME_FONT,
+    SETTINGS,
+    WIDGETS,
+    CITY_PICKER,
+}
+
+private val OverlayScrimBg = Color(0xFA090C11)
 private val OverlayCardBg = Color(0xFF141820)
-private val OverlayCardBorder = Color(0x1FFFFFFF)
+private val OverlayCardBorder = Color(0x22FFFFFF)
 private val OverlayTextPrimary = Color(0xFFF3F6FA)
 private val OverlayTextSecondary = Color(0xFF98A4B5)
 
 /**
- * Full-screen dark frosted in-screen overlay with two top tabs: `Theme` and `Font`.
- * Rendered directly inside the parent root `Box` (NOT a separate Dialog/Sheet window) so Android's
- * system status bar and navigation bar never flash when opening it in fullscreen standby mode.
+ * Full-screen root-level `Theme | Font` picker overlay.
+ *
+ * - Mounted ABOVE `Scaffold` in `AKitApp` (and directly inside `DeskClockActivity`), so neither the
+ *   top `A-Kit` header nor the bottom 5-tab navigation bar ever overlaps it.
+ * - Clean top bar: left `<` Back icon + centered sleek segmented pill toggle `Theme | Font`.
+ * - Dense 2-column `16:10` preview grid displaying the **actual live current time (`HH MM`)**
+ *   filling ~75% of each preview card with zero wasted text-label gutters.
  */
 @Composable
 fun DeskClockThemeFontOverlay(
     selectedTheme: DeskClockTheme,
     selectedFont: AppFontFamily,
     appAccentColor: Color,
+    use24HourFormat: Boolean = true,
+    showLeadingZero: Boolean = true,
     initialTabIndex: Int = 0,
     onSelectTheme: (DeskClockTheme) -> Unit,
     onSelectFont: (AppFontFamily) -> Unit,
@@ -101,6 +134,24 @@ fun DeskClockThemeFontOverlay(
     BackHandler(onBack = onDismiss)
     var activeTab by remember(initialTabIndex) { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
     val activeClockFont = remember(selectedFont) { resolveAppFontFamily(selectedFont) }
+
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = ZonedDateTime.now()
+            val ms = System.currentTimeMillis() % 1_000L
+            delay((1_000L - ms).coerceIn(120L, 1_000L))
+        }
+    }
+
+    val rawHour = if (use24HourFormat) {
+        now.hour
+    } else {
+        val h12 = now.hour % 12
+        if (h12 == 0) 12 else h12
+    }
+    val liveHourText = if (showLeadingZero) String.format(Locale.US, "%02d", rawHour) else rawHour.toString()
+    val liveMinuteText = String.format(Locale.US, "%02d", now.minute)
 
     Box(
         modifier = Modifier
@@ -119,18 +170,31 @@ fun DeskClockThemeFontOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 860.dp)
-                .padding(horizontal = 20.dp),
+                .widthIn(max = 880.dp)
+                .padding(horizontal = 16.dp),
         ) {
-            // Top bar with centered `Theme | Font` segmented switcher & close button
+            // Ultra-clean top bar: left `<` Back icon + centered segmented pill toggle `Theme | Font`
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp, bottom = 14.dp),
+                    .padding(top = 12.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Spacer(modifier = Modifier.size(44.dp))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF171C26))
+                        .testTag("desk_clock_overlay_close"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = OverlayTextPrimary,
+                    )
+                }
 
                 Surface(
                     shape = CircleShape,
@@ -163,29 +227,16 @@ fun DeskClockThemeFontOverlay(
                     }
                 }
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF171C26))
-                        .testTag("desk_clock_overlay_close"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = OverlayTextPrimary,
-                    )
-                }
+                Spacer(modifier = Modifier.size(44.dp))
             }
 
             if (activeTab == 0) {
-                // 2-Column 16:10 Theme Showcase Grid (All 13 free offline themes)
+                // Dense full-bleed 2-Column 16:10 Theme Showcase Grid with live current time
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("desk_clock_themes_grid"),
@@ -196,18 +247,20 @@ fun DeskClockThemeFontOverlay(
                             selected = selectedTheme == theme,
                             appAccentColor = appAccentColor,
                             fontFamily = activeClockFont,
+                            hourText = liveHourText,
+                            minuteText = liveMinuteText,
                             largeGridCard = true,
                             onClick = { onSelectTheme(theme) },
                         )
                     }
                 }
             } else {
-                // 2-Column Offline Font Showcase Grid (All 11 bundled offline fonts)
+                // 2-Column Offline Font Showcase Grid with live current time
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("desk_clock_fonts_grid"),
@@ -219,12 +272,12 @@ fun DeskClockThemeFontOverlay(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(if (isSelected) appAccentColor.copy(alpha = 0.14f) else OverlayCardBg)
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
                                     color = if (isSelected) appAccentColor else OverlayCardBorder,
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                 )
                                 .clickable { onSelectFont(font) }
                                 .padding(horizontal = 14.dp, vertical = 16.dp)
@@ -236,15 +289,19 @@ fun DeskClockThemeFontOverlay(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = "23:45",
+                                    text = "$liveHourText:$liveMinuteText",
                                     fontFamily = family,
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 34.sp,
-                                    letterSpacing = (-1.5).sp,
+                                    fontSize = 38.sp,
+                                    letterSpacing = (-2).sp,
                                     color = if (isSelected) appAccentColor else OverlayTextPrimary,
                                     maxLines = 1,
                                     softWrap = false,
                                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = 0.84f
+                                        scaleY = 1.06f
+                                    },
                                 )
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -269,9 +326,9 @@ fun DeskClockThemeFontOverlay(
                             if (isSelected) {
                                 Box(
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
+                                        .align(Alignment.BottomEnd)
                                         .size(22.dp)
-                                        .clip(CircleShape)
+                                        .clip(RoundedCornerShape(7.dp))
                                         .background(appAccentColor),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -292,8 +349,7 @@ fun DeskClockThemeFontOverlay(
 }
 
 /**
- * In-screen dark frosted Settings overlay for Desk Clock.
- * Stays inside the fullscreen Compose hierarchy so system bars never flash.
+ * Full-screen root-level Clock Settings overlay.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -322,29 +378,16 @@ fun DeskClockSettingsOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
-                .padding(horizontal = 20.dp),
+                .widthIn(max = 760.dp)
+                .padding(horizontal = 18.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp, bottom = 12.dp),
+                    .padding(top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Clock Settings",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        color = OverlayTextPrimary,
-                    )
-                    Text(
-                        text = "100% offline • instant live preview",
-                        fontSize = 12.sp,
-                        color = OverlayTextSecondary,
-                    )
-                }
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
@@ -353,7 +396,24 @@ fun DeskClockSettingsOverlay(
                         .background(Color(0xFF171C26))
                         .testTag("desk_clock_settings_close"),
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close settings", tint = OverlayTextPrimary)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = OverlayTextPrimary,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Clock Settings",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp,
+                        color = OverlayTextPrimary,
+                    )
+                    Text(
+                        text = "100% offline • instant live preview",
+                        fontSize = 12.sp,
+                        color = OverlayTextSecondary,
+                    )
                 }
             }
 
@@ -416,7 +476,7 @@ fun DeskClockSettingsOverlay(
                 )
                 OverlayToggleRow(
                     title = "Flip Axis Hinge Line",
-                    subtitle = "Crisp center horizontal split gap & inner hinge ticks",
+                    subtitle = "Crisp contrasting center split line & inner hinge ticks",
                     checked = prefs.showFlipAxisLine,
                     accent = appAccentColor,
                     onCheckedChange = { v -> onUpdate { it.copy(showFlipAxisLine = v) } },
@@ -543,8 +603,16 @@ fun DeskClockSettingsOverlay(
 }
 
 /**
- * In-screen dark frosted Home Screen Widgets overlay.
+ * Full-screen root-level Home Screen Widgets Gallery overlay.
+ *
+ * - Mounted ABOVE `Scaffold` so there is ZERO `A-Kit` top header or bottom nav bar overlap.
+ * - Responsive 2-column gallery on wide screens / clean vertical gallery on phones.
+ * - Shows realistic soft wallpaper backdrops behind every widget so transparent widgets stand out.
+ * - Features the new Xiaomi-style Transparent Typographic Clock Widget (`4×2`) with interactive
+ *   quick-preview chips (`Time Style`, `Time Color`, `Date Style`, `Accent Color`) and compact
+ *   `Add to Home Screen` pill buttons.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeskClockWidgetsOverlay(
     prefs: DeskClockPreferences,
@@ -554,7 +622,24 @@ fun DeskClockWidgetsOverlay(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
+    val powerState by PowerTelemetryEngine.state.collectAsStateWithLifecycle()
     var fallbackTip by remember { mutableStateOf<String?>(null) }
+
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = ZonedDateTime.now()
+            val ms = System.currentTimeMillis() % 1_000L
+            delay((1_000L - ms).coerceIn(120L, 1_000L))
+        }
+    }
+
+    var typoConfig by remember { mutableStateOf(TransparentTypoWidgetPrefs.readDefaultConfig(context)) }
+    fun updateTypoConfig(transform: (TransparentTypoWidgetConfig) -> TransparentTypoWidgetConfig) {
+        val updated = transform(typoConfig)
+        typoConfig = updated
+        TransparentTypoWidgetPrefs.writeDefaultConfig(context, updated)
+    }
 
     Box(
         modifier = Modifier
@@ -570,283 +655,701 @@ fun DeskClockWidgetsOverlay(
             .testTag("desk_clock_widgets_overlay"),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
-                .padding(horizontal = 20.dp),
+                .widthIn(max = 980.dp)
+                .padding(horizontal = 16.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            val isWide = maxWidth >= 600.dp
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Ultra-clean top bar: left `<` Back + title + compact Dark/Light toggle
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Widgets,
-                        contentDescription = null,
-                        tint = appAccentColor,
-                    )
-                    Column {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF171C26))
+                            .testTag("desk_clock_widgets_close"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = OverlayTextPrimary,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Home Screen Widgets",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 21.sp,
+                            fontSize = 20.sp,
                             color = OverlayTextPrimary,
                         )
                         Text(
-                            text = "Zero-drain native Android TextClock widgets",
+                            text = "4×2 resizable • 100% offline & free",
                             fontSize = 12.sp,
                             color = OverlayTextSecondary,
                         )
                     }
+                    Surface(
+                        shape = CircleShape,
+                        color = OverlayCardBg,
+                        border = BorderStroke(1.dp, OverlayCardBorder),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clickable { onUpdateWidgetDarkStyle(!prefs.widgetDarkStyle) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (prefs.widgetDarkStyle) "Dark Tiles" else "Light Tiles",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OverlayTextPrimary,
+                            )
+                        }
+                    }
                 }
-                IconButton(
-                    onClick = onDismiss,
+
+                Column(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF171C26))
-                        .testTag("desk_clock_widgets_close"),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close widgets", tint = OverlayTextPrimary)
+                    if (fallbackTip != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = appAccentColor.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, appAccentColor.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = null,
+                                    tint = appAccentColor,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = fallbackTip.orEmpty(),
+                                    fontSize = 12.5.sp,
+                                    color = OverlayTextPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    val dark = prefs.widgetDarkStyle
+                    val cardBg = if (dark) Color(0xFF0D1015) else Color(0xFFF2F4F8)
+                    val tileBg = if (dark) Color(0xFF1E232D) else Color(0xFFE6EBF2)
+                    val hingeColor = if (dark) Color(0xFF3C465A) else Color(0xFFB8C4D4)
+                    val digitColor = if (dark) Color(0xFFEEF2F7) else Color(0xFF171B22)
+                    val subColor = if (dark) Color(0xFF8F9AA9) else Color(0xFF5F6B7A)
+
+                    val rawHour = if (prefs.use24HourFormat) now.hour else {
+                        val h12 = now.hour % 12
+                        if (h12 == 0) 12 else h12
+                    }
+                    val hhText = String.format(Locale.US, "%02d", rawHour)
+                    val mmText = String.format(Locale.US, "%02d", now.minute)
+                    val dateStamp = now.format(DateTimeFormatter.ofPattern("yyyy/MM/dd  EEEE", Locale.US)).uppercase(Locale.US)
+                    val sampleCities = remember(prefs.worldCityZoneIds) {
+                        prefs.worldCityZoneIds.take(3).map { WorldCityCatalog.resolveCity(it) }
+                    }
+
+                    val typoWidgetCard: @Composable (Modifier) -> Unit = { mod ->
+                        TransparentTypoWidgetGalleryCard(
+                            now = now,
+                            use24Hour = prefs.use24HourFormat,
+                            config = typoConfig,
+                            appAccentColor = appAccentColor,
+                            batteryPct = if (powerState.hasLiveReading) powerState.levelPercent else 87,
+                            tempC = if (powerState.hasLiveReading) powerState.temperatureCelsius else 31f,
+                            onCycleTimeStyle = {
+                                updateTypoConfig { it.copy(timeStyle = TypoTimeStyle.fromIndex(it.timeStyle.index + 1)) }
+                            },
+                            onCycleTimeColor = {
+                                updateTypoConfig {
+                                    it.copy(timeColorIndex = (it.timeColorIndex + 1) % TransparentTypoWidgetPrefs.COLOR_PRESETS.size)
+                                }
+                            },
+                            onCycleDateStyle = {
+                                updateTypoConfig { it.copy(dateStyle = TypoDateStyle.fromIndex(it.dateStyle.index + 1)) }
+                            },
+                            onCycleAccentColor = {
+                                updateTypoConfig {
+                                    it.copy(accentColorIndex = (it.accentColorIndex + 1) % TransparentTypoWidgetPrefs.COLOR_PRESETS.size)
+                                }
+                            },
+                            onAddClick = {
+                                pinWidgetOrShowTip(
+                                    context = context,
+                                    providerClass = TransparentTypoClockWidgetProvider::class.java,
+                                    widgetLabel = "A-Kit Transparent Clock",
+                                    onFallback = { fallbackTip = it },
+                                )
+                            },
+                            modifier = mod,
+                        )
+                    }
+
+                    val flipWidgetCard: @Composable (Modifier) -> Unit = { mod ->
+                        WidgetGalleryCard(
+                            title = "Flip Clock (4×2)",
+                            subtitle = "Matte split-flap tiles with date bar",
+                            buttonTag = "pin_widget_flip_clock",
+                            accentColor = appAccentColor,
+                            wallpaperBrush = Brush.linearGradient(
+                                listOf(Color(0xFF1A2844), Color(0xFF283A5E), Color(0xFF1B2438)),
+                            ),
+                            previewContent = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(cardBg)
+                                        .padding(vertical = 14.dp, horizontal = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(hhText, mmText).forEach { d ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(width = 62.dp, height = 58.dp)
+                                                    .clip(RoundedCornerShape(11.dp))
+                                                    .background(tileBg),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = d,
+                                                    fontWeight = FontWeight.Black,
+                                                    fontSize = 32.sp,
+                                                    letterSpacing = (-2).sp,
+                                                    color = digitColor,
+                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                                    modifier = Modifier.graphicsLayer {
+                                                        scaleX = 0.80f
+                                                        scaleY = 1.08f
+                                                    },
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(2.dp)
+                                                        .background(hingeColor),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = dateStamp,
+                                        style = MonoLabelStyle.copy(fontSize = 9.5.sp),
+                                        color = subColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
+                            onAddClick = {
+                                pinWidgetOrShowTip(
+                                    context = context,
+                                    providerClass = FlipClockWidgetProvider::class.java,
+                                    widgetLabel = "A-Kit Flip Clock",
+                                    onFallback = { fallbackTip = it },
+                                )
+                            },
+                            modifier = mod,
+                        )
+                    }
+
+                    val minimalWidgetCard: @Composable (Modifier) -> Unit = { mod ->
+                        WidgetGalleryCard(
+                            title = "Minimal Digital (4×2)",
+                            subtitle = "Ultra-clean typographic readout",
+                            buttonTag = "pin_widget_minimal_clock",
+                            accentColor = appAccentColor,
+                            wallpaperBrush = Brush.linearGradient(
+                                listOf(Color(0xFF2B213D), Color(0xFF422D59), Color(0xFF1F192E)),
+                            ),
+                            previewContent = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(cardBg)
+                                        .padding(vertical = 16.dp, horizontal = 14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = "$hhText:$mmText",
+                                        fontWeight = FontWeight.Light,
+                                        fontSize = 40.sp,
+                                        letterSpacing = (-1).sp,
+                                        color = digitColor,
+                                    )
+                                    Text(
+                                        text = now.format(DateTimeFormatter.ofPattern("yyyy/MM/dd · EEEE", Locale.US)),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = subColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
+                            onAddClick = {
+                                pinWidgetOrShowTip(
+                                    context = context,
+                                    providerClass = MinimalClockWidgetProvider::class.java,
+                                    widgetLabel = "A-Kit Minimal Clock",
+                                    onFallback = { fallbackTip = it },
+                                )
+                            },
+                            modifier = mod,
+                        )
+                    }
+
+                    val worldWidgetCard: @Composable (Modifier) -> Unit = { mod ->
+                        WidgetGalleryCard(
+                            title = "World Clock (4×2)",
+                            subtitle = "Live offline times for top 3 cities",
+                            buttonTag = "pin_widget_world_clock",
+                            accentColor = appAccentColor,
+                            wallpaperBrush = Brush.linearGradient(
+                                listOf(Color(0xFF143038), Color(0xFF1D4854), Color(0xFF0E232B)),
+                            ),
+                            previewContent = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(cardBg)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    sampleCities.forEach { city ->
+                                        val (t, ap) = WorldCityCatalog.formatCityTime(city.zoneId, prefs.use24HourFormat)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Public,
+                                                    contentDescription = null,
+                                                    tint = subColor,
+                                                    modifier = Modifier.size(13.dp),
+                                                )
+                                                Text(
+                                                    text = city.city,
+                                                    color = digitColor,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 12.5.sp,
+                                                )
+                                            }
+                                            Text(
+                                                text = if (ap.isNotBlank()) "$t $ap" else t,
+                                                style = MonoLabelStyle.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                                                color = digitColor,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            onAddClick = {
+                                pinWidgetOrShowTip(
+                                    context = context,
+                                    providerClass = WorldClockWidgetProvider::class.java,
+                                    widgetLabel = "A-Kit World Clock",
+                                    onFallback = { fallbackTip = it },
+                                )
+                            },
+                            modifier = mod,
+                        )
+                    }
+
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            typoWidgetCard(Modifier.weight(1f))
+                            flipWidgetCard(Modifier.weight(1f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            minimalWidgetCard(Modifier.weight(1f))
+                            worldWidgetCard(Modifier.weight(1f))
+                        }
+                    } else {
+                        typoWidgetCard(Modifier.fillMaxWidth())
+                        flipWidgetCard(Modifier.fillMaxWidth())
+                        minimalWidgetCard(Modifier.fillMaxWidth())
+                        worldWidgetCard(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Interactive preview card for the Xiaomi-style Transparent Typographic Clock Widget (`4×2`).
+ * Renders the actual high-DPI Canvas Bitmaps over a realistic soft pastel/sky wallpaper backdrop
+ * and provides 4 quick-preview chips (`Time Style`, `Time Color`, `Date Style`, `Accent Color`)
+ * plus an interactive inline gear demo!
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransparentTypoWidgetGalleryCard(
+    now: ZonedDateTime,
+    use24Hour: Boolean,
+    config: TransparentTypoWidgetConfig,
+    appAccentColor: Color,
+    batteryPct: Int,
+    tempC: Float,
+    onCycleTimeStyle: () -> Unit,
+    onCycleTimeColor: () -> Unit,
+    onCycleDateStyle: () -> Unit,
+    onCycleAccentColor: () -> Unit,
+    onAddClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val appAccentArgb = appAccentColor.toArgb()
+    val primaryArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.timeColorIndex, appAccentArgb)
+    val accentArgb = TransparentTypoWidgetPrefs.resolveColorArgb(config.accentColorIndex, appAccentArgb)
+    val accentComposeColor = Color(accentArgb)
+
+    val hhmm = TransparentTypoWidgetPrefs.formatHHmm(now, use24Hour)
+    val greeting = TransparentTypoWidgetPrefs.greetingForHour(now.hour)
+    val weekday = now.format(DateTimeFormatter.ofPattern("EEE", Locale.US)).uppercase(Locale.US)
+    val secondsStr = String.format(Locale.US, "%02d", now.second)
+    val dateStr = now.format(DateTimeFormatter.ofPattern("MM/dd", Locale.US))
+    val yearBattery = "${now.year}.  $batteryPct% · ${tempC.toInt()}°C"
+
+    // Pick a contrasting soft wallpaper backdrop so White or Dark presets both look razor-sharp
+    val useDarkBackdrop = config.timeColorIndex == 2 || config.timeColorIndex == 4 || config.timeColorIndex == 5
+    val wallpaperBrush = if (useDarkBackdrop) {
+        Brush.linearGradient(
+            listOf(Color(0xFF182A46), Color(0xFF2C4266), Color(0xFF1D2940)),
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(Color(0xFFDDE7F6), Color(0xFFEBE4F5), Color(0xFFF6E6DF)),
+        )
+    }
+
+    val timeBitmap = remember(hhmm, config.timeStyle, primaryArgb) {
+        TransparentTypoWidgetPrefs.renderStylizedTimeBitmap(hhmm, config.timeStyle, primaryArgb).asImageBitmap()
+    }
+    val dateBitmap = remember(dateStr, config.dateStyle, accentArgb) {
+        TransparentTypoWidgetPrefs.renderStylizedDateBitmap(dateStr, config.dateStyle, accentArgb).asImageBitmap()
+    }
+    var previewToolbarOpen by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = OverlayCardBg,
+        border = BorderStroke(1.dp, appAccentColor.copy(alpha = 0.35f)),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Transparent Typographic (4×2)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = OverlayTextPrimary,
+                    )
+                    Text(
+                        text = "100% transparent • tap ⚙ on home screen to style live",
+                        fontSize = 11.5.sp,
+                        color = OverlayTextSecondary,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = appAccentColor.copy(alpha = 0.16f),
+                ) {
+                    Text(
+                        text = "NEW",
+                        style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                        color = appAccentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
 
-            Column(
+            // Realistic wallpaper backdrop showcasing 100% transparent floating typography
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(wallpaperBrush)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = OverlayCardBg,
-                    border = BorderStroke(1.dp, OverlayCardBorder),
+                Column(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    // Top Row: Greeting + Tappable Gear
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = greeting,
+                            color = accentComposeColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Toggle inline widget toolbar preview",
+                            tint = accentComposeColor.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .clickable { previewToolbarOpen = !previewToolbarOpen },
+                        )
+                    }
+
+                    // Middle Hero Row: Massive Stylized HHmm + Stacked Weekday / Live Seconds / Underline
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            bitmap = timeBitmap,
+                            contentDescription = "Typographic clock preview",
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(68.dp),
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(start = 6.dp),
+                        ) {
+                            Text(
+                                text = weekday,
+                                color = accentComposeColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 1.sp,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            )
+                            Text(
+                                text = secondsStr,
+                                color = accentComposeColor,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 24.sp,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(30.dp)
+                                    .height(3.dp)
+                                    .background(accentComposeColor),
+                            )
+                        }
+                    }
+
+                    // Bottom Row: Stylized Date + Year & Live Battery/Temp
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Dark Slate Widget Theme",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = OverlayTextPrimary,
-                            )
-                            Text(
-                                text = if (prefs.widgetDarkStyle) "Dark charcoal matte tiles" else "Clean minimal light cards",
-                                fontSize = 12.sp,
-                                color = OverlayTextSecondary,
-                            )
-                        }
-                        Switch(
-                            checked = prefs.widgetDarkStyle,
-                            onCheckedChange = onUpdateWidgetDarkStyle,
-                            colors = SwitchDefaults.colors(checkedTrackColor = appAccentColor),
+                        Image(
+                            bitmap = dateBitmap,
+                            contentDescription = "Stylized date preview",
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .width(84.dp)
+                                .height(24.dp),
+                        )
+                        Text(
+                            text = yearBattery,
+                            color = accentComposeColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
 
-                if (fallbackTip != null) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = appAccentColor.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, appAccentColor.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth(),
+                // Interactive preview of the on-widget 4-button inline toolbar when gear is tapped
+                if (previewToolbarOpen) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xDE121720))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                            .padding(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = appAccentColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = fallbackTip.orEmpty(),
-                                fontSize = 12.5.sp,
-                                color = OverlayTextPrimary,
-                            )
-                        }
+                        InlineToolbarPreviewButton("time style", onCycleTimeStyle)
+                        InlineToolbarPreviewButton("COLOR", onCycleTimeColor)
+                        InlineToolbarPreviewButton("date style", onCycleDateStyle)
+                        InlineToolbarPreviewButton("color", onCycleAccentColor)
                     }
                 }
+            }
 
-                val dark = prefs.widgetDarkStyle
-                val cardBg = if (dark) Color(0xFF0D1015) else Color(0xFFF2F4F8)
-                val tileBg = if (dark) Color(0xFF1D222B) else Color(0xFFFFFFFF)
-                val digitColor = if (dark) Color(0xFFE8ECF2) else Color(0xFF1A1D21)
-                val subColor = if (dark) Color(0xFF8F9AA9) else Color(0xFF5F6B7A)
-
-                WidgetPreviewActionCard(
-                    title = "Flip Clock Widget (4×2)",
-                    subtitle = "Matte split-flap hour & minute tiles with date readout",
-                    buttonTag = "pin_widget_flip_clock",
-                    accentColor = appAccentColor,
-                    previewContent = {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(cardBg)
-                                .padding(vertical = 14.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                listOf("23", "45").forEach { d ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 64.dp, height = 56.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(tileBg),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = d,
-                                            fontWeight = FontWeight.Black,
-                                            fontSize = 30.sp,
-                                            color = digitColor,
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(1.8.dp)
-                                                .background(cardBg.copy(alpha = 0.85f)),
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = "2026/12/07  MONDAY",
-                                style = MonoLabelStyle.copy(fontSize = 10.sp),
-                                color = subColor,
-                            )
-                        }
-                    },
-                    onAddClick = {
-                        pinWidgetOrShowTip(
-                            context = context,
-                            providerClass = FlipClockWidgetProvider::class.java,
-                            widgetLabel = "A-Kit Flip Clock",
-                            onFallback = { fallbackTip = it },
-                        )
-                    },
+            // 4 Interactive Quick-Preview Chips
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                WidgetQuickChip(
+                    label = "Time: ${config.timeStyle.label}",
+                    onClick = onCycleTimeStyle,
+                    testTag = "typo_preview_time_style",
                 )
-
-                WidgetPreviewActionCard(
-                    title = "Minimal Digital + Date (4×2)",
-                    subtitle = "Ultra-clean typographic clock that opens Desk Clock on tap",
-                    buttonTag = "pin_widget_minimal_clock",
-                    accentColor = appAccentColor,
-                    previewContent = {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(cardBg)
-                                .padding(vertical = 16.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = "23:45",
-                                fontWeight = FontWeight.Light,
-                                fontSize = 40.sp,
-                                letterSpacing = (-1).sp,
-                                color = digitColor,
-                            )
-                            Text(
-                                text = "2026/12/07 · Monday",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = subColor,
-                            )
-                        }
-                    },
-                    onAddClick = {
-                        pinWidgetOrShowTip(
-                            context = context,
-                            providerClass = MinimalClockWidgetProvider::class.java,
-                            widgetLabel = "A-Kit Minimal Clock",
-                            onFallback = { fallbackTip = it },
-                        )
-                    },
+                WidgetQuickChip(
+                    label = "Color: ${TransparentTypoWidgetPrefs.colorLabel(config.timeColorIndex)}",
+                    swatchColor = Color(primaryArgb),
+                    onClick = onCycleTimeColor,
+                    testTag = "typo_preview_time_color",
                 )
-
-                val sampleCities = remember(prefs.worldCityZoneIds) {
-                    prefs.worldCityZoneIds.take(3).map { WorldCityCatalog.resolveCity(it) }
-                }
-                WidgetPreviewActionCard(
-                    title = "World Clock Widget (4×2)",
-                    subtitle = "Live offline times for your top 3 selected World Clock cities",
-                    buttonTag = "pin_widget_world_clock",
-                    accentColor = appAccentColor,
-                    previewContent = {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(cardBg)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            sampleCities.forEach { city ->
-                                val (t, ap) = WorldCityCatalog.formatCityTime(city.zoneId, prefs.use24HourFormat)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Public,
-                                            contentDescription = null,
-                                            tint = subColor,
-                                            modifier = Modifier.size(13.dp),
-                                        )
-                                        Text(
-                                            text = city.city,
-                                            color = digitColor,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                        )
-                                    }
-                                    Text(
-                                        text = if (ap.isNotBlank()) "$t $ap" else t,
-                                        style = MonoLabelStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                        color = digitColor,
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    onAddClick = {
-                        pinWidgetOrShowTip(
-                            context = context,
-                            providerClass = WorldClockWidgetProvider::class.java,
-                            widgetLabel = "A-Kit World Clock",
-                            onFallback = { fallbackTip = it },
-                        )
-                    },
+                WidgetQuickChip(
+                    label = "Date: ${config.dateStyle.label}",
+                    onClick = onCycleDateStyle,
+                    testTag = "typo_preview_date_style",
+                )
+                WidgetQuickChip(
+                    label = "Accent: ${TransparentTypoWidgetPrefs.colorLabel(config.accentColorIndex)}",
+                    swatchColor = accentComposeColor,
+                    onClick = onCycleAccentColor,
+                    testTag = "typo_preview_accent_color",
                 )
             }
+
+            // Compact neat Add to Home Screen pill button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Button(
+                    onClick = onAddClick,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = appAccentColor,
+                        contentColor = Color(0xFF070C10),
+                    ),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .testTag("pin_widget_transparent_typo_clock"),
+                ) {
+                    Icon(Icons.Rounded.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add to Home Screen", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineToolbarPreviewButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .width(64.dp)
+            .height(22.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color(0xFFF4F7FA),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun WidgetQuickChip(
+    label: String,
+    swatchColor: Color? = null,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color(0xFF1B212C),
+        border = BorderStroke(1.dp, OverlayCardBorder),
+        modifier = Modifier.testTag(testTag),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (swatchColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(swatchColor)
+                        .border(0.8.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                )
+            }
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OverlayTextPrimary,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -876,19 +1379,21 @@ private fun pinWidgetOrShowTip(
 }
 
 @Composable
-private fun WidgetPreviewActionCard(
+private fun WidgetGalleryCard(
     title: String,
     subtitle: String,
     buttonTag: String,
     accentColor: Color,
+    wallpaperBrush: Brush,
     previewContent: @Composable () -> Unit,
     onAddClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = OverlayCardBg,
         border = BorderStroke(1.dp, OverlayCardBorder),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -903,26 +1408,39 @@ private fun WidgetPreviewActionCard(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     color = OverlayTextSecondary,
                 )
             }
-            previewContent()
-            Button(
-                onClick = onAddClick,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = Color(0xFF070C10),
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag(buttonTag),
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(wallpaperBrush)
+                    .padding(10.dp),
             ) {
-                Icon(Icons.Rounded.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add to Home Screen", fontWeight = FontWeight.Bold)
+                previewContent()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Button(
+                    onClick = onAddClick,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = Color(0xFF070C10),
+                    ),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .testTag(buttonTag),
+                ) {
+                    Icon(Icons.Rounded.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add to Home Screen", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
             }
         }
     }

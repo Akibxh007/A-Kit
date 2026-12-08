@@ -171,6 +171,7 @@ class DeskClockRepository(private val context: Context) {
                 val app = context.applicationContext
                 val manager = AppWidgetManager.getInstance(app) ?: return
                 val providers = listOf(
+                    "com.example.feature.deskclock.widgets.TransparentTypoClockWidgetProvider",
                     "com.example.feature.deskclock.widgets.FlipClockWidgetProvider",
                     "com.example.feature.deskclock.widgets.MinimalClockWidgetProvider",
                     "com.example.feature.deskclock.widgets.WorldClockWidgetProvider",
