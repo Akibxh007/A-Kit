@@ -174,7 +174,7 @@
             tools:targetApi="34">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Live battery wattage telemetry, thermal and charge-limit protection alarms, instant lockscreen Charging AOD trigger, and optional user-enabled floating hardware HUD pill." />
+                android:value="Offline real-time battery charging wattage and thermal telemetry monitoring" />
         </service>
 
         <receiver

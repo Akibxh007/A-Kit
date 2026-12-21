@@ -36,9 +36,15 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
                 kotlinx.coroutines.flow.combine(
                     PowerTelemetryEngine.state.map { it.settings }.distinctUntilChanged(),
                     PowerTelemetryEngine.autoLaunchAodEnabledFlow,
-                ) { settings, autoAod -> settings to autoAod }
-                    .distinctUntilChanged()
-                    .collect { (settings, autoAod) ->
+                    PowerTelemetryEngine.settingsHydrated,
+                ) { settings, autoAod, hydrated -> Triple(settings, autoAod, hydrated) }
+                    .distinctUntilChanged { old, new ->
+                        old.third == new.third &&
+                            (old.first.requiresBackgroundService || old.second) ==
+                            (new.first.requiresBackgroundService || new.second)
+                    }
+                    .collect { (settings, autoAod, hydrated) ->
+                        if (!hydrated) return@collect
                         runCatching {
                             PowerMonitorService.syncServiceState(
                                 context = getApplication(),
@@ -53,6 +59,17 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshPermissions() {
         PowerTelemetryEngine.refreshPermissions()
+        if (PowerTelemetryEngine.settingsHydrated.value) {
+            val settings = PowerTelemetryEngine.state.value.settings
+            val autoAod = PowerTelemetryEngine.isAutoLaunchAodEnabled
+            if (settings.requiresBackgroundService || autoAod) {
+                PowerMonitorService.syncServiceState(
+                    context = getApplication(),
+                    settings = settings,
+                    autoLaunchAodOnPlugIn = autoAod,
+                )
+            }
+        }
     }
 
     fun setPowerScreenVisible(visible: Boolean) {

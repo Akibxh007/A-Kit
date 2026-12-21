@@ -127,8 +127,11 @@ object CrashLoopBreaker {
     const val CORRUPT_FILE_MAX_BYTES = 150L * 1024L
 
     private const val STARTUP_CRASH_WINDOW_MS = 15_000L
+    private const val CONFIRMED_RECENT_CRASH_WINDOW_MS = 10_000L
     private const val RAPID_CRASH_RESET_GAP_MS = 5 * 60_000L
     private const val CRASH_LOOP_THRESHOLD = 2
+
+    private const val KEY_LAST_CRASH_WAS_STARTUP = "last_crash_was_startup"
 
     @Volatile
     private var installed = false
@@ -136,13 +139,17 @@ object CrashLoopBreaker {
     @Volatile
     private var processStartElapsedMs: Long = SystemClock.elapsedRealtime()
 
+    @Volatile
+    private var foregroundLaunchCheckedThisProcess = false
+
     /**
-     * Call at the very top of `Application.onCreate()` before any other initialization or Compose.
-     * Installs the crash logger and synchronously checks/increments `startup_attempt_count`.
+     * Installs the uncaught exception handler only. NEVER increments `startup_attempt_count` or
+     * purges user data during `Application.onCreate()`, because Android wakes the process in the
+     * background for widgets, BroadcastReceivers, and WorkManager jobs where MainActivity never runs.
      */
     fun onApplicationStart(application: Application): Boolean {
         install(application)
-        return checkAndRecordStartupAttempt(application.applicationContext)
+        return false
     }
 
     fun install(application: Application) {
@@ -164,10 +171,23 @@ object CrashLoopBreaker {
     }
 
     /**
-     * Synchronously increments `startup_attempt_count` in the lightweight guard prefs file.
-     * If `startup_attempt_count >= 2` (or `rapid_crash_count >= 2`), automatically purges all
-     * cached telemetry/chart history files and non-essential state files while preserving user
-     * widget configs (`akit_transparent_typo_widget_prefs`, Desk Clock prefs, and UI preferences).
+     * Call ONLY from `MainActivity.onCreate()` (when `savedInstanceState == null`).
+     * Headless background wakes (widgets, receivers, workers) never call this method and are
+     * completely isolated from the crash-loop counter.
+     *
+     * Auto-Recovery purges `akit_power_suite_prefs` / `akit_snapclean_local_store` /
+     * `telemetry_history` ONLY when an actual confirmed uncaught startup crash was recorded
+     * within the last 10 seconds inside the crash guard.
+     */
+    fun checkAndRecordForegroundLaunch(context: Context): Boolean {
+        if (foregroundLaunchCheckedThisProcess) return false
+        foregroundLaunchCheckedThisProcess = true
+        return checkAndRecordStartupAttempt(context)
+    }
+
+    /**
+     * Checks whether a real uncaught startup crash occurred within the last 10 seconds before
+     * purging runtime caches or telemetry stores.
      */
     fun checkAndRecordStartupAttempt(context: Context): Boolean {
         val app = context.applicationContext
@@ -178,32 +198,42 @@ object CrashLoopBreaker {
             val lastCrashWall = prefs.safeGetLong(KEY_LAST_CRASH_WALL_MS, 0L)
             val now = System.currentTimeMillis()
 
+            val lastCrashWasStartup = prefs.safeGetBoolean(KEY_LAST_CRASH_WAS_STARTUP, false)
+            val hasConfirmedRecentStartupCrash = lastCrashWasStartup &&
+                lastCrashWall > 0L &&
+                (now - lastCrashWall) in 0L..CONFIRMED_RECENT_CRASH_WINDOW_MS
+
             val effectiveRapidCount = if (rapidCount > 0 && lastCrashWall > 0L && (now - lastCrashWall) > RAPID_CRASH_RESET_GAP_MS) {
                 0
             } else {
                 rapidCount
             }
 
-            val nextAttemptCount = prevAttempts + 1
+            // Only advance startup_attempt_count toward recovery when backed by a real confirmed
+            // startup crash recorded within the last 10 seconds. This guarantees headless process
+            // kills, OS restarts, or ANR-free force-stops never wipe user preferences.
+            val nextAttemptCount = if (hasConfirmedRecentStartupCrash) prevAttempts + 1 else 1
 
-            if (nextAttemptCount >= CRASH_LOOP_THRESHOLD || effectiveRapidCount >= CRASH_LOOP_THRESHOLD) {
+            val shouldAutoRecover = hasConfirmedRecentStartupCrash &&
+                (nextAttemptCount >= CRASH_LOOP_THRESHOLD || effectiveRapidCount >= CRASH_LOOP_THRESHOLD)
+
+            if (shouldAutoRecover) {
                 Log.w(
                     TAG,
-                    "Startup crash loop detected (startup_attempt_count=$nextAttemptCount, rapid_crash_count=$effectiveRapidCount). Auto-purging telemetry/history caches.",
+                    "Confirmed startup crash loop within 10s (startup_attempt_count=$nextAttemptCount, rapid_crash_count=$effectiveRapidCount). Auto-purging telemetry/history caches.",
                 )
                 val healedTargets = purgeRuntimeTelemetryAndCaches(app)
                 val healStamp = formatWallTime(now)
-                val summary = "Auto-recovered at $healStamp (attempt #$nextAttemptCount). Purged: ${healedTargets.joinToString(", ")}. Widget & theme settings preserved."
+                val summary = "Auto-recovered at $healStamp (attempt #$nextAttemptCount, confirmed startup crash). Purged: ${healedTargets.joinToString(", ")}. Widget & theme settings preserved."
 
-                // Reset to 1 for this recovery launch; markLaunchHealthy() resets to 0 after first Compose frame
                 prefs.edit()
                     .putInt(KEY_STARTUP_ATTEMPT_COUNT, 1)
                     .putInt(KEY_RAPID_CRASH_COUNT, 0)
+                    .putBoolean(KEY_LAST_CRASH_WAS_STARTUP, false)
                     .putInt(KEY_SELF_HEAL_COUNT, prefs.safeGetInt(KEY_SELF_HEAL_COUNT, 0) + 1)
                     .putString(KEY_LAST_HEAL_SUMMARY, summary)
                     .commit()
 
-                // Prepend self-heal note to last_crash.txt so user sees recovery info in Settings -> Diagnostics
                 val crashFile = File(app.filesDir, LAST_CRASH_FILE_NAME)
                 val existing = AtomicFileStore.readTextSafely(crashFile, maxBytes = 128L * 1024L, deleteIfCorrupt = false).orEmpty()
                 val updatedLog = buildString {
@@ -215,7 +245,6 @@ object CrashLoopBreaker {
                 AtomicFileStore.writeTextAtomically(crashFile, updatedLog)
                 true
             } else {
-                // Synchronously commit the incremented startup_attempt_count BEFORE Compose initializes
                 prefs.edit()
                     .putInt(KEY_STARTUP_ATTEMPT_COUNT, nextAttemptCount)
                     .putInt(KEY_RAPID_CRASH_COUNT, effectiveRapidCount)
@@ -240,13 +269,65 @@ object CrashLoopBreaker {
         runCatching {
             val prefs = context.applicationContext.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
             if (prefs.safeGetInt(KEY_STARTUP_ATTEMPT_COUNT, 0) != 0 ||
-                prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0) != 0
+                prefs.safeGetInt(KEY_RAPID_CRASH_COUNT, 0) != 0 ||
+                prefs.safeGetBoolean(KEY_LAST_CRASH_WAS_STARTUP, false)
             ) {
                 prefs.edit()
                     .putInt(KEY_STARTUP_ATTEMPT_COUNT, 0)
                     .putInt(KEY_RAPID_CRASH_COUNT, 0)
+                    .putBoolean(KEY_LAST_CRASH_WAS_STARTUP, false)
                     .apply()
             }
+        }
+    }
+
+    /**
+     * Appends a non-fatal caught error (such as ForegroundServiceStartNotAllowedException or
+     * startForeground() failure) directly to `filesDir/last_crash.txt` so Diagnostics always
+     * reveals the exact exception class, message, stack trace, API level, and action string.
+     */
+    fun appendDiagnosticError(
+        context: Context,
+        source: String,
+        action: String?,
+        throwable: Throwable,
+    ) {
+        runCatching {
+            val app = context.applicationContext
+            val nowWall = System.currentTimeMillis()
+            val uptimeMs = (SystemClock.elapsedRealtime() - processStartElapsedMs).coerceAtLeast(0L)
+            val sw = StringWriter()
+            throwable.printStackTrace(PrintWriter(sw))
+            val stackTrace = sw.toString().take(8_000)
+
+            val entry = buildString {
+                appendLine("=== CAUGHT SERVICE/RUNTIME ERROR ===")
+                appendLine("Timestamp: ${formatWallTime(nowWall)}")
+                appendLine("Source: $source | Action: ${action ?: "null"}")
+                appendLine("App Version: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
+                appendLine("Process Uptime: ${uptimeMs}ms")
+                appendLine("Exception: ${throwable.javaClass.name}: ${throwable.message}")
+                appendLine("----------------------------------------")
+                appendLine(stackTrace)
+            }
+
+            val crashFile = File(app.filesDir, LAST_CRASH_FILE_NAME)
+            val existing = AtomicFileStore.readTextSafely(
+                crashFile,
+                maxBytes = 128L * 1024L,
+                deleteIfCorrupt = false,
+            ).orEmpty()
+            val combined = buildString {
+                append(entry)
+                if (existing.isNotBlank()) {
+                    appendLine()
+                    append(existing.take(24_000))
+                }
+            }
+            AtomicFileStore.writeTextAtomically(crashFile, combined)
+        }.onFailure { err ->
+            Log.w(TAG, "Failed appending diagnostic error: ${err.message}")
         }
     }
 
@@ -315,6 +396,7 @@ object CrashLoopBreaker {
         prefs.edit()
             .putInt(KEY_RAPID_CRASH_COUNT, nextCount)
             .putLong(KEY_LAST_CRASH_WALL_MS, nowWall)
+            .putBoolean(KEY_LAST_CRASH_WAS_STARTUP, isRapidStartupCrash)
             .commit()
 
         val sw = StringWriter()

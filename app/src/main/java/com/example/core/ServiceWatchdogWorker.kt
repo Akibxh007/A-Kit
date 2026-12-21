@@ -27,27 +27,9 @@ class ServiceWatchdogWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext
-        runCatching {
-            val powerSettings = PowerPreferencesStore(app).settingsFlow.first()
-            val appPrefs = ThemePreferencesRepository(app).preferencesFlow.first()
-            val needsPowerService = powerSettings.requiresBackgroundService || appPrefs.autoLaunchAodOnPlugIn
-
-            if (needsPowerService &&
-                !PowerTelemetryEngine.isServiceCurrentlyRunning &&
-                PowerMonitorService.isBackgroundStartAllowed(app)
-            ) {
-                PowerTelemetryEngine.updateDesignPreferences(appPrefs)
-                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
-                    enabled = appPrefs.autoLaunchAodOnPlugIn,
-                    syncService = false,
-                )
-                PowerMonitorService.syncServiceState(
-                    context = app,
-                    settings = powerSettings,
-                    autoLaunchAodOnPlugIn = appPrefs.autoLaunchAodOnPlugIn,
-                )
-            }
-        }
+        // Do NOT call startForegroundService() for PowerMonitorService from a headless background
+        // WorkManager job (causes ForegroundServiceDidNotStartInTimeException on Android 14/15/16).
+        // PowerMonitorService is started cleanly when A-Kit opens in the foreground.
 
         runCatching {
             val snapSettings = SnapCleanCoordinator.repository(app).getSettingsOnce()

@@ -22,10 +22,11 @@ class AKitApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        // 0. Install uncaught crash logger (filesDir/last_crash.txt) & synchronously check/increment
-        //    startup_attempt_count BEFORE Compose or any repository touches storage.
+        // 0. Install uncaught crash logger (filesDir/last_crash.txt) only.
+        //    Do NOT increment startup_attempt_count here — headless background wakeups (widgets,
+        //    receivers, workers) never launch MainActivity and caused false-positive Auto-Recovery wipes.
         runCatching {
-            CrashLoopBreaker.onApplicationStart(this)
+            CrashLoopBreaker.install(this)
         }.onFailure { err ->
             Log.w(TAG, "CrashLoopBreaker init warning: ${err.message}")
         }

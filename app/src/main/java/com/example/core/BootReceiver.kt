@@ -57,10 +57,8 @@ class BootReceiver : BroadcastReceiver() {
             ServiceWatchdogWorker.ensureScheduled(appContext)
             UpdateCheckWorker.ensureScheduled(appContext)
 
-            // 2. Restore PowerMonitorService if HUD, Protection Guards, or Auto-Launch Charging AOD are enabled
-            val powerSettings = runCatching {
-                PowerPreferencesStore(appContext).settingsFlow.first()
-            }.getOrNull()
+            // 2. Hydrate in-memory Power preferences only; never call startForegroundService()
+            //    for PowerMonitorService from headless boot/package broadcasts (Android 14/15/16).
             val appPrefs = runCatching {
                 ThemePreferencesRepository(appContext).preferencesFlow.first()
             }.getOrNull()
@@ -71,16 +69,6 @@ class BootReceiver : BroadcastReceiver() {
                     enabled = appPrefs.autoLaunchAodOnPlugIn,
                     syncService = false,
                 )
-            }
-
-            if (powerSettings != null && (powerSettings.requiresBackgroundService || appPrefs?.autoLaunchAodOnPlugIn == true)) {
-                runCatching {
-                    PowerMonitorService.syncServiceState(
-                        context = appContext,
-                        settings = powerSettings,
-                        autoLaunchAodOnPlugIn = appPrefs?.autoLaunchAodOnPlugIn == true,
-                    )
-                }
             }
 
             // 3. Restore SnapCleanWatcherService if Auto-Watch is enabled and media permission is granted

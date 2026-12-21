@@ -9,8 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.core.CrashLoopBreaker
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.drop.DropUrlParser
+import com.example.feature.power.PowerMonitorService
 
 class MainActivity : ComponentActivity() {
 
@@ -24,6 +26,14 @@ class MainActivity : ComponentActivity() {
         runCatching { installSplashScreen() }
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
+
+        // Track startup_attempt_count & crash-loop auto-recovery ONLY on fresh foreground Activity
+        // launches so headless background wakeups never wipe user preferences.
+        if (savedInstanceState == null) {
+            runCatching {
+                CrashLoopBreaker.checkAndRecordForegroundLaunch(applicationContext)
+            }
+        }
 
         preferencesRepository = ThemePreferencesRepository(applicationContext)
         pendingDropUrl = runCatching { extractDropUrl(intent) }.getOrNull()
@@ -46,6 +56,16 @@ class MainActivity : ComponentActivity() {
                 onConsumeOpenUpdateDialogRequest = { pendingOpenUpdateDialog = false },
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PowerMonitorService.setAppForeground(true)
+    }
+
+    override fun onPause() {
+        PowerMonitorService.setAppForeground(false)
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -87,6 +87,9 @@ object PowerTelemetryEngine {
     private val _autoLaunchAodEnabled = MutableStateFlow(false)
     val autoLaunchAodEnabledFlow: StateFlow<Boolean> = _autoLaunchAodEnabled.asStateFlow()
 
+    private val _settingsHydrated = MutableStateFlow(false)
+    val settingsHydrated: StateFlow<Boolean> = _settingsHydrated.asStateFlow()
+
     val isAutoLaunchAodEnabled: Boolean
         get() = _autoLaunchAodEnabled.value
 
@@ -176,6 +179,7 @@ object PowerTelemetryEngine {
                 store.settingsFlow.collect { settings ->
                     healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
                     _state.update { it.copy(settings = settings) }
+                    _settingsHydrated.value = true
                     lastIntent?.let { processReading(it, recordSample = false) }
                 }
             }
@@ -248,8 +252,10 @@ object PowerTelemetryEngine {
     }
 
     fun setAutoLaunchAodOnPlugIn(enabled: Boolean, syncService: Boolean = true) {
+        val changed = _autoLaunchAodEnabled.value != enabled
         _autoLaunchAodEnabled.value = enabled
-        if (!syncService) return
+        if (!syncService || !changed) return
+        if (!_settingsHydrated.value) return
         val ctx = appContext ?: return
         PowerMonitorService.syncServiceState(
             context = ctx,

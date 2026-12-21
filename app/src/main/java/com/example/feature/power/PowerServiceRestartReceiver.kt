@@ -16,28 +16,9 @@ import kotlinx.coroutines.launch
 class PowerServiceRestartReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_RESTART_POWER_SERVICE) return
-        val pendingResult = goAsync()
-        AKitCoroutineGuards.safeScope(Dispatchers.IO, "PowerRestartReceiver").launch {
-            try {
-                val app = context.applicationContext
-                val powerSettings = PowerPreferencesStore(app).settingsFlow.first()
-                val appPrefs = ThemePreferencesRepository(app).preferencesFlow.first()
-                if ((powerSettings.requiresBackgroundService || appPrefs.autoLaunchAodOnPlugIn) &&
-                    PowerMonitorService.isBackgroundStartAllowed(app)
-                ) {
-                    PowerMonitorService.syncServiceState(
-                        context = app,
-                        settings = powerSettings,
-                        autoLaunchAodOnPlugIn = appPrefs.autoLaunchAodOnPlugIn,
-                    )
-                }
-            } catch (_: Throwable) {
-                // Swallow OEM / Android 12+ background FGS restart restrictions cleanly
-            } finally {
-                runCatching { pendingResult.finish() }
-            }
-        }
+        // Intentionally no-op: headless AlarmManager restarts trigger
+        // ForegroundServiceDidNotStartInTimeException on Android 14/15/16.
+        // Keeping the receiver registered ensures any pending pre-v1.8.6 alarm exits cleanly.
     }
 
     companion object {

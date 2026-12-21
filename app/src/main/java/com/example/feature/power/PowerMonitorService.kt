@@ -22,7 +22,9 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -42,6 +44,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.core.AKitCoroutineGuards
+import com.example.core.CrashLoopBreaker
 import com.example.data.AccentSwatch
 import com.example.data.FloatingPillStyle
 import com.example.data.ThemePreferencesRepository
@@ -70,11 +73,16 @@ class PowerMonitorService : Service() {
     private var lowAlarmLatched = false
     private var overheatAlarmLatched = false
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     @Volatile
     private var shouldStayPersistent = true
 
     @Volatile
     private var autoLaunchAodEnabled = false
+
+    @Volatile
+    private var hasThemePrefsHydrated = false
 
     @Volatile
     private var isServiceInitialized = false
@@ -137,18 +145,19 @@ class PowerMonitorService : Service() {
         // Always create notification channels and promote immediately on the very first lines
         // before any preference read, receiver registration, or WindowManager access.
         createNotificationChannels()
-        if (!startForegroundSafely(PowerTelemetryEngine.state.value)) {
-            stopForegroundAndSelf()
+        if (!startForegroundSafely(PowerTelemetryEngine.state.value, action = "onCreate")) {
+            postStopForegroundAndSelf()
             return
         }
         ensureServiceInitialized()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val actionName = intent?.action ?: "NULL_INTENT"
         // Always satisfy startForegroundService() contract unconditionally at the very top of
         // onStartCommand() before any early return, action check, or stopSelf() call.
         createNotificationChannels()
-        val promoted = startForegroundSafely(PowerTelemetryEngine.state.value)
+        val promoted = startForegroundSafely(PowerTelemetryEngine.state.value, action = actionName)
 
         when (intent?.action) {
             ACTION_STOP -> {
@@ -160,21 +169,30 @@ class PowerMonitorService : Service() {
                         overheatAlarmEnabled = false,
                     )
                 }
-                stopForegroundAndSelf()
+                // Post stop AFTER foreground promotion completes so startForegroundService()
+                // contract is always fulfilled before teardown.
+                postStopForegroundAndSelf()
                 return START_NOT_STICKY
             }
             ACTION_DISMISS_HUD -> {
                 PowerTelemetryEngine.updateSettings { it.copy(hudEnabled = false) }
             }
+            null -> {
+                // Defensive guard: never keep running on a null-intent restart.
+                postStopForegroundAndSelf()
+                return START_NOT_STICKY
+            }
         }
 
         if (!promoted) {
-            stopForegroundAndSelf()
+            postStopForegroundAndSelf()
             return START_NOT_STICKY
         }
 
         ensureServiceInitialized()
-        return START_STICKY
+        // Always return START_NOT_STICKY so Android never silently restarts this service in the
+        // background with a null intent minutes later.
+        return START_NOT_STICKY
     }
 
     private fun ensureServiceInitialized() {
@@ -201,10 +219,11 @@ class PowerMonitorService : Service() {
         }
 
         // Hydrate Design Studio & Auto-Launch AOD preferences directly from DataStore so
-        // cold service restarts after task removal retain full configuration.
+        // cold starts never stop early on uninitialized default values.
         val themePrefsRepo = ThemePreferencesRepository(applicationContext)
         serviceScope.launch {
             themePrefsRepo.preferencesFlow.collect { prefs ->
+                hasThemePrefsHydrated = true
                 autoLaunchAodEnabled = prefs.autoLaunchAodOnPlugIn
                 PowerTelemetryEngine.updateDesignPreferences(prefs)
                 if (PowerTelemetryEngine.isAutoLaunchAodEnabled != prefs.autoLaunchAodOnPlugIn) {
@@ -221,9 +240,10 @@ class PowerMonitorService : Service() {
                 PowerTelemetryEngine.state,
                 PowerTelemetryEngine.designConfig,
                 PowerTelemetryEngine.autoLaunchAodEnabledFlow,
-            ) { state, design, autoAod ->
-                Triple(state, design, autoAod)
-            }.collect { (state, design, autoAod) ->
+                PowerTelemetryEngine.settingsHydrated,
+            ) { state, design, autoAod, powerHydrated ->
+                Quad(state, design, autoAod, powerHydrated)
+            }.collect { (state, design, autoAod, powerHydrated) ->
                 autoLaunchAodEnabled = autoAod
                 val keepAlive = state.settings.requiresBackgroundService || autoAod
                 shouldStayPersistent = keepAlive
@@ -232,33 +252,41 @@ class PowerMonitorService : Service() {
                 evaluateProtectionAlarms(state)
                 updateForegroundNotification(state, autoAod)
 
-                if (!keepAlive) {
-                    stopForegroundAndSelf()
+                // Wait until BOTH DataStore streams have hydrated before auto-stopping,
+                // preventing premature stopForeground/stopSelf during service startup.
+                if (powerHydrated && hasThemePrefsHydrated && !keepAlive) {
+                    postStopForegroundAndSelf()
                 }
             }
         }
     }
 
+    private data class Quad<A, B, C, D>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+    )
+
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Do NOT schedule headless background AlarmManager restarts; Android 14/15/16
+        // blocks background FGS starts and triggers ForegroundServiceDidNotStartInTimeException.
         super.onTaskRemoved(rootIntent)
-        if (shouldStayPersistent) {
-            scheduleImmediateRestart(applicationContext)
-        }
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(powerConnectionReceiver) }
         removeHudOverlay()
         PowerTelemetryEngine.setServiceRunning(false)
+        markServiceStopped()
         isServiceInitialized = false
+        hasThemePrefsHydrated = false
         serviceScope.cancel()
-        if (shouldStayPersistent) {
-            scheduleImmediateRestart(applicationContext)
-        }
         super.onDestroy()
     }
 
-    private fun startForegroundSafely(state: PowerTelemetryState): Boolean {
+    private fun startForegroundSafely(state: PowerTelemetryState, action: String): Boolean {
         val notification = buildSafeOngoingNotification(state, autoLaunchAodEnabled)
         return try {
             val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -275,6 +303,7 @@ class PowerMonitorService : Service() {
             true
         } catch (e: SecurityException) {
             Log.w(TAG, "PowerMonitorService startForeground denied (SecurityException)", e)
+            CrashLoopBreaker.appendDiagnosticError(applicationContext, "PowerMonitorService.startForeground", action, e)
             false
         } catch (e: IllegalStateException) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -284,20 +313,25 @@ class PowerMonitorService : Service() {
             } else {
                 Log.w(TAG, "PowerMonitorService startForeground failed (IllegalStateException)", e)
             }
+            CrashLoopBreaker.appendDiagnosticError(applicationContext, "PowerMonitorService.startForeground", action, e)
             false
         } catch (e: Throwable) {
             Log.w(TAG, "PowerMonitorService startForeground failed unexpectedly", e)
+            CrashLoopBreaker.appendDiagnosticError(applicationContext, "PowerMonitorService.startForeground", action, e)
             false
         }
     }
 
-    private fun stopForegroundAndSelf() {
+    private fun postStopForegroundAndSelf() {
         shouldStayPersistent = false
-        PowerTelemetryEngine.setServiceRunning(false)
-        runCatching {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        mainHandler.post {
+            PowerTelemetryEngine.setServiceRunning(false)
+            markServiceStopped()
+            runCatching {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+            runCatching { stopSelf() }
         }
-        runCatching { stopSelf() }
     }
 
     private fun buildSafeOngoingNotification(state: PowerTelemetryState, autoAod: Boolean): Notification {
@@ -854,20 +888,46 @@ class PowerMonitorService : Service() {
             runCatching { app.sendBroadcast(dismissIntent) }
         }
 
-        fun isBackgroundStartAllowed(context: Context): Boolean {
+        private const val MIN_STOP_AFTER_START_MS = 3_000L
+        private val syncLock = Any()
+        private val companionMainHandler = Handler(Looper.getMainLooper())
+
+        @Volatile
+        private var isActivityResumed = false
+
+        @Volatile
+        private var lastRequestedShouldRun: Boolean? = null
+
+        @Volatile
+        private var lastStartRequestedElapsedMs: Long = 0L
+
+        private var pendingDelayedStop: Runnable? = null
+
+        fun setAppForeground(resumed: Boolean) {
+            isActivityResumed = resumed
+        }
+
+        private fun markServiceStopped() {
+            synchronized(syncLock) {
+                lastRequestedShouldRun = false
+            }
+        }
+
+        fun isAppInForegroundState(context: Context): Boolean {
+            if (isActivityResumed) return true
             val app = context.applicationContext
-            if (Settings.canDrawOverlays(app)) return true
-            val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            if (pm?.isIgnoringBatteryOptimizations(app.packageName) == true) return true
             val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
             val myPid = android.os.Process.myPid()
-            val isForeground = runCatching {
+            return runCatching {
                 am?.runningAppProcesses?.any { proc ->
                     proc.pid == myPid &&
                         proc.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
                 } == true
             }.getOrDefault(false)
-            return isForeground
+        }
+
+        fun isBackgroundStartAllowed(context: Context): Boolean {
+            return isAppInForegroundState(context)
         }
 
         fun syncServiceState(
@@ -880,15 +940,58 @@ class PowerMonitorService : Service() {
             val intent = Intent(app, PowerMonitorService::class.java).apply {
                 action = if (shouldRun) ACTION_SYNC else ACTION_STOP
             }
-            if (!shouldRun) {
-                runCatching { app.stopService(intent) }
-                return
-            }
 
-            // Avoid redundant startForegroundService() calls when the service is already active;
-            // it observes telemetry, design, and preference flows reactively.
-            if (PowerTelemetryEngine.isServiceCurrentlyRunning) {
-                return
+            synchronized(syncLock) {
+                if (!shouldRun) {
+                    val elapsedSinceStart = SystemClock.elapsedRealtime() - lastStartRequestedElapsedMs
+                    if (lastRequestedShouldRun == false && !PowerTelemetryEngine.isServiceCurrentlyRunning) {
+                        return
+                    }
+                    // Never fire stopService() within the first few seconds after startForegroundService()
+                    // so the service always finishes startForeground() cleanly first.
+                    if (lastStartRequestedElapsedMs > 0L && elapsedSinceStart < MIN_STOP_AFTER_START_MS) {
+                        val remainingMs = (MIN_STOP_AFTER_START_MS - elapsedSinceStart).coerceAtLeast(250L)
+                        pendingDelayedStop?.let { companionMainHandler.removeCallbacks(it) }
+                        val stopTask = Runnable {
+                            synchronized(syncLock) {
+                                pendingDelayedStop = null
+                                if (lastRequestedShouldRun == true) return@Runnable
+                                lastRequestedShouldRun = false
+                            }
+                            runCatching { app.stopService(intent) }
+                        }
+                        lastRequestedShouldRun = false
+                        pendingDelayedStop = stopTask
+                        companionMainHandler.postDelayed(stopTask, remainingMs)
+                        return
+                    }
+                    pendingDelayedStop?.let { companionMainHandler.removeCallbacks(it) }
+                    pendingDelayedStop = null
+                    lastRequestedShouldRun = false
+                    runCatching { app.stopService(intent) }
+                    return
+                }
+
+                // Cancel any queued delayed stop if monitoring was re-enabled.
+                pendingDelayedStop?.let {
+                    companionMainHandler.removeCallbacks(it)
+                    pendingDelayedStop = null
+                }
+
+                // Deduplicate start requests: never re-invoke startForegroundService() if already
+                // running or already requested.
+                if (PowerTelemetryEngine.isServiceCurrentlyRunning || lastRequestedShouldRun == true) {
+                    return
+                }
+
+                // Only invoke ContextCompat.startForegroundService() when explicitly enabled AND
+                // the app is currently in a valid foreground state (never from headless background).
+                if (!isAppInForegroundState(app)) {
+                    return
+                }
+
+                lastRequestedShouldRun = true
+                lastStartRequestedElapsedMs = SystemClock.elapsedRealtime()
             }
 
             ensureChannelsStatic(app)
@@ -896,6 +999,8 @@ class PowerMonitorService : Service() {
                 ContextCompat.startForegroundService(app, intent)
             } catch (e: SecurityException) {
                 Log.w(TAG, "Blocked starting PowerMonitorService (SecurityException)", e)
+                CrashLoopBreaker.appendDiagnosticError(app, "PowerMonitorService.startForegroundService", intent.action, e)
+                markServiceStopped()
                 PowerTelemetryEngine.setServiceRunning(false)
             } catch (e: IllegalStateException) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -905,33 +1010,20 @@ class PowerMonitorService : Service() {
                 } else {
                     Log.w(TAG, "Blocked starting PowerMonitorService (IllegalStateException)", e)
                 }
+                CrashLoopBreaker.appendDiagnosticError(app, "PowerMonitorService.startForegroundService", intent.action, e)
+                markServiceStopped()
                 PowerTelemetryEngine.setServiceRunning(false)
             } catch (e: Throwable) {
                 Log.w(TAG, "Unexpected failure starting PowerMonitorService", e)
+                CrashLoopBreaker.appendDiagnosticError(app, "PowerMonitorService.startForegroundService", intent.action, e)
+                markServiceStopped()
                 PowerTelemetryEngine.setServiceRunning(false)
             }
         }
 
         fun scheduleImmediateRestart(context: Context) {
-            val app = context.applicationContext
-            val restartIntent = Intent(app, PowerServiceRestartReceiver::class.java).apply {
-                action = PowerServiceRestartReceiver.ACTION_RESTART_POWER_SERVICE
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                app,
-                RESTART_REQUEST_CODE,
-                restartIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val triggerAt = SystemClock.elapsedRealtime() + 1_200L
-            runCatching {
-                alarmManager?.setAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerAt,
-                    pendingIntent,
-                )
-            }
+            // Intentionally disabled: headless AlarmManager restarts trigger
+            // ForegroundServiceDidNotStartInTimeException on Android 14/15/16.
         }
 
         fun triggerAlarmSoundAndVibration(context: Context) {

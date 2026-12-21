@@ -425,10 +425,16 @@ fun AKitApp(
         }
     }
 
-    // Keep Charging AOD & Design Studio styles synchronized with PowerTelemetryEngine (HUD + AOD)
-    LaunchedEffect(preferences) {
-        PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(preferences.autoLaunchAodOnPlugIn)
-        PowerTelemetryEngine.updateDesignPreferences(preferences)
+    // Keep Charging AOD & Design Studio styles synchronized with PowerTelemetryEngine only from
+    // real DataStore emissions (never from initial default AppPreferences() before load completes).
+    LaunchedEffect(preferencesRepository) {
+        preferencesRepository.preferencesFlow.collect { loadedPrefs ->
+            PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
+                enabled = loadedPrefs.autoLaunchAodOnPlugIn,
+                syncService = false,
+            )
+            PowerTelemetryEngine.updateDesignPreferences(loadedPrefs)
+        }
     }
 
     // Apply user's preferred Default Startup Tab once on cold launch (unless a deep link or AOD More Info arrived)
