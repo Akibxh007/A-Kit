@@ -1,0 +1,859 @@
+package com.example.feature.drop.p2p
+
+import android.graphics.Bitmap
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.CallReceived
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.PermMedia
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.theme.MonoLabelStyle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Loads and caches app icons / media thumbnails asynchronously on `Dispatchers.IO`.
+ */
+@Composable
+fun P2pThumbnailImage(
+    item: P2pSelectableItem,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(item.id) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(item.id) {
+        if (item.category == P2pCategory.APPS && !item.packageName.isNullOrBlank() ||
+            item.category == P2pCategory.PHOTOS ||
+            item.category == P2pCategory.VIDEOS
+        ) {
+            bitmap = P2pMediaRepository.loadThumbnail(context, item)
+        }
+    }
+
+    val bmp = bitmap
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = item.name,
+            contentScale = if (item.category == P2pCategory.APPS) ContentScale.Fit else ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = categoryIcon(item.category, item.isApkPackage || !item.packageName.isNullOrBlank()),
+                contentDescription = item.name,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+fun categoryIcon(category: P2pCategory, isApk: Boolean = false): ImageVector {
+    return when {
+        isApk || category == P2pCategory.APPS -> Icons.Rounded.Android
+        category == P2pCategory.PHOTOS -> Icons.Rounded.Image
+        category == P2pCategory.VIDEOS -> Icons.Rounded.PlayArrow
+        category == P2pCategory.AUDIO -> Icons.Rounded.AudioFile
+        else -> Icons.Rounded.Description
+    }
+}
+
+/**
+ * Animated Nearby Radar Canvas displayed in the bottom half of Sender Connect Screen.
+ */
+@Composable
+fun P2pRadarCanvas(
+    peers: List<P2pDiscoveredPeer>,
+    onPeerTap: (P2pDiscoveredPeer) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "p2p_radar")
+    val pulse by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "pulse",
+    )
+    val ringColor = MaterialTheme.colorScheme.primary
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxR = size.minDimension * 0.46f
+            listOf(0.32f, 0.64f, 0.96f).forEach { frac ->
+                drawCircle(
+                    color = ringColor.copy(alpha = 0.14f),
+                    radius = maxR * frac,
+                    center = center,
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+            }
+            val wave1 = (pulse % 1f)
+            val wave2 = ((pulse + 0.5f) % 1f)
+            listOf(wave1, wave2).forEach { w ->
+                drawCircle(
+                    color = ringColor.copy(alpha = (1f - w) * 0.35f),
+                    radius = maxR * w,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+            drawCircle(color = ringColor, radius = 6.dp.toPx(), center = center)
+        }
+
+        if (peers.isEmpty()) {
+            Text(
+                text = "Scanning nearby Wi-Fi & Direct peers…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp),
+            )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp),
+            ) {
+                items(
+                    items = peers,
+                    key = { it.id },
+                    contentType = { "radar_peer" },
+                ) { peer ->
+                    Surface(
+                        onClick = { onPeerTap(peer) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("p2p_peer_${peer.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Smartphone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = peer.name,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (peer.source == P2pDiscoverySource.NSD) "Tap to connect" else "Wi-Fi Direct",
+                                    style = MonoLabelStyle,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * First-run ShareMe-style guided permission checklist modal sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FastP2pPermissionSheet(
+    status: P2pPermissionStatus,
+    onGrantWifi: () -> Unit,
+    onGrantCamera: () -> Unit,
+    onGrantMedia: () -> Unit,
+    onGrantNotifications: () -> Unit,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = Modifier.testTag("p2p_permission_sheet"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Quick Offline Setup",
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Fast P2P works 100% offline with zero internet or cloud. Grant what you need for direct Wi-Fi speed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            PermissionChecklistRow(
+                icon = Icons.Rounded.WifiTethering,
+                title = "Nearby Wi-Fi & Hotspot",
+                subtitle = "Create & auto-join high-speed local Wi-Fi links",
+                granted = status.wifiGranted,
+                onGrant = onGrantWifi,
+                tag = "p2p_perm_wifi",
+            )
+            PermissionChecklistRow(
+                icon = Icons.Rounded.CameraAlt,
+                title = "Camera (QR Scanner)",
+                subtitle = "Instant pairing with the receiver's QR code",
+                granted = status.cameraGranted,
+                onGrant = onGrantCamera,
+                tag = "p2p_perm_camera",
+            )
+            PermissionChecklistRow(
+                icon = Icons.Rounded.PermMedia,
+                title = "Photos, Videos & Audio",
+                subtitle = "Browse media fast inside the multi-category picker",
+                granted = status.mediaGranted,
+                onGrant = onGrantMedia,
+                tag = "p2p_perm_media",
+            )
+            PermissionChecklistRow(
+                icon = Icons.Rounded.Notifications,
+                title = "Transfer Notifications",
+                subtitle = "Show live speed & progress when screen is locked",
+                granted = status.notificationsGranted,
+                onGrant = onGrantNotifications,
+                tag = "p2p_perm_notif",
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = onContinue,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("p2p_perm_continue_button"),
+            ) {
+                Text(
+                    text = if (status.allCoreGranted) "All Set — Continue" else "Continue Anyway",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionChecklistRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onGrant: () -> Unit,
+    tag: String,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            1.dp,
+            if (granted) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (granted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (granted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            if (granted) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Granted",
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
+                FilledTonalButton(
+                    onClick = onGrant,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag(tag),
+                ) {
+                    Text("Allow", maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * ShareMe-style P2P Home Screen with SHARE | HISTORY sub-tabs, hero Send / Receive cards,
+ * and Recent quick-select strip.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FastP2pHomeView(
+    homeTab: P2pHomeTab,
+    onHomeTabChange: (P2pHomeTab) -> Unit,
+    recentItems: List<P2pSelectableItem>,
+    history: List<P2pHistoryRecord>,
+    isSessionConnected: Boolean,
+    peerName: String,
+    onOpenActiveSession: () -> Unit,
+    onSendClick: () -> Unit,
+    onReceiveClick: () -> Unit,
+    onRecentItemClick: (P2pSelectableItem) -> Unit,
+    onOpenHistoryItem: (P2pHistoryRecord) -> Unit,
+    onInstallHistoryApk: (P2pHistoryRecord) -> Unit,
+    onDeleteHistoryItem: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val dateFmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        PrimaryTabRow(
+            selectedTabIndex = homeTab.ordinal,
+            containerColor = Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            P2pHomeTab.entries.forEach { tab ->
+                Tab(
+                    selected = homeTab == tab,
+                    onClick = { onHomeTabChange(tab) },
+                    text = {
+                        Text(
+                            text = tab.name,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                    },
+                    modifier = Modifier.testTag("p2p_home_tab_${tab.name.lowercase(Locale.US)}"),
+                )
+            }
+        }
+
+        if (homeTab == P2pHomeTab.SHARE) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 14.dp,
+                    bottom = maxOf(contentPadding.calculateBottomPadding(), 96.dp),
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (isSessionConnected) {
+                    item(key = "active_session_banner", contentType = "banner") {
+                        Surface(
+                            onClick = onOpenActiveSession,
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Active Link • $peerName",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = "Tap to return to live transfer session",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                    )
+                                }
+                                Text(
+                                    text = "OPEN",
+                                    style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Hero Send & Receive Tactile Cards
+                item(key = "hero_actions", contentType = "hero") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        HeroActionTile(
+                            title = "Send",
+                            subtitle = "Apps, Photos, Files",
+                            icon = Icons.Rounded.Send,
+                            gradientColors = listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.tertiary,
+                            ),
+                            onClick = onSendClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(152.dp)
+                                .testTag("p2p_send_hero_button"),
+                        )
+                        HeroActionTile(
+                            title = "Receive",
+                            subtitle = "QR & Fast Hotspot",
+                            icon = Icons.Rounded.CallReceived,
+                            gradientColors = listOf(
+                                MaterialTheme.colorScheme.secondary,
+                                MaterialTheme.colorScheme.primary,
+                            ),
+                            onClick = onReceiveClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(152.dp)
+                                .testTag("p2p_receive_hero_button"),
+                        )
+                    }
+                }
+
+                // Feature highlights pill strip
+                item(key = "speed_badge", contentType = "info") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "RAW TCP • 512 KB STREAM",
+                                style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "ZERO INTERNET",
+                                style = MonoLabelStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                // Recent items strip
+                item(key = "recent_header", contentType = "header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Recent",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "1-tap to send",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (recentItems.isEmpty()) {
+                    item(key = "recent_empty", contentType = "empty") {
+                        LiquidGlassCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Tap Send above to grant media access and pick apps, photos, videos, audio, or any file.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+                } else {
+                    item(key = "recent_row", contentType = "recent_strip") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(
+                                items = recentItems,
+                                key = { it.id },
+                                contentType = { "recent_card" },
+                            ) { item ->
+                                Surface(
+                                    onClick = { onRecentItemClick(item) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.width(104.dp),
+                                ) {
+                                    Column(modifier = Modifier.padding(6.dp)) {
+                                        P2pThumbnailImage(
+                                            item = item,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(78.dp)
+                                                .clip(RoundedCornerShape(12.dp)),
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = item.name,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = item.displaySize,
+                                            style = MonoLabelStyle,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // HISTORY SUB-TAB
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 14.dp,
+                    bottom = maxOf(contentPadding.calculateBottomPadding(), 96.dp),
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (history.isNotEmpty()) {
+                    item(key = "history_clear_row", contentType = "header") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${history.size} transfer(s)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = onClearHistory,
+                                modifier = Modifier.testTag("p2p_clear_history_button"),
+                            ) {
+                                Text("Clear History")
+                            }
+                        }
+                    }
+                }
+
+                if (history.isEmpty()) {
+                    item(key = "history_empty", contentType = "empty") {
+                        LiquidGlassCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WifiTethering,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "No Fast P2P transfers yet",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                )
+                                Text(
+                                    text = "Sent and received files appear here with quick Open & Install actions.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(
+                        items = history,
+                        key = { it.id },
+                        contentType = { "history_row" },
+                    ) { rec ->
+                        val dirLabel = if (rec.direction == P2pDirection.SENT) "SENT" else "RECEIVED"
+                        val timeStr = remember(rec.timestampMs) { dateFmt.format(Date(rec.timestampMs)) }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenHistoryItem(rec) }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = categoryIcon(rec.category, rec.isApk),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = rec.name,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "$dirLabel • ${formatP2pBytes(rec.sizeBytes)} • $timeStr",
+                                        style = MonoLabelStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (rec.direction == P2pDirection.RECEIVED && rec.isApk) {
+                                    IconButton(onClick = { onInstallHistoryApk(rec) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.InstallMobile,
+                                            contentDescription = "Install APK",
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                } else {
+                                    IconButton(onClick = { onOpenHistoryItem(rec) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.OpenInNew,
+                                            contentDescription = "Open file",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { onDeleteHistoryItem(rec.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete history item",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroActionTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    gradientColors: List<Color>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(26.dp),
+        color = Color.Transparent,
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(gradientColors))
+                .padding(18.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+                    .align(Alignment.TopStart),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color.White,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

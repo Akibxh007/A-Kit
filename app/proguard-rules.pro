@@ -19,8 +19,10 @@
 -keep public class * extends android.service.notification.NotificationListenerService
 -keep class com.example.feature.power.PowerMonitorService { *; }
 -keep class com.example.feature.drop.DropServerService { *; }
+-keep class com.example.feature.drop.p2p.P2pTransferService { *; }
 -keep class com.example.feature.snapclean.SnapCleanWatcherService { *; }
 -keep class com.example.feature.aod.AodNotificationBridgeService { *; }
+-keep class androidx.core.content.FileProvider { *; }
 
 # Keep all BroadcastReceivers & AppWidgetProviders (including Class.forName() widget lookup in DeskClockRepository)
 -keep public class * extends android.content.BroadcastReceiver
@@ -75,11 +77,14 @@
 -keep class com.example.feature.power.BatteryHealthSource { *; }
 -keep class com.example.feature.drop.DropSharedFile { *; }
 -keep class com.example.feature.drop.DropSharedSnippet { *; }
+-keep class com.example.feature.drop.p2p.** { *; }
 
 # Keep hidden Android PowerProfile reflection safe
 -dontwarn com.android.internal.os.PowerProfile
 
-# Keep AndroidX Startup, WorkManager, DataStore, and ZXing internals clean
+# Keep CameraX, AndroidX Startup, WorkManager, DataStore, and ZXing internals clean
+-keep class androidx.camera.** { *; }
+-dontwarn androidx.camera.**
 -keep class androidx.startup.** { *; }
 -keep class androidx.work.impl.** { *; }
 -keep class androidx.datastore.preferences.protobuf.** { *; }

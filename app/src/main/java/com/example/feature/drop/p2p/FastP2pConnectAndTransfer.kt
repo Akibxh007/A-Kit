@@ -1,0 +1,979 @@
+package com.example.feature.drop.p2p
+
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.example.feature.drop.DropQrGenerator
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.theme.MonoLabelStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class P2pPickerCache(
+    val apps: List<P2pSelectableItem> = emptyList(),
+    val apkFiles: List<P2pSelectableItem> = emptyList(),
+    val photos: List<P2pSelectableItem> = emptyList(),
+    val videos: List<P2pSelectableItem> = emptyList(),
+    val audio: List<P2pSelectableItem> = emptyList(),
+    val files: List<P2pSelectableItem> = emptyList(),
+    val recent: List<P2pSelectableItem> = emptyList(),
+    val loadedCategories: Set<P2pCategory> = emptySet(),
+    val isLoading: Boolean = false,
+)
+
+class FastP2pViewModel(application: Application) : AndroidViewModel(application) {
+    private val _pickerCache = MutableStateFlow(P2pPickerCache())
+    val pickerCache: StateFlow<P2pPickerCache> = _pickerCache.asStateFlow()
+
+    val sessionState = P2pSessionManager.sessionState
+    val history = P2pSessionManager.history
+
+    init {
+        P2pSessionManager.ensureHistoryLoaded(application)
+        loadRecent()
+    }
+
+    fun loadRecent() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val recent = P2pMediaRepository.loadRecentItems(getApplication())
+            _pickerCache.update { it.copy(recent = recent) }
+        }
+    }
+
+    fun ensureCategoryLoaded(category: P2pCategory, force: Boolean = false) {
+        if (!force && _pickerCache.value.loadedCategories.contains(category)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _pickerCache.update { it.copy(isLoading = true) }
+            val app = getApplication<Application>()
+            when (category) {
+                P2pCategory.APPS -> {
+                    val installed = P2pMediaRepository.loadInstalledApps(app)
+                    val apks = P2pMediaRepository.loadApkFiles(app)
+                    _pickerCache.update {
+                        it.copy(
+                            apps = installed,
+                            apkFiles = apks,
+                            loadedCategories = it.loadedCategories + category,
+                            isLoading = false,
+                        )
+                    }
+                }
+                P2pCategory.PHOTOS -> {
+                    val list = P2pMediaRepository.loadPhotos(app)
+                    _pickerCache.update {
+                        it.copy(photos = list, loadedCategories = it.loadedCategories + category, isLoading = false)
+                    }
+                }
+                P2pCategory.VIDEOS -> {
+                    val list = P2pMediaRepository.loadVideos(app)
+                    _pickerCache.update {
+                        it.copy(videos = list, loadedCategories = it.loadedCategories + category, isLoading = false)
+                    }
+                }
+                P2pCategory.AUDIO -> {
+                    val list = P2pMediaRepository.loadAudio(app)
+                    _pickerCache.update {
+                        it.copy(audio = list, loadedCategories = it.loadedCategories + category, isLoading = false)
+                    }
+                }
+                P2pCategory.FILES -> {
+                    val list = P2pMediaRepository.loadFiles(app)
+                    _pickerCache.update {
+                        it.copy(files = list, loadedCategories = it.loadedCategories + category, isLoading = false)
+                    }
+                }
+            }
+        }
+    }
+
+    fun itemsFromSaf(uris: List<Uri>): List<P2pSelectableItem> {
+        val app = getApplication<Application>()
+        return uris.mapNotNull { P2pMediaRepository.itemFromSafUri(app, it) }
+    }
+}
+
+@Composable
+fun FastP2pScreen(
+    viewModel: FastP2pViewModel,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val session by viewModel.sessionState.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val cache by viewModel.pickerCache.collectAsStateWithLifecycle()
+
+    var route by remember { mutableStateOf(P2pScreenRoute.HOME) }
+    var homeTab by remember { mutableStateOf(P2pHomeTab.SHARE) }
+    var activeCategory by remember { mutableStateOf(P2pCategory.APPS) }
+    var selectedMap by remember { mutableStateOf<Map<String, P2pSelectableItem>>(emptyMap()) }
+
+    var permStatus by remember { mutableStateOf(FastP2pPermissions.checkStatus(context)) }
+    var showPermissionSheet by remember { mutableStateOf(false) }
+    var pendingAfterPermRoute by remember { mutableStateOf<P2pScreenRoute?>(null) }
+    var showManualIpDialog by remember { mutableStateOf(false) }
+
+    // Auto-navigate to Transfer screen when connected!
+    LaunchedEffect(session.isConnected, session.isTransferInProgress) {
+        if ((session.isConnected || session.isTransferInProgress) &&
+            (route == P2pScreenRoute.CONNECT_RECEIVER || route == P2pScreenRoute.CONNECT_SENDER)
+        ) {
+            route = P2pScreenRoute.TRANSFER
+        }
+    }
+
+    // Resume retry when returning from Wi-Fi Settings fallback
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permStatus = FastP2pPermissions.checkStatus(context)
+                if (session.showWifiFallback && !session.isConnected) {
+                    P2pSessionManager.retryManualWifiConnection(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    val refreshPermsAndReload: () -> Unit = {
+        permStatus = FastP2pPermissions.checkStatus(context)
+        if (permStatus.mediaGranted) {
+            viewModel.loadRecent()
+            viewModel.ensureCategoryLoaded(activeCategory, force = true)
+        }
+    }
+
+    val wifiPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { refreshPermsAndReload() }
+    val cameraPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { refreshPermsAndReload() }
+    val mediaPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { refreshPermsAndReload() }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { refreshPermsAndReload() }
+
+    val safPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val picked = viewModel.itemsFromSaf(uris)
+            selectedMap = selectedMap + picked.associateBy { it.id }
+        }
+    }
+
+    BackHandler(enabled = route != P2pScreenRoute.HOME) {
+        route = when (route) {
+            P2pScreenRoute.PICKER -> P2pScreenRoute.HOME
+            P2pScreenRoute.CONNECT_SENDER -> P2pScreenRoute.PICKER
+            P2pScreenRoute.CONNECT_RECEIVER -> {
+                P2pSessionManager.disconnect(context)
+                P2pScreenRoute.HOME
+            }
+            P2pScreenRoute.TRANSFER -> P2pScreenRoute.HOME
+            P2pScreenRoute.HOME -> P2pScreenRoute.HOME
+        }
+    }
+
+    val proceedWithPermissionCheck: (P2pScreenRoute) -> Unit = { target ->
+        permStatus = FastP2pPermissions.checkStatus(context)
+        val needsPrompt = when (target) {
+            P2pScreenRoute.CONNECT_RECEIVER -> !permStatus.wifiGranted
+            P2pScreenRoute.PICKER -> !permStatus.mediaGranted
+            else -> false
+        }
+        if (needsPrompt) {
+            pendingAfterPermRoute = target
+            showPermissionSheet = true
+        } else {
+            if (target == P2pScreenRoute.CONNECT_RECEIVER) {
+                P2pSessionManager.startReceiverMode(context)
+            } else if (target == P2pScreenRoute.PICKER) {
+                viewModel.ensureCategoryLoaded(activeCategory)
+            }
+            route = target
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        when (route) {
+            P2pScreenRoute.HOME -> {
+                FastP2pHomeView(
+                    homeTab = homeTab,
+                    onHomeTabChange = { homeTab = it },
+                    recentItems = cache.recent,
+                    history = history,
+                    isSessionConnected = session.isConnected,
+                    peerName = session.peerName,
+                    onOpenActiveSession = { route = P2pScreenRoute.TRANSFER },
+                    onSendClick = { proceedWithPermissionCheck(P2pScreenRoute.PICKER) },
+                    onReceiveClick = { proceedWithPermissionCheck(P2pScreenRoute.CONNECT_RECEIVER) },
+                    onRecentItemClick = { item ->
+                        selectedMap = mapOf(item.id to item)
+                        if (session.isConnected) {
+                            P2pSessionManager.sendBatch(context, listOf(item))
+                            route = P2pScreenRoute.TRANSFER
+                        } else {
+                            P2pSessionManager.startSenderRadar(context, listOf(item))
+                            route = P2pScreenRoute.CONNECT_SENDER
+                        }
+                    },
+                    onOpenHistoryItem = { rec ->
+                        FastP2pPermissions.openFile(context, rec.uriString, rec.localPath, rec.name, rec.mimeType)
+                    },
+                    onInstallHistoryApk = { rec ->
+                        FastP2pPermissions.installApk(context, rec.uriString, rec.localPath, rec.name)
+                    },
+                    onDeleteHistoryItem = { P2pSessionManager.deleteHistoryItem(context, it) },
+                    onClearHistory = { P2pSessionManager.clearHistory(context) },
+                    contentPadding = contentPadding,
+                )
+            }
+
+            P2pScreenRoute.PICKER -> {
+                FastP2pPickerView(
+                    activeCategory = activeCategory,
+                    onCategoryChange = {
+                        activeCategory = it
+                        viewModel.ensureCategoryLoaded(it)
+                    },
+                    installedApps = cache.apps,
+                    apkFiles = cache.apkFiles,
+                    photos = cache.photos,
+                    videos = cache.videos,
+                    audio = cache.audio,
+                    files = cache.files,
+                    isLoadingCategory = cache.isLoading,
+                    selectedMap = selectedMap,
+                    onToggleItem = { item ->
+                        selectedMap = if (selectedMap.containsKey(item.id)) {
+                            selectedMap - item.id
+                        } else {
+                            selectedMap + (item.id to item)
+                        }
+                    },
+                    onClearSelection = { selectedMap = emptyMap() },
+                    onBrowseStorageSaf = { safPickerLauncher.launch(arrayOf("*/*")) },
+                    onSendSelected = {
+                        val batch = selectedMap.values.toList()
+                        if (batch.isNotEmpty()) {
+                            if (session.isConnected) {
+                                P2pSessionManager.sendBatch(context, batch)
+                                selectedMap = emptyMap()
+                                route = P2pScreenRoute.TRANSFER
+                            } else {
+                                P2pSessionManager.startSenderRadar(context, batch)
+                                route = P2pScreenRoute.CONNECT_SENDER
+                            }
+                        }
+                    },
+                    onBack = { route = P2pScreenRoute.HOME },
+                )
+            }
+
+            P2pScreenRoute.CONNECT_RECEIVER -> {
+                ReceiverConnectView(
+                    session = session,
+                    onBack = {
+                        P2pSessionManager.disconnect(context)
+                        route = P2pScreenRoute.HOME
+                    },
+                    onCopyText = { label, text ->
+                        copyP2pText(context, label, text)
+                    },
+                    contentPadding = contentPadding,
+                )
+            }
+
+            P2pScreenRoute.CONNECT_SENDER -> {
+                SenderConnectView(
+                    session = session,
+                    hasCameraPermission = permStatus.cameraGranted,
+                    onRequestCamera = { cameraPermLauncher.launch(android.Manifest.permission.CAMERA) },
+                    onQrScanned = { payload ->
+                        P2pSessionManager.connectFromQr(context, payload)
+                    },
+                    onPeerTap = { peer ->
+                        P2pSessionManager.connectToDiscoveredPeer(context, peer)
+                    },
+                    onManualFallbackClick = { showManualIpDialog = true },
+                    onOpenWifiSettingsFallback = {
+                        val pass = session.fallbackWifiPassword
+                        if (!pass.isNullOrBlank()) copyP2pText(context, "Hotspot Password", pass)
+                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                    },
+                    onBack = {
+                        P2pNetworkManager.stopDiscovery()
+                        route = P2pScreenRoute.PICKER
+                    },
+                    contentPadding = contentPadding,
+                )
+            }
+
+            P2pScreenRoute.TRANSFER -> {
+                TransferProgressView(
+                    session = session,
+                    onCancelFile = { P2pSessionManager.cancelFile(it) },
+                    onShareMore = {
+                        viewModel.ensureCategoryLoaded(activeCategory)
+                        route = P2pScreenRoute.PICKER
+                    },
+                    onDisconnect = {
+                        P2pSessionManager.disconnect(context)
+                        selectedMap = emptyMap()
+                        route = P2pScreenRoute.HOME
+                    },
+                    onOpenItem = { item ->
+                        FastP2pPermissions.openFile(context, item.savedUriString, item.savedPath, item.name, item.mimeType)
+                    },
+                    onInstallApk = { item ->
+                        FastP2pPermissions.installApk(context, item.savedUriString, item.savedPath, item.name)
+                    },
+                    onBackHome = { route = P2pScreenRoute.HOME },
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+    }
+
+    if (showPermissionSheet) {
+        FastP2pPermissionSheet(
+            status = permStatus,
+            onGrantWifi = { wifiPermLauncher.launch(FastP2pPermissions.wifiPermissions()) },
+            onGrantCamera = { cameraPermLauncher.launch(android.Manifest.permission.CAMERA) },
+            onGrantMedia = { mediaPermLauncher.launch(FastP2pPermissions.mediaPermissions()) },
+            onGrantNotifications = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onContinue = {
+                showPermissionSheet = false
+                val target = pendingAfterPermRoute
+                pendingAfterPermRoute = null
+                if (target == P2pScreenRoute.CONNECT_RECEIVER) {
+                    P2pSessionManager.startReceiverMode(context)
+                    route = P2pScreenRoute.CONNECT_RECEIVER
+                } else if (target == P2pScreenRoute.PICKER) {
+                    viewModel.ensureCategoryLoaded(activeCategory)
+                    route = P2pScreenRoute.PICKER
+                }
+            },
+            onDismiss = {
+                showPermissionSheet = false
+                pendingAfterPermRoute = null
+            },
+        )
+    }
+
+    if (showManualIpDialog) {
+        var ipInput by remember { mutableStateOf("192.168.43.1:${P2pQrPayload.DEFAULT_P2P_PORT}") }
+        AlertDialog(
+            onDismissRequest = { showManualIpDialog = false },
+            title = { Text("Manual Peer Connect") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Enter the receiver's IP:port shown under their QR code if discovery is blocked on this network.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = ipInput,
+                        onValueChange = { ipInput = it },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val parsed = P2pQrPayload.decode(ipInput)
+                        if (parsed != null) {
+                            showManualIpDialog = false
+                            P2pSessionManager.connectFromQr(context, parsed)
+                        } else {
+                            Toast.makeText(context, "Enter valid IPv4:port", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                ) { Text("Connect") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualIpDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ReceiverConnectView(
+    session: P2pSessionSnapshot,
+    onBack: () -> Unit,
+    onCopyText: (String, String) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val qrPayloadJson = session.qrPayload?.encodeCompactJson()
+    val qrBitmap: Bitmap? = remember(qrPayloadJson) {
+        if (!qrPayloadJson.isNullOrBlank()) {
+            DropQrGenerator.generateQrBitmap(qrPayloadJson, pixelSize = 560)
+        } else {
+            null
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 6.dp,
+            bottom = maxOf(contentPadding.calculateBottomPadding(), 96.dp),
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "recv_header", contentType = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Receive Files",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = session.connectionModeLabel,
+                        style = MonoLabelStyle,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+
+        item(key = "recv_qr_card", contentType = "qr_card") {
+            LiquidGlassCard(
+                shape = RoundedCornerShape(26.dp),
+                accentColor = MaterialTheme.colorScheme.secondary,
+                selected = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = session.deviceName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    )
+                    if (qrBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White,
+                            shadowElevation = 4.dp,
+                        ) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "Fast P2P receiver QR code",
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier
+                                    .size(230.dp)
+                                    .padding(10.dp)
+                                    .testTag("p2p_receiver_qr_image"),
+                            )
+                        }
+                    } else {
+                        Box(modifier = Modifier.size(210.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = session.statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!session.hotspotSsid.isNullOrBlank() || !session.localIp.isNullOrBlank()) {
+            item(key = "recv_creds", contentType = "credentials") {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Manual Fallback Credentials",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                        if (!session.hotspotSsid.isNullOrBlank()) {
+                            CredCopyRow("Hotspot", session.hotspotSsid, onCopyText)
+                        }
+                        if (!session.hotspotPassword.isNullOrBlank()) {
+                            CredCopyRow("Password", session.hotspotPassword, onCopyText)
+                        }
+                        if (!session.localIp.isNullOrBlank()) {
+                            CredCopyRow("Address", "${session.localIp}:${session.serverPort}", onCopyText)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CredCopyRow(label: String, value: String, onCopy: (String, String) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MonoLabelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = { onCopy(label, value) }) {
+            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy $label", modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SenderConnectView(
+    session: P2pSessionSnapshot,
+    hasCameraPermission: Boolean,
+    onRequestCamera: () -> Unit,
+    onQrScanned: (P2pQrPayload) -> Unit,
+    onPeerTap: (P2pDiscoveredPeer) -> Unit,
+    onManualFallbackClick: () -> Unit,
+    onOpenWifiSettingsFallback: () -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = maxOf(contentPadding.calculateBottomPadding(), 84.dp),
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Scan or Select Receiver",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = session.statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TextButton(onClick = onManualFallbackClick) {
+                Text("Manual")
+            }
+        }
+
+        if (session.errorBanner != null) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = session.errorBanner,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    if (session.showWifiFallback) {
+                        Button(
+                            onClick = onOpenWifiSettingsFallback,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Open Wi-Fi Settings & Auto-Retry")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Top Half: Live CameraX + ZXing QR Scanner
+        FastP2pQrScannerView(
+            hasCameraPermission = hasCameraPermission,
+            onRequestCameraPermission = onRequestCamera,
+            onQrScanned = onQrScanned,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.05f),
+        )
+
+        // Bottom Half: Animated Nearby Radar
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.95f),
+        ) {
+            P2pRadarCanvas(
+                peers = session.discoveredPeers,
+                onPeerTap = onPeerTap,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransferProgressView(
+    session: P2pSessionSnapshot,
+    onCancelFile: (String) -> Unit,
+    onShareMore: () -> Unit,
+    onDisconnect: () -> Unit,
+    onOpenItem: (P2pTransferItemState) -> Unit,
+    onInstallApk: (P2pTransferItemState) -> Unit,
+    onBackHome: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = maxOf(contentPadding.calculateBottomPadding(), 84.dp),
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                IconButton(onClick = onBackHome) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Column {
+                    Text(
+                        text = session.peerName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = if (session.isConnected) "Connected • Bi-directional session" else "Session ended",
+                        style = MonoLabelStyle,
+                        color = if (session.isConnected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onDisconnect,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("p2p_disconnect_button"),
+            ) {
+                Text("Disconnect", maxLines = 1, softWrap = false)
+            }
+        }
+
+        // Overall speed + ETA + progress card
+        LiquidGlassCard(
+            shape = RoundedCornerShape(22.dp),
+            accentColor = MaterialTheme.colorScheme.primary,
+            selected = true,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = formatP2pSpeed(session.speedBytesPerSec),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = if (session.isTransferInProgress) formatP2pEta(session.etaSeconds) else session.statusText,
+                        style = MonoLabelStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { session.overallProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Text(
+                    text = "${formatP2pBytes(session.overallTransferredBytes)} / ${formatP2pBytes(session.overallTotalBytes)} • ${(session.overallProgress * 100f).toInt()}%",
+                    style = MonoLabelStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Scrollable per-file progress list
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(
+                items = session.transferItems,
+                key = { it.id },
+                contentType = { "p2p_transfer_row" },
+            ) { item ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = categoryIcon(item.category, item.isApk),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${formatP2pBytes(item.transferredBytes)} / ${formatP2pBytes(item.totalBytes)}",
+                                    style = MonoLabelStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            when (item.status) {
+                                P2pItemStatus.COMPLETED -> {
+                                    if (item.direction == P2pDirection.RECEIVED) {
+                                        if (item.isApk) {
+                                            FilledTonalButton(
+                                                onClick = { onInstallApk(item) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("INSTALL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                            }
+                                        } else {
+                                            FilledTonalButton(
+                                                onClick = { onOpenItem(item) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("OPEN", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                            }
+                                        }
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = "Sent",
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                        )
+                                    }
+                                }
+                                P2pItemStatus.FAILED, P2pItemStatus.CANCELLED -> {
+                                    Icon(
+                                        Icons.Rounded.ErrorOutline,
+                                        contentDescription = item.error ?: "Failed",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                P2pItemStatus.TRANSFERRING, P2pItemStatus.QUEUED -> {
+                                    IconButton(onClick = { onCancelFile(item.id) }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Cancel file")
+                                    }
+                                }
+                            }
+                        }
+                        if (item.status == P2pItemStatus.TRANSFERRING || item.status == P2pItemStatus.QUEUED) {
+                            LinearProgressIndicator(
+                                progress = { item.progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom "Share more files" button over the persistent bi-directional session
+        Button(
+            onClick = onShareMore,
+            enabled = session.isConnected,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("p2p_share_more_button"),
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Share more files",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+    }
+}
+
+private fun copyP2pText(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+}

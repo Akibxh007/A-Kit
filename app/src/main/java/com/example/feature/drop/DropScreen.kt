@@ -108,6 +108,14 @@ import com.example.ui.components.ModuleHeroCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.MonoLabelStyle
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.feature.drop.p2p.DropTabMode
+import com.example.feature.drop.p2p.FastP2pScreen
+import com.example.feature.drop.p2p.FastP2pViewModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -119,8 +127,89 @@ private enum class PendingWifiPermissionAction {
     SCAN_QR,
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DropScreen(
+    viewModel: DropViewModel,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    var activeMode by rememberSaveable { mutableStateOf(DropTabMode.FAST_P2P) }
+    val p2pViewModel: FastP2pViewModel = viewModel()
+    val layoutDirection = LocalLayoutDirection.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()),
+    ) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("drop_mode_segmented_row"),
+        ) {
+            SegmentedButton(
+                selected = activeMode == DropTabMode.FAST_P2P,
+                onClick = { activeMode = DropTabMode.FAST_P2P },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = activeMode == DropTabMode.FAST_P2P)
+                },
+                modifier = Modifier.testTag("drop_mode_fast_p2p"),
+            ) {
+                Text(
+                    text = "Fast P2P",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            SegmentedButton(
+                selected = activeMode == DropTabMode.WEB_PC_DROP,
+                onClick = { activeMode = DropTabMode.WEB_PC_DROP },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = activeMode == DropTabMode.WEB_PC_DROP)
+                },
+                modifier = Modifier.testTag("drop_mode_web_pc"),
+            ) {
+                Text(
+                    text = "Web / PC Drop",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        val childPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            top = 0.dp,
+            bottom = contentPadding.calculateBottomPadding(),
+        )
+
+        if (activeMode == DropTabMode.FAST_P2P) {
+            FastP2pScreen(
+                viewModel = p2pViewModel,
+                contentPadding = childPadding,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            WebPcDropScreen(
+                viewModel = viewModel,
+                contentPadding = childPadding,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WebPcDropScreen(
     viewModel: DropViewModel,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,

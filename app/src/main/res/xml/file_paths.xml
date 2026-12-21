@@ -12,4 +12,10 @@
     <cache-path
         name="updates_cache"
         path="updates/" />
+    <cache-path
+        name="p2p_temp"
+        path="p2p_temp/" />
+    <external-cache-path
+        name="p2p_ext_cache"
+        path="." />
 </paths>
