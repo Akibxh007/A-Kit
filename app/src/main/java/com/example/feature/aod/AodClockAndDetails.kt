@@ -537,25 +537,27 @@ fun AodClockDisplay(
     accent: Color,
     modifier: Modifier = Modifier,
     compactMode: Boolean = false,
+    scaleFactor: Float = 1f,
 ) {
     if (clockStyle == ClockNumberStyle.OFF) {
         return
     }
-
-    val clockSize = when (clockStyle) {
-        ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> if (compactMode) 30.sp else 66.sp
-        ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> if (compactMode) 39.sp else 88.sp
-        ClockNumberStyle.BOLD_STACKED -> if (compactMode) 34.sp else 74.sp
-        ClockNumberStyle.RETRO_FLIP -> if (compactMode) 30.sp else 64.sp
-        ClockNumberStyle.ANALOG_HYBRID -> if (compactMode) 30.sp else 64.sp
-        else -> if (compactMode) 36.sp else 78.sp
+    val s = scaleFactor.coerceIn(0.85f, 1.75f)
+    val baseClockSize = when (clockStyle) {
+        ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> if (compactMode) 30f else 66f
+        ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> if (compactMode) 39f else 88f
+        ClockNumberStyle.BOLD_STACKED -> if (compactMode) 34f else 74f
+        ClockNumberStyle.RETRO_FLIP -> if (compactMode) 30f else 64f
+        ClockNumberStyle.ANALOG_HYBRID -> if (compactMode) 30f else 64f
+        else -> if (compactMode) 36f else 78f
     }
-    val strokeDp = if (compactMode) 1.2.dp else 2.2.dp
+    val clockSize = (baseClockSize * s).sp
+    val strokeDp = ((if (compactMode) 1.2f else 2.2f) * s).dp
 
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(((if (compactMode) 2f else 6f) * s).dp),
     ) {
         StyledClockDigitsText(
             clockStyle = clockStyle,
@@ -571,8 +573,8 @@ fun AodClockDisplay(
             style = TextStyle(
                 fontFamily = CleanDateSansFontFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = if (compactMode) 9.5.sp else 16.sp,
-                letterSpacing = if (compactMode) 0.3.sp else 0.4.sp,
+                fontSize = ((if (compactMode) 9.5f else 16f) * s).sp,
+                letterSpacing = ((if (compactMode) 0.3f else 0.4f) * s).sp,
             ),
             color = Color(0xFF8C9BAC),
             maxLines = 1,
@@ -660,23 +662,25 @@ fun AodBatteryDetailsRow(
     accent: Color,
     modifier: Modifier = Modifier,
     compactMode: Boolean = false,
+    scaleFactor: Float = 1f,
 ) {
     val safeMetrics = metrics.take(3)
     if (safeMetrics.isEmpty()) return
 
-    val iconSize = if (compactMode) 11.dp else 17.dp
-    val valueSize = if (compactMode) 9.5.sp else 14.5.sp
-    val labelSize = if (compactMode) 7.sp else 10.sp
+    val s = scaleFactor.coerceIn(0.85f, 1.75f)
+    val iconSize = ((if (compactMode) 11f else 17f) * s).dp
+    val valueSize = ((if (compactMode) 9.5f else 14.5f) * s).sp
+    val labelSize = ((if (compactMode) 7f else 10f) * s).sp
 
     when (style) {
         BatteryDetailsCardStyle.OUTLINED_CARDS -> {
             Row(
                 modifier = modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (compactMode) 5.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(((if (compactMode) 5f else 10f) * s).dp),
             ) {
                 safeMetrics.forEach { metric ->
                     Surface(
-                        shape = RoundedCornerShape(if (compactMode) 10.dp else 16.dp),
+                        shape = RoundedCornerShape(((if (compactMode) 10f else 16f) * s).dp),
                         color = Color.Black,
                         border = BorderStroke(1.dp, Color(0xFF1F2730)),
                         modifier = Modifier.weight(1f),
@@ -685,11 +689,11 @@ fun AodBatteryDetailsRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    horizontal = if (compactMode) 4.dp else 8.dp,
-                                    vertical = if (compactMode) 6.dp else 12.dp,
+                                    horizontal = ((if (compactMode) 4f else 8f) * s).dp,
+                                    vertical = ((if (compactMode) 6f else 12f) * s).dp,
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(((if (compactMode) 2f else 5f) * s).dp),
                         ) {
                             Icon(
                                 imageVector = metric.icon,

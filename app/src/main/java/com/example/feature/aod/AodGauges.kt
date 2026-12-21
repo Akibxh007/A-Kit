@@ -123,7 +123,9 @@ fun AodSpeedometerGauge(
     estimateText: String? = null,
     animateFromZeroOnLaunch: Boolean = false,
     sweepReady: Boolean = true,
+    scaleFactor: Float = 1f,
 ) {
+    val s = scaleFactor.coerceIn(0.85f, 1.75f)
     val safeLevelPercent = if (levelPercent.isFinite()) levelPercent.coerceIn(0f, 100f) else 0f
     val safeWattage = if (wattage.isFinite()) wattage.coerceIn(-300f, 300f) else 0f
     val clampedBrightness = (if (brightnessAlpha.isFinite()) brightnessAlpha else 1.0f).coerceIn(0.20f, 1.0f)
@@ -274,7 +276,7 @@ fun AodSpeedometerGauge(
                         style = TextStyle(
                             fontFamily = numberFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = if (compactMode) 28.sp else 50.sp,
+                            fontSize = ((if (compactMode) 28f else 50f) * s).sp,
                             letterSpacing = (-1.2).sp,
                         ),
                         color = primaryTextColor,
@@ -287,17 +289,17 @@ fun AodSpeedometerGauge(
                         style = TextStyle(
                             fontFamily = numberFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (compactMode) 12.sp else 18.sp,
+                            fontSize = ((if (compactMode) 12f else 18f) * s).sp,
                         ),
                         color = activeAccent,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(bottom = if (compactMode) 4.dp else 8.dp),
+                        modifier = Modifier.padding(bottom = ((if (compactMode) 4f else 8f) * s).dp),
                     )
                 }
                 Text(
                     text = bottomPillText ?: subLineText,
-                    style = MonoLabelStyle.copy(fontSize = if (compactMode) 9.sp else 13.sp),
+                    style = MonoLabelStyle.copy(fontSize = ((if (compactMode) 9f else 13f) * s).sp),
                     color = activeAccent,
                     maxLines = 1,
                     softWrap = false,
@@ -345,20 +347,20 @@ fun AodSpeedometerGauge(
                 .padding(horizontal = if (compactMode) 8.dp else 16.dp)
                 .padding(top = verticalOffsetDp.coerceAtLeast(0.dp), bottom = (-verticalOffsetDp).coerceAtLeast(0.dp)),
         ) {
-            val numberFontSize = when {
-                compactMode && !percentagePrimaryDisplay -> 21.sp
-                compactMode -> 22.sp
-                !percentagePrimaryDisplay -> 42.sp
-                isRingAccentGauge -> 44.sp
-                gaugeStyle == GaugeStyle.ANALOG_NEEDLE_DIAL -> 38.sp
-                gaugeStyle == GaugeStyle.HORIZONTAL_BAR_STACK || gaugeStyle == GaugeStyle.INVERTED_FUNNEL_BARS -> 38.sp
-                else -> 50.sp
-            }
-            val suffixFontSize = when {
-                compactMode -> 9.5.sp
-                isRingAccentGauge -> 16.sp
-                else -> 18.sp
-            }
+            val numberFontSize = (when {
+                compactMode && !percentagePrimaryDisplay -> 21f
+                compactMode -> 22f
+                !percentagePrimaryDisplay -> 42f
+                isRingAccentGauge -> 44f
+                gaugeStyle == GaugeStyle.ANALOG_NEEDLE_DIAL -> 38f
+                gaugeStyle == GaugeStyle.HORIZONTAL_BAR_STACK || gaugeStyle == GaugeStyle.INVERTED_FUNNEL_BARS -> 38f
+                else -> 50f
+            } * s).sp
+            val suffixFontSize = (when {
+                compactMode -> 9.5f
+                isRingAccentGauge -> 16f
+                else -> 18f
+            } * s).sp
 
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -387,7 +389,7 @@ fun AodSpeedometerGauge(
                     color = activeAccent,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(bottom = if (compactMode) 3.dp else 7.dp),
+                    modifier = Modifier.padding(bottom = ((if (compactMode) 3f else 7f) * s).dp),
                 )
             }
 
@@ -398,7 +400,7 @@ fun AodSpeedometerGauge(
             ) {
                 Text(
                     text = subLineText,
-                    style = MonoLabelStyle.copy(fontSize = 11.5.sp),
+                    style = MonoLabelStyle.copy(fontSize = (11.5f * s).sp),
                     color = secondaryTextColor,
                     maxLines = 1,
                     softWrap = false,
@@ -415,7 +417,7 @@ fun AodSpeedometerGauge(
                     speedTier = speedTier,
                     accent = activeAccent,
                     compactMode = compactMode,
-                    modifier = Modifier.padding(top = if (compactMode) 2.dp else 5.dp),
+                    modifier = Modifier.padding(top = ((if (compactMode) 2f else 5f) * s).dp),
                 )
             }
         }

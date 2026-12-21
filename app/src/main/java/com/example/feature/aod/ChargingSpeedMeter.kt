@@ -59,7 +59,9 @@ fun ChargingSpeedMeter(
     modifier: Modifier = Modifier,
     compactMode: Boolean = false,
     onDarkSurface: Boolean = false,
+    scaleFactor: Float = 1f,
 ) {
+    val s = scaleFactor.coerceIn(0.85f, 1.75f)
     val absWatts = abs(liveWatts.safeFinite(0f)).coerceIn(0f, 150f)
     val safePeak = max(abs(peakWatts.safeFinite(0f)), absWatts).coerceIn(0f, 150f)
     // Auto-ranging wattage ceiling (30W / 45W / 65W / 90W / 120W) so low & ultra-fast chargers look expressive
@@ -89,13 +91,13 @@ fun ChargingSpeedMeter(
 
     when (style) {
         ChargingSpeedMeterStyle.TACHOMETER_ARC -> {
-            val canvasHeight = if (compactMode) 48.dp else 82.dp
+            val canvasHeight = ((if (compactMode) 48f else 82f) * s).dp
             Column(
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("charging_speed_meter_tachometer"),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 4.dp),
+                verticalArrangement = Arrangement.spacedBy(((if (compactMode) 2f else 4f) * s).dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -227,7 +229,7 @@ fun ChargingSpeedMeter(
                         Text(
                             text = liveFormatted,
                             style = MonoLabelStyle.copy(
-                                fontSize = if (compactMode) 9.5.sp else 13.5.sp,
+                                fontSize = ((if (compactMode) 9.5f else 13.5f) * s).sp,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = primaryTextColor,
@@ -237,7 +239,7 @@ fun ChargingSpeedMeter(
                         if (!compactMode) {
                             Text(
                                 text = "$peakFormatted • MAX ${scaleMaxWatts.toInt()}W",
-                                style = MonoLabelStyle.copy(fontSize = 9.5.sp),
+                                style = MonoLabelStyle.copy(fontSize = (9.5f * s).sp),
                                 color = labelColor,
                                 maxLines = 1,
                                 softWrap = false,
@@ -253,7 +255,7 @@ fun ChargingSpeedMeter(
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("charging_speed_meter_cyber_bar"),
-                verticalArrangement = Arrangement.spacedBy(if (compactMode) 3.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(((if (compactMode) 3f else 6f) * s).dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -263,7 +265,7 @@ fun ChargingSpeedMeter(
                     Text(
                         text = if (compactMode) liveFormatted else "POWER SPEED • $liveFormatted",
                         style = MonoLabelStyle.copy(
-                            fontSize = if (compactMode) 8.5.sp else 11.sp,
+                            fontSize = ((if (compactMode) 8.5f else 11f) * s).sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = accentColor,
@@ -272,7 +274,7 @@ fun ChargingSpeedMeter(
                     )
                     Text(
                         text = peakFormatted,
-                        style = MonoLabelStyle.copy(fontSize = if (compactMode) 8.sp else 10.sp),
+                        style = MonoLabelStyle.copy(fontSize = ((if (compactMode) 8f else 10f) * s).sp),
                         color = labelColor,
                         maxLines = 1,
                         softWrap = false,
@@ -282,7 +284,7 @@ fun ChargingSpeedMeter(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (compactMode) 11.dp else 18.dp),
+                        .height(((if (compactMode) 11f else 18f) * s).dp),
                 ) {
                     val segCount = if (compactMode) 14 else 18
                     val gap = if (compactMode) 2.2.dp.toPx() else 3.2.dp.toPx()
@@ -343,7 +345,7 @@ fun ChargingSpeedMeter(
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("charging_speed_meter_linear_boost"),
-                verticalArrangement = Arrangement.spacedBy(if (compactMode) 3.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(((if (compactMode) 3f else 6f) * s).dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -353,7 +355,7 @@ fun ChargingSpeedMeter(
                     Text(
                         text = if (compactMode) liveFormatted else "BOOST OUTPUT  $liveFormatted",
                         style = MonoLabelStyle.copy(
-                            fontSize = if (compactMode) 8.5.sp else 11.sp,
+                            fontSize = ((if (compactMode) 8.5f else 11f) * s).sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = primaryTextColor,
@@ -362,7 +364,7 @@ fun ChargingSpeedMeter(
                     )
                     Text(
                         text = "$peakFormatted / ${scaleMaxWatts.toInt()}W",
-                        style = MonoLabelStyle.copy(fontSize = if (compactMode) 7.5.sp else 10.sp),
+                        style = MonoLabelStyle.copy(fontSize = ((if (compactMode) 7.5f else 10f) * s).sp),
                         color = accentColor,
                         maxLines = 1,
                         softWrap = false,
@@ -372,7 +374,7 @@ fun ChargingSpeedMeter(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (compactMode) 12.dp else 18.dp),
+                        .height(((if (compactMode) 12f else 18f) * s).dp),
                 ) {
                     val barHeight = size.height * 0.68f
                     val topY = (size.height - barHeight) * 0.5f

@@ -720,7 +720,7 @@ fun FormatControlsCard(
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(AodDateFormatOption.entries, key = { it.storageKey }) { option ->
+                    items(AodDateFormatOption.entries, key = { it.storageKey }, contentType = { "date_format_chip" }) { option ->
                         val selected = preferences.dateFormatOption == option
                         Surface(
                             onClick = { onUpdatePreferences { it.copy(dateFormatOption = option) } },

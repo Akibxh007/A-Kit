@@ -60,12 +60,20 @@ class SnapCleanSweepWorker(
             SnapCleanNotifications.showConsentNeededNotification(applicationContext, consentNeededCount)
         }
 
-        // Keep Auto-Watch alive if the user enabled it and the OS reclaimed the service overnight
-        if (settings.autoWatchEnabled &&
-            !SnapCleanCoordinator.isWatcherRunning.value &&
-            com.example.core.BootReceiver.hasMediaPermission(applicationContext)
-        ) {
-            SnapCleanWatcherService.start(applicationContext)
+        // Keep background Auto-Watch resilient without any foreground service:
+        // 1. Scan for any unreviewed screenshots captured since last check
+        // 2. Re-arm WorkManager ContentUriTrigger + in-process ContentObserver
+        if (settings.autoWatchEnabled && com.example.core.BootReceiver.hasMediaPermission(applicationContext)) {
+            runCatching {
+                SnapCleanCoordinator.processNewlyDetectedScreenshots(
+                    context = applicationContext,
+                    settings = settings,
+                )
+            }
+            SnapCleanContentUriWorker.ensureScheduled(applicationContext)
+            if (!SnapCleanCoordinator.isWatcherRunning.value) {
+                SnapCleanWatcherService.start(applicationContext)
+            }
         }
 
         // Schedule next exact expiration sweep if there are upcoming pending screenshots
@@ -86,13 +94,13 @@ class SnapCleanSweepWorker(
 
         fun ensureScheduled(context: Context) {
             val request = PeriodicWorkRequestBuilder<SnapCleanSweepWorker>(
-                repeatInterval = 1,
-                repeatIntervalTimeUnit = TimeUnit.HOURS,
+                repeatInterval = 15,
+                repeatIntervalTimeUnit = TimeUnit.MINUTES,
             ).build()
 
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
         }

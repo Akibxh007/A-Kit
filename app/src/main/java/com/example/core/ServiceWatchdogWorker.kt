@@ -33,11 +33,12 @@ class ServiceWatchdogWorker(
 
         runCatching {
             val snapSettings = SnapCleanCoordinator.repository(app).getSettingsOnce()
-            if (snapSettings.autoWatchEnabled &&
-                !SnapCleanCoordinator.isWatcherRunning.value &&
-                BootReceiver.hasMediaPermission(app)
-            ) {
-                SnapCleanWatcherService.start(app)
+            if (snapSettings.autoWatchEnabled && BootReceiver.hasMediaPermission(app)) {
+                com.example.feature.snapclean.SnapCleanContentUriWorker.ensureScheduled(app)
+                com.example.feature.snapclean.SnapCleanSweepWorker.ensureScheduled(app)
+                if (!SnapCleanCoordinator.isWatcherRunning.value) {
+                    SnapCleanWatcherService.start(app)
+                }
             }
         }
 

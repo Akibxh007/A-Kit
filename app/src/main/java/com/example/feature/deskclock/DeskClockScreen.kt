@@ -228,7 +228,11 @@ fun DeskClockScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        items(DeskClockMode.entries, key = { it.key }) { mode ->
+                        items(
+                            items = DeskClockMode.entries,
+                            key = { it.key },
+                            contentType = { "desk_clock_mode_chip" },
+                        ) { mode ->
                             val selected = activeMode == mode
                             val icon = when (mode) {
                                 DeskClockMode.CLOCK -> Icons.Rounded.Schedule
@@ -349,12 +353,12 @@ fun DeskClockScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "13 Free Offline Themes",
+                                        text = "18 Free Offline Themes",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Tap any atmospheric theme or open the full Theme & Font gallery",
+                                        text = "5 Live Canvas ambient themes + 13 classic & scenic styles",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -377,7 +381,11 @@ fun DeskClockScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                items(DeskClockTheme.entries, key = { it.key }) { theme ->
+                                items(
+                                    items = DeskClockTheme.liveThemes + DeskClockTheme.staticThemes,
+                                    key = { it.key },
+                                    contentType = { if (it.isLive) "theme_live_thumb" else "theme_static_thumb" },
+                                ) { theme ->
                                     DeskClockThemeThumbnail(
                                         theme = theme,
                                         selected = prefs.theme == theme,
@@ -597,7 +605,7 @@ private fun QuickToolsRow(
         DeskQuickActionTile(
             icon = Icons.Rounded.Palette,
             title = "Themes",
-            subtitle = "13 Free",
+            subtitle = "18 Free • 5 Live",
             onClick = onThemesClick,
             testTag = "desk_clock_open_themes",
             modifier = Modifier.weight(1f),
@@ -635,7 +643,7 @@ private fun QuickToolsColumn(
         DeskQuickActionTile(
             icon = Icons.Rounded.Palette,
             title = "Themes & Fonts",
-            subtitle = "${prefs.theme.label} • 13 Free",
+            subtitle = "${prefs.theme.label} • 18 Free",
             onClick = onThemesClick,
             testTag = "desk_clock_open_themes",
             modifier = Modifier.fillMaxWidth(),

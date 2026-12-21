@@ -465,6 +465,18 @@ private fun ChargingAodScreen(
         ) {
             val isLandscapeOrTablet = maxWidth >= 600.dp || maxWidth > maxHeight
             val availableHeight = maxHeight
+            val landscapeScale = if (isLandscapeOrTablet) {
+                when {
+                    maxWidth >= 840.dp && maxHeight >= 560.dp ->
+                        minOf(maxWidth.value / 780f, maxHeight.value / 500f).coerceIn(1.30f, 1.56f)
+                    maxWidth >= 600.dp && maxHeight >= 460.dp ->
+                        minOf(maxWidth.value / 760f, maxHeight.value / 480f).coerceIn(1.04f, 1.30f)
+                    else -> 1.0f
+                }
+            } else {
+                1.0f
+            }
+            val isLargeTabletLandscape = isLandscapeOrTablet && maxWidth >= 840.dp && maxHeight >= 560.dp
             val effectiveIsCharging = if (state.hasLiveReading) state.isCharging else true
             val effectiveWatts = if (state.hasLiveReading) state.wattage else 18.5f
             val (aodSpeedBadgeText, _) = com.example.feature.aod.resolveChargingSpeedBadge(
@@ -480,10 +492,10 @@ private fun ChargingAodScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        top = if (isLandscapeOrTablet) 18.dp else 64.dp,
-                        bottom = if (isLandscapeOrTablet) 16.dp else 28.dp,
-                        start = if (isLandscapeOrTablet) 28.dp else 24.dp,
-                        end = if (isLandscapeOrTablet) 28.dp else 24.dp,
+                        top = if (isLandscapeOrTablet) (18f * landscapeScale.coerceAtMost(1.35f)).dp else 64.dp,
+                        bottom = if (isLandscapeOrTablet) (16f * landscapeScale.coerceAtMost(1.35f)).dp else 28.dp,
+                        start = if (isLandscapeOrTablet) (28f * landscapeScale.coerceAtMost(1.4f)).dp else 24.dp,
+                        end = if (isLandscapeOrTablet) (28f * landscapeScale.coerceAtMost(1.4f)).dp else 24.dp,
                     ),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -492,16 +504,20 @@ private fun ChargingAodScreen(
                     // LANDSCAPE / TABLET 2-COLUMN CHARGING AOD:
                     // LEFT: Large Clock + Date/Weekday + Notifications + Compact Media Controls
                     // RIGHT: Central Charging Gauge + Speed Meter + 3 Metric Pills + More Info
-                    val landscapeGaugeSize = (availableHeight - 190.dp).coerceIn(146.dp, 214.dp)
+                    val landscapeGaugeSize = if (isLargeTabletLandscape) {
+                        (availableHeight * 0.42f).coerceIn(240.dp, 340.dp)
+                    } else {
+                        (availableHeight - 190.dp).coerceIn(146.dp, 224.dp)
+                    }
 
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .widthIn(max = 1040.dp)
+                            .widthIn(max = if (isLargeTabletLandscape) 1360.dp else 1040.dp)
                             .fillMaxWidth()
                             .testTag("aod_landscape_two_column"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        horizontalArrangement = Arrangement.spacedBy((28f * landscapeScale).dp),
                     ) {
                         // LEFT COLUMN: Clock & Date strictly anchored on the LEFT side
                         Column(
@@ -509,7 +525,7 @@ private fun ChargingAodScreen(
                                 .weight(0.95f)
                                 .testTag("aod_landscape_clock_left"),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                            verticalArrangement = Arrangement.spacedBy((12f * landscapeScale).dp, Alignment.CenterVertically),
                         ) {
                             AodClockDisplay(
                                 clockStyle = prefs.clockNumberStyle,
@@ -517,6 +533,7 @@ private fun ChargingAodScreen(
                                 dateText = currentDateText,
                                 accent = accent,
                                 compactMode = false,
+                                scaleFactor = landscapeScale,
                             )
 
                             if (prefs.showAodNotifications) {
@@ -548,7 +565,7 @@ private fun ChargingAodScreen(
                                         registerUserTouch()
                                         AodNotificationBridgeService.seekTo(targetMs)
                                     },
-                                    compactMode = true,
+                                    compactMode = !isLargeTabletLandscape,
                                     showMockFallback = isManualPreview &&
                                         prefs.aodMediaVisibilityMode == com.example.data.AodMediaVisibilityMode.ALWAYS_SHOW,
                                 )
@@ -561,7 +578,7 @@ private fun ChargingAodScreen(
                                 .weight(1.05f)
                                 .testTag("aod_landscape_gauge_right"),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                            verticalArrangement = Arrangement.spacedBy((10f * landscapeScale).dp, Alignment.CenterVertically),
                         ) {
                             AodSpeedometerGauge(
                                 levelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
@@ -579,6 +596,7 @@ private fun ChargingAodScreen(
                                 showWattsInsteadOfMa = prefs.showWattsInsteadOfMa,
                                 powerSavingSlowAnim = isPowerSavingIdle,
                                 statusBadgeText = aodSpeedBadgeText,
+                                scaleFactor = landscapeScale,
                             )
 
                             com.example.feature.aod.ChargingSpeedMeter(
@@ -587,19 +605,22 @@ private fun ChargingAodScreen(
                                 peakWatts = if (state.hasLiveReading) state.peakSessionWatts else 33.0f,
                                 isCharging = effectiveIsCharging,
                                 accentColor = accent,
-                                compactMode = true,
+                                compactMode = !isLargeTabletLandscape,
                                 onDarkSurface = true,
+                                scaleFactor = if (isLargeTabletLandscape) landscapeScale.coerceAtMost(1.32f) else 1f,
                                 modifier = Modifier
-                                    .widthIn(max = 360.dp)
+                                    .widthIn(max = (360f * landscapeScale).dp)
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = (8f * landscapeScale).dp),
                             )
 
                             AodBatteryDetailsRow(
                                 style = prefs.batteryDetailsStyle,
                                 metrics = resolvedMetrics,
                                 accent = accent,
-                                compactMode = true,
+                                compactMode = !isLargeTabletLandscape,
+                                scaleFactor = if (isLargeTabletLandscape) landscapeScale.coerceAtMost(1.32f) else 1f,
+                                modifier = Modifier.widthIn(max = (460f * landscapeScale).dp),
                             )
 
                             if (prefs.showMoreInfoButton) {
@@ -613,14 +634,17 @@ private fun ChargingAodScreen(
                                     modifier = Modifier.testTag("aod_more_info_link"),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = (14f * landscapeScale).dp,
+                                            vertical = (6f * landscapeScale).dp,
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy((5f * landscapeScale).dp),
                                     ) {
                                         Text(
                                             text = "More Info",
                                             style = MonoLabelStyle.copy(
-                                                fontSize = 12.sp,
+                                                fontSize = (12f * landscapeScale).sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 letterSpacing = 0.7.sp,
                                             ),
@@ -632,7 +656,7 @@ private fun ChargingAodScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.CallMade,
                                             contentDescription = "Open detailed battery health and telemetry",
                                             tint = accent.copy(alpha = 0.90f),
-                                            modifier = Modifier.size(14.dp),
+                                            modifier = Modifier.size((14f * landscapeScale).dp),
                                         )
                                     }
                                 }
@@ -775,10 +799,10 @@ private fun ChargingAodScreen(
                 // 3. BOTTOM ANCHOR: Optional Exit Pill + Hold-to-Trigger Torch | Live Power | Camera
                 Column(
                     modifier = Modifier
-                        .widthIn(max = if (isLandscapeOrTablet) 980.dp else 420.dp)
+                        .widthIn(max = if (isLargeTabletLandscape) 1280.dp else if (isLandscapeOrTablet) 980.dp else 420.dp)
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy((8f * landscapeScale).dp),
                 ) {
                 AnimatedVisibility(
                     visible = showTapHud || !prefs.doubleTapToExit,
@@ -875,20 +899,20 @@ private fun ChargingAodScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy((5f * landscapeScale).dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
                                 contentDescription = null,
                                 tint = accent,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size((18f * landscapeScale).dp),
                             )
                             Text(
                                 text = livePowerText,
                                 style = TextStyle(
                                     fontFamily = MontserratAlternatesFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 22.sp,
+                                    fontSize = (22f * landscapeScale).sp,
                                     letterSpacing = (-0.5).sp,
                                 ),
                                 color = accent,
@@ -899,7 +923,10 @@ private fun ChargingAodScreen(
                         }
                         Text(
                             text = if (prefs.doubleTapToExit) "DOUBLE-TAP TO EXIT" else "TAP FOR EXIT CONTROL",
-                            style = MonoLabelStyle.copy(fontSize = 9.5.sp, letterSpacing = 0.9.sp),
+                            style = MonoLabelStyle.copy(
+                                fontSize = (9.5f * landscapeScale.coerceAtMost(1.38f)).sp,
+                                letterSpacing = 0.9.sp,
+                            ),
                             color = Color(0xFF566373),
                             maxLines = 1,
                             softWrap = false,

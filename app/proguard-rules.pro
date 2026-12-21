@@ -1,21 +1,99 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# A-Kit Release ProGuard / R8 Rules (v1.8.7)
+# Optimized for lightweight APK size with zero runtime crashes or reflection breakage.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve stack trace line numbers & source file hints for CrashLoopBreaker diagnostics
+-keepattributes SourceFile,LineNumberTable
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Application & all Activities (including Translucent Dialog & Standby Activities)
+-keep class com.example.AKitApplication { *; }
+-keep class com.example.MainActivity { *; }
+-keep class com.example.feature.power.ChargingAodActivity { *; }
+-keep class com.example.feature.deskclock.DeskClockActivity { *; }
+-keep class com.example.feature.deskclock.widgets.WidgetTextEditActivity { *; }
+-keep class com.example.feature.snapclean.SnapCleanCustomTimeActivity { *; }
+-keep public class * extends android.app.Activity
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep all Services (PowerMonitorService, DropServerService, SnapCleanWatcherService, AodNotificationBridgeService)
+-keep public class * extends android.app.Service
+-keep public class * extends android.service.notification.NotificationListenerService
+-keep class com.example.feature.power.PowerMonitorService { *; }
+-keep class com.example.feature.drop.DropServerService { *; }
+-keep class com.example.feature.snapclean.SnapCleanWatcherService { *; }
+-keep class com.example.feature.aod.AodNotificationBridgeService { *; }
+
+# Keep all BroadcastReceivers & AppWidgetProviders (including Class.forName() widget lookup in DeskClockRepository)
+-keep public class * extends android.content.BroadcastReceiver
+-keep public class * extends android.appwidget.AppWidgetProvider
+-keep class com.example.core.BootReceiver { *; }
+-keep class com.example.feature.power.PowerServiceRestartReceiver { *; }
+-keep class com.example.feature.snapclean.SnapCleanActionReceiver { *; }
+-keep class com.example.feature.deskclock.widgets.** { *; }
+
+# Keep all WorkManager CoroutineWorker / ListenableWorker subclasses & their (Context, WorkerParameters) constructors
+-keep public class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep public class * extends androidx.work.CoroutineWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.core.ServiceWatchdogWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.feature.snapclean.SnapCleanSweepWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.feature.snapclean.SnapCleanContentUriWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.feature.update.UpdateCheckWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Keep Kotlin enums (values(), valueOf(), entries) used for DataStore / SharedPreferences / Widget persistence
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+    public static ** getEntries();
+}
+
+# Keep persisted data models, JSON DTOs, and reflection targets
+-keep class com.example.data.** { *; }
+-keep class com.example.feature.deskclock.DeskClockTheme { *; }
+-keep class com.example.feature.deskclock.DeskClockStyle { *; }
+-keep class com.example.feature.deskclock.DeskClockDateFormat { *; }
+-keep class com.example.feature.deskclock.DeskClockSleepTimer { *; }
+-keep class com.example.feature.deskclock.DeskClockPreferences { *; }
+-keep class com.example.feature.snapclean.TrackedScreenshot { *; }
+-keep class com.example.feature.snapclean.SnapCleanSettings { *; }
+-keep class com.example.feature.snapclean.ScreenshotStatus { *; }
+-keep class com.example.feature.snapclean.RetentionPolicyOption { *; }
+-keep class com.example.feature.power.PowerSettings { *; }
+-keep class com.example.feature.power.TelemetrySample { *; }
+-keep class com.example.feature.power.ChargingSessionRecord { *; }
+-keep class com.example.feature.power.TempUnit { *; }
+-keep class com.example.feature.power.BatteryHealthSource { *; }
+-keep class com.example.feature.drop.DropSharedFile { *; }
+-keep class com.example.feature.drop.DropSharedSnippet { *; }
+
+# Keep hidden Android PowerProfile reflection safe
+-dontwarn com.android.internal.os.PowerProfile
+
+# Keep AndroidX Startup, WorkManager, DataStore, and ZXing internals clean
+-keep class androidx.startup.** { *; }
+-keep class androidx.work.impl.** { *; }
+-keep class androidx.datastore.preferences.protobuf.** { *; }
+-keep class com.google.zxing.** { *; }
+-dontwarn com.google.zxing.**
+-dontwarn org.bouncycastle.**
+-dontwarn javax.annotation.**
+
+# Keep custom Views / RemoteViews widget classes
+-keepclassmembers class * extends android.view.View {
+    public <init>(android.content.Context);
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+}
+-keepclassmembers class com.example.R$font { *; }
+-keepclassmembers class com.example.R$layout { *; }
+-keepclassmembers class com.example.R$xml { *; }

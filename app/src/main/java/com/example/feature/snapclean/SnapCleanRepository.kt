@@ -19,6 +19,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.AtomicFileStore
 import com.example.core.safeGet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,7 @@ class SnapCleanRepository(private val context: Context) {
         val TOTAL_DELETED_COUNT = intPreferencesKey("total_deleted_count")
         val TOTAL_RECLAIMED_BYTES = longPreferencesKey("total_reclaimed_bytes")
         val LAST_SWEEP_AT_MS = longPreferencesKey("last_sweep_at_ms")
+        val LAST_SCAN_AT_MS = longPreferencesKey("last_scan_at_ms")
         val TRACKED_ITEMS_RAW = stringPreferencesKey("tracked_items_raw")
     }
 
@@ -176,6 +178,18 @@ class SnapCleanRepository(private val context: Context) {
         }
     }
 
+    suspend fun getLastScanAtMs(): Long = runCatching {
+        context.snapCleanDataStore.data.first().safeGet(Keys.LAST_SCAN_AT_MS, 0L)
+    }.getOrDefault(0L)
+
+    suspend fun recordScanTimestamp(nowMs: Long = System.currentTimeMillis()) {
+        runCatching {
+            context.snapCleanDataStore.edit { p ->
+                p[Keys.LAST_SCAN_AT_MS] = nowMs
+            }
+        }
+    }
+
     suspend fun findById(id: String): TrackedScreenshot? =
         getTrackedScreenshotsOnce().firstOrNull { it.id == id }
 
@@ -253,6 +267,126 @@ object SnapCleanCoordinator {
         return repoInstance ?: synchronized(this) {
             repoInstance ?: SnapCleanRepository(context.applicationContext).also { repoInstance = it }
         }
+    }
+
+    private const val MAX_NOTIFIED_IDS = 500
+    private const val NOTIFIED_IDS_FILE = "snapclean_notified_ids.txt"
+    private val notifiedIdsLock = Any()
+    private var notifiedIdsCache: LinkedHashSet<String>? = null
+
+    private fun loadNotifiedIdsLocked(context: Context): LinkedHashSet<String> {
+        notifiedIdsCache?.let { return it }
+        val file = File(context.applicationContext.filesDir, NOTIFIED_IDS_FILE)
+        val raw = AtomicFileStore.readTextSafely(file, maxBytes = 64L * 1024L, deleteIfCorrupt = true)
+        val set = LinkedHashSet<String>()
+        raw?.lineSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.forEach { set.add(it) }
+        while (set.size > MAX_NOTIFIED_IDS) {
+            val it = set.iterator()
+            if (it.hasNext()) {
+                it.next()
+                it.remove()
+            }
+        }
+        notifiedIdsCache = set
+        return set
+    }
+
+    fun hasAlreadyNotified(context: Context, mediaId: String): Boolean {
+        if (mediaId.isBlank()) return false
+        synchronized(notifiedIdsLock) {
+            return loadNotifiedIdsLocked(context).contains(mediaId)
+        }
+    }
+
+    fun markNotified(context: Context, mediaId: String): Boolean {
+        if (mediaId.isBlank()) return false
+        val snapshot: String
+        val newlyMarked: Boolean
+        synchronized(notifiedIdsLock) {
+            val set = loadNotifiedIdsLocked(context)
+            newlyMarked = set.add(mediaId)
+            if (!newlyMarked) return false
+            while (set.size > MAX_NOTIFIED_IDS) {
+                val it = set.iterator()
+                if (it.hasNext()) {
+                    it.next()
+                    it.remove()
+                }
+            }
+            snapshot = set.joinToString("\n")
+        }
+        val file = File(context.applicationContext.filesDir, NOTIFIED_IDS_FILE)
+        AtomicFileStore.writeTextAtomically(file, snapshot)
+        return true
+    }
+
+    /**
+     * Unified detection pipeline called by live ContentObserver, WorkManager ContentUriTrigger,
+     * and periodic fallback SweepWorker. Uses atomic 500-ID persistence so zero duplicates fire.
+     */
+    suspend fun processNewlyDetectedScreenshots(
+        context: Context,
+        settings: SnapCleanSettings? = null,
+        lookbackOverrideSec: Long = 0L,
+    ): Int {
+        val app = context.applicationContext
+        val repo = repository(app)
+        val effectiveSettings = settings ?: repo.getSettingsOnce()
+        if (!effectiveSettings.autoWatchEnabled) return 0
+
+        val nowMs = System.currentTimeMillis()
+        val lastScanMs = repo.getLastScanAtMs()
+        // On very first run after enabling Auto-Watch, only notify captures from the last 2 minutes
+        // so we never spam notifications for hundreds of old screenshots.
+        val effectiveMinSec = when {
+            lookbackOverrideSec > 0L -> lookbackOverrideSec
+            lastScanMs > 0L -> ((lastScanMs / 1000L) - 30L).coerceAtLeast(0L)
+            else -> ((nowMs / 1000L) - 120L).coerceAtLeast(0L)
+        }
+
+        val candidates = queryRecentDeviceScreenshots(
+            context = app,
+            limit = 16,
+            minDateAddedSec = effectiveMinSec,
+        )
+
+        var notifiedCount = 0
+        for (candidate in candidates) {
+            if (hasAlreadyNotified(app, candidate.mediaId)) continue
+
+            val tracked = TrackedScreenshot(
+                id = candidate.mediaId,
+                uriString = candidate.uri.toString(),
+                displayName = candidate.displayName,
+                relativePath = candidate.relativePath,
+                sizeBytes = candidate.sizeBytes,
+                capturedAtMs = candidate.capturedAtMs,
+                expiresAtMs = nowMs + effectiveSettings.defaultRetentionHours.coerceAtLeast(1) * 3_600_000L,
+                status = ScreenshotStatus.PENDING_DELETE,
+                isTestEntry = false,
+                filePath = candidate.filePath,
+            )
+
+            val inserted = repo.registerScreenshotIfNew(tracked)
+            if (inserted && markNotified(app, candidate.mediaId)) {
+                SnapCleanNotifications.showScreenshotCapturedNotification(
+                    context = app,
+                    screenshot = tracked,
+                    defaultRetentionHours = effectiveSettings.defaultRetentionHours,
+                )
+                SnapCleanSweepWorker.scheduleNextSweepFor(app, tracked.expiresAtMs)
+                notifiedCount++
+            } else {
+                // Ensure already-tracked items are remembered in the notified cache
+                markNotified(app, candidate.mediaId)
+            }
+        }
+
+        repo.recordScanTimestamp(nowMs)
+        return notifiedCount
     }
 
     fun setWatcherRunning(running: Boolean) {
@@ -491,7 +625,7 @@ object SnapCleanCoordinator {
                 val dataCol = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
 
                 var inspected = 0
-                while (cursor.moveToNext() && results.size < limit && inspected < 40) {
+                while (cursor.moveToNext() && results.size < limit && inspected < 100) {
                     inspected++
                     if (pendingCol >= 0 && cursor.getInt(pendingCol) == 1) continue
 
@@ -504,9 +638,21 @@ object SnapCleanCoordinator {
                     val relPath = if (relPathCol >= 0) cursor.getString(relPathCol).orEmpty() else ""
                     val checkPath = relPath.ifBlank { absDataPath }
 
-                    val isScreenshotPath = checkPath.contains("screenshots", ignoreCase = true) ||
-                        bucket.contains("screenshots", ignoreCase = true)
-                    if (!isScreenshotPath) continue
+                    val lowerName = name.lowercase(Locale.US)
+                    val lowerPath = checkPath.lowercase(Locale.US)
+                    val lowerBucket = bucket.lowercase(Locale.US)
+
+                    val hasScreenshotName = lowerName.startsWith("screenshot") ||
+                        lowerName.startsWith("screen_") ||
+                        lowerName.startsWith("scr_")
+                    val isScreenshotPath = lowerPath.contains("screenshots") ||
+                        lowerPath.contains("dcim/screenshots") ||
+                        lowerPath.contains("pictures/screenshots") ||
+                        lowerBucket.contains("screenshots")
+                    val isNormalCameraPhoto = (lowerPath.contains("dcim/camera") || lowerBucket == "camera") &&
+                        !hasScreenshotName
+
+                    if (isNormalCameraPhoto || (!isScreenshotPath && !hasScreenshotName)) continue
 
                     val mediaId = cursor.getLong(idCol)
                     val uri = ContentUris.withAppendedId(

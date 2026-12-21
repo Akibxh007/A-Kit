@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -231,7 +232,7 @@ fun DeskClockThemeFontOverlay(
             }
 
             if (activeTab == 0) {
-                // Dense full-bleed 2-Column 16:10 Theme Showcase Grid with live current time
+                // Dense full-bleed 2-Column 16:10 Theme Showcase Grid split into Live & Classic/Scenic
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -241,7 +242,92 @@ fun DeskClockThemeFontOverlay(
                         .fillMaxSize()
                         .testTag("desk_clock_themes_grid"),
                 ) {
-                    items(DeskClockTheme.entries, key = { it.key }) { theme ->
+                    item(
+                        key = "header_live_themes",
+                        span = { GridItemSpan(2) },
+                        contentType = "section_header",
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Live Themes",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = OverlayTextPrimary,
+                                )
+                                Text(
+                                    text = "Smooth offline Canvas ambient motion • Pauses automatically in background",
+                                    fontSize = 11.5.sp,
+                                    color = OverlayTextSecondary,
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = appAccentColor.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, appAccentColor.copy(alpha = 0.45f)),
+                            ) {
+                                Text(
+                                    text = "${DeskClockTheme.liveThemes.size} LIVE",
+                                    style = MonoLabelStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                    color = appAccentColor,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    items(
+                        items = DeskClockTheme.liveThemes,
+                        key = { it.key },
+                        contentType = { "theme_live_card" },
+                    ) { theme ->
+                        DeskClockThemeThumbnail(
+                            theme = theme,
+                            selected = selectedTheme == theme,
+                            appAccentColor = appAccentColor,
+                            fontFamily = activeClockFont,
+                            hourText = liveHourText,
+                            minuteText = liveMinuteText,
+                            largeGridCard = true,
+                            onClick = { onSelectTheme(theme) },
+                        )
+                    }
+
+                    item(
+                        key = "header_classic_themes",
+                        span = { GridItemSpan(2) },
+                        contentType = "section_header",
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, bottom = 2.dp),
+                        ) {
+                            Text(
+                                text = "Classic & Scenic Themes",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = OverlayTextPrimary,
+                            )
+                            Text(
+                                text = "${DeskClockTheme.staticThemes.size} timeless matte, paper, AMOLED & scenic designs",
+                                fontSize = 11.5.sp,
+                                color = OverlayTextSecondary,
+                            )
+                        }
+                    }
+
+                    items(
+                        items = DeskClockTheme.staticThemes,
+                        key = { it.key },
+                        contentType = { "theme_static_card" },
+                    ) { theme ->
                         DeskClockThemeThumbnail(
                             theme = theme,
                             selected = selectedTheme == theme,
@@ -265,7 +351,11 @@ fun DeskClockThemeFontOverlay(
                         .fillMaxSize()
                         .testTag("desk_clock_fonts_grid"),
                 ) {
-                    items(AppFontFamily.entries, key = { it.storageKey }) { font ->
+                    items(
+                        items = AppFontFamily.entries,
+                        key = { it.storageKey },
+                        contentType = { "font_card" },
+                    ) { font ->
                         val isSelected = selectedFont == font
                         val family = remember(font) { resolveAppFontFamily(font) }
 

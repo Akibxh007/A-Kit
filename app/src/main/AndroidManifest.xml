@@ -196,14 +196,7 @@
 
         <service
             android:name=".feature.snapclean.SnapCleanWatcherService"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="specialUse"
-            tools:targetApi="34">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Real-time on-device ContentObserver and FileObserver monitoring Screenshots folder for instant offline retention scheduling." />
-        </service>
+            android:exported="false" />
 
         <receiver
             android:name=".feature.snapclean.SnapCleanActionReceiver"

@@ -360,7 +360,7 @@ fun SettingsModalSheet(
                             .testTag("settings_ui_style_picker_row"),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                        items(AppUiStyle.entries, key = { it.storageKey }, contentType = { "sheet_ui_style_card" }) { style ->
                             UiStylePreviewCard(
                                 style = style,
                                 selected = preferences.uiStyle == style,
@@ -412,7 +412,7 @@ fun SettingsModalSheet(
                             .testTag("settings_font_family_picker_row"),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(AppFontFamily.entries, key = { it.storageKey }) { fontOption ->
+                        items(AppFontFamily.entries, key = { it.storageKey }, contentType = { "sheet_font_card" }) { fontOption ->
                             val isSelected = preferences.appFontFamily == fontOption
                             val previewFamily = remember(fontOption) { resolveAppFontFamily(fontOption) }
                             LiquidGlassCard(

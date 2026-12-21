@@ -25,7 +25,8 @@ enum class DeskClockStyle(
 }
 
 /**
- * 13 high-craft, 100% free & offline Desk Clock themes rendered purely via Jetpack Compose Canvas.
+ * 18 high-craft, 100% free & offline Desk Clock themes rendered purely via Jetpack Compose Canvas
+ * (13 classic/scenic themes + 5 lifecycle-aware animated Live Themes).
  * Legacy theme keys from earlier builds safely migrate to their closest visual counterpart.
  */
 enum class DeskClockTheme(
@@ -33,6 +34,7 @@ enum class DeskClockTheme(
     val label: String,
     val isLight: Boolean,
     val isScenic: Boolean,
+    val isLive: Boolean = false,
 ) {
     AMOLED_PURE_BLACK("pure_amoled_black", "AMOLED Pure Black", false, false),
     CLASSIC_DARK_SLATE("classic_dark_slate", "Classic Dark Slate", false, false),
@@ -46,9 +48,19 @@ enum class DeskClockTheme(
     PEACH_SUNSET_BEACH("peach_sunset_beach", "Peach Sunset Beach", false, true),
     AURORA_NIGHT("aurora_night", "Aurora Night", false, true),
     RETRO_AMBER("retro_amber", "Retro Amber", false, false),
-    MATCH_APP_ACCENT("match_app_accent", "Match App Accent", false, false);
+    MATCH_APP_ACCENT("match_app_accent", "Match App Accent", false, false),
+
+    // 5 Offline Hardware-Accelerated Live Canvas Themes
+    LIVE_AURORA_AMBIENT("live_aurora_ambient", "Aurora Ambient", false, true, true),
+    LIVE_MIDNIGHT_FIREFLIES("live_midnight_fireflies", "Midnight Fireflies", false, true, true),
+    LIVE_RAIN_ON_GLASS("live_rain_on_glass", "Rain on Glass", false, true, true),
+    LIVE_CYBER_SYNTH_GRID("live_cyber_synth_grid", "Cyber Synth Grid", false, true, true),
+    LIVE_BREATHING_SUNSET("live_breathing_sunset", "Breathing Sunset", false, true, true);
 
     companion object {
+        val liveThemes: List<DeskClockTheme> by lazy { entries.filter { it.isLive } }
+        val staticThemes: List<DeskClockTheme> by lazy { entries.filterNot { it.isLive } }
+
         fun fromKey(key: String?): DeskClockTheme {
             if (key.isNullOrBlank()) return CLASSIC_DARK_SLATE
             entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }

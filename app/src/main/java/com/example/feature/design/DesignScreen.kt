@@ -310,7 +310,7 @@ fun DesignScreen(
                                 .testTag("design_ui_style_picker_row"),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                            items(AppUiStyle.entries, key = { it.storageKey }, contentType = { "ui_style_card" }) { style ->
                                 UiStylePreviewCard(
                                     style = style,
                                     selected = preferences.uiStyle == style,
@@ -373,7 +373,7 @@ fun DesignScreen(
                         .testTag("design_ui_style_picker_row"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(AppUiStyle.entries, key = { it.storageKey }) { style ->
+                    items(AppUiStyle.entries, key = { it.storageKey }, contentType = { "ui_style_card" }) { style ->
                         UiStylePreviewCard(
                             style = style,
                             selected = preferences.uiStyle == style,
@@ -402,7 +402,7 @@ fun DesignScreen(
                     .testTag("design_aod_bg_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(AodBackgroundTheme.entries, key = { it.storageKey }) { bgAnim ->
+                items(AodBackgroundTheme.entries, key = { it.storageKey }, contentType = { "aod_bg_card" }) { bgAnim ->
                     val selected = preferences.aodBackgroundTheme == bgAnim
                     VisualStylePickerCard(
                         title = bgAnim.label,
@@ -466,7 +466,7 @@ fun DesignScreen(
                     .testTag("design_clock_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(ClockNumberStyle.entries, key = { it.storageKey }) { style ->
+                items(ClockNumberStyle.entries, key = { it.storageKey }, contentType = { "clock_number_card" }) { style ->
                     val selected = preferences.clockNumberStyle == style
                     VisualStylePickerCard(
                         title = style.label,
@@ -502,7 +502,7 @@ fun DesignScreen(
                     .testTag("design_speed_meter_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(ChargingSpeedMeterStyle.entries, key = { it.storageKey }) { meterStyle ->
+                items(ChargingSpeedMeterStyle.entries, key = { it.storageKey }, contentType = { "speed_meter_card" }) { meterStyle ->
                     val selected = preferences.chargingSpeedMeterStyle == meterStyle
                     VisualStylePickerCard(
                         title = meterStyle.label,
@@ -548,7 +548,7 @@ fun DesignScreen(
                     .testTag("design_gauge_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(GaugeStyle.entries, key = { it.storageKey }) { style ->
+                items(GaugeStyle.entries, key = { it.storageKey }, contentType = { "gauge_style_card" }) { style ->
                     val selected = preferences.gaugeStyle == style
                     VisualStylePickerCard(
                         title = style.label,
@@ -584,7 +584,7 @@ fun DesignScreen(
                     .testTag("design_details_style_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(BatteryDetailsCardStyle.entries, key = { it.storageKey }) { style ->
+                items(BatteryDetailsCardStyle.entries, key = { it.storageKey }, contentType = { "battery_detail_style_card" }) { style ->
                     val selected = preferences.batteryDetailsStyle == style
                     VisualStylePickerCard(
                         title = style.label,
@@ -644,7 +644,7 @@ fun DesignScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.testTag("design_swatches_row"),
                     ) {
-                        items(AccentSwatch.entries, key = { it.storageKey }) { swatch ->
+                        items(AccentSwatch.entries, key = { it.storageKey }, contentType = { "accent_swatch" }) { swatch ->
                             val isSelected = preferences.accentSwatch == swatch
                             val swatchColor = Color(swatch.argbInt)
                             Column(
@@ -796,7 +796,7 @@ fun DesignScreen(
                     .testTag("design_pill_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(FloatingPillStyle.entries, key = { it.storageKey }) { style ->
+                items(FloatingPillStyle.entries, key = { it.storageKey }, contentType = { "floating_pill_style_card" }) { style ->
                     val selected = preferences.floatingPillStyle == style
                     VisualStylePickerCard(
                         title = style.label,

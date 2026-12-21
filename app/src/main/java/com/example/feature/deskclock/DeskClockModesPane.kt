@@ -195,7 +195,7 @@ fun WorldClockPane(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
-                    items(cities, key = { it.zoneId }) { city ->
+                    items(cities, key = { it.zoneId }, contentType = { "world_city_row" }) { city ->
                         WorldCityRowCard(
                             city = city,
                             now = now,
@@ -269,7 +269,7 @@ fun WorldClockPane(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 84.dp),
                 ) {
-                    items(cities, key = { it.zoneId }) { city ->
+                    items(cities, key = { it.zoneId }, contentType = { "world_city_row" }) { city ->
                         WorldCityRowCard(
                             city = city,
                             now = now,
@@ -457,7 +457,7 @@ fun WorldCityPickerOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 20.dp),
             ) {
-                items(filtered, key = { "${it.city}_${it.zoneId}" }) { city ->
+                items(filtered, key = { "${it.city}_${it.zoneId}" }, contentType = { "world_city_picker_row" }) { city ->
                     val isAdded = city.zoneId in selectedZoneIds
                     val (t, amPm) = WorldCityCatalog.formatCityTime(city.zoneId, use24Hour, now)
                     val offset = WorldCityCatalog.formatRelativeOffset(city.zoneId, now)
@@ -568,7 +568,7 @@ fun WorldCityPickerSheet(
                     .height(380.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(filtered, key = { "${it.city}_${it.zoneId}" }) { city ->
+                items(filtered, key = { "${it.city}_${it.zoneId}" }, contentType = { "world_city_sheet_row" }) { city ->
                     val isAdded = city.zoneId in selectedZoneIds
                     val (t, amPm) = WorldCityCatalog.formatCityTime(city.zoneId, use24Hour, now)
                     val offset = WorldCityCatalog.formatRelativeOffset(city.zoneId, now)

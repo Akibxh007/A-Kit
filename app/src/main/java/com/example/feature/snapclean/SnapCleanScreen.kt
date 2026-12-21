@@ -271,7 +271,7 @@ fun SnapCleanScreen(
                                 }
                                 Text(
                                     text = if (state.isWatcherServiceRunning) {
-                                        "Persistent ContentObserver + FileObserver active"
+                                        "ContentObserver + WorkManager active (Zero FGS)"
                                     } else {
                                         "Enable for instant 3-action capture notifications"
                                     },
@@ -378,7 +378,7 @@ fun SnapCleanScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Media: ${if (state.mediaPermissionGranted) "OK" else "Needed"} • Alerts: ${if (state.notificationPermissionGranted) "OK" else "Needed"} • All Files: ${if (state.allFilesAccessGranted) "OK" else "Needed"}",
+                                    text = "Media: ${if (state.mediaPermissionGranted) "OK" else "Needed"} • Alerts: ${if (state.notificationPermissionGranted) "OK" else "Needed"} • Files: ${if (state.allFilesAccessGranted) "OK" else "Opt"} • Battery: ${if (state.batteryOptimizationIgnored) "OK" else "Restricted"}",
                                     style = MonoLabelStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -425,6 +425,27 @@ fun SnapCleanScreen(
                             }
                             Text(
                                 text = "Enables zero-confirmation background auto-deletion of expired screenshots without Android pop-up prompts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        if (!state.batteryOptimizationIgnored) {
+                            OutlinedButton(
+                                onClick = { openBatteryOptimizationSettings(context) },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("snapclean_battery_unrestricted_button"),
+                            ) {
+                                Text(
+                                    text = "Allow Unrestricted Background Alerts",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                            Text(
+                                text = "Prevents HyperOS / Android battery killers from delaying screenshot detection alerts.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -650,7 +671,11 @@ fun SnapCleanScreen(
                 }
             }
         } else {
-            items(items = state.pendingQueue, key = { it.id }) { screenshot ->
+            items(
+                items = state.pendingQueue,
+                key = { it.id },
+                contentType = { "snapclean_pending_card" },
+            ) { screenshot ->
                 PendingScreenshotCard(
                     screenshot = screenshot,
                     nowMs = nowMs,
@@ -1050,5 +1075,24 @@ private fun openAllFilesAccessSettings(context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(fallbackIntent) }
+    }
+}
+
+private fun openBatteryOptimizationSettings(context: Context) {
+    val requestIntent = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${context.packageName}"),
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val launched = runCatching {
+        context.startActivity(requestIntent)
+        true
+    }.getOrDefault(false)
+    if (!launched) {
+        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(fallback) }
     }
 }

@@ -71,7 +71,7 @@ class BootReceiver : BroadcastReceiver() {
                 )
             }
 
-            // 3. Restore SnapCleanWatcherService if Auto-Watch is enabled and media permission is granted
+            // 3. Restore FGS-free SnapClean ContentUriTrigger + in-process ContentObserver if Auto-Watch is enabled
             val snapSettings = runCatching {
                 SnapCleanCoordinator.repository(appContext).getSettingsOnce()
             }.getOrNull()

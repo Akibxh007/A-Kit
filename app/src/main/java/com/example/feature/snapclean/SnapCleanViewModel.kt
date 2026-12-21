@@ -3,9 +3,11 @@ package com.example.feature.snapclean
 import android.Manifest
 import android.app.Application
 import android.app.PendingIntent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -47,6 +49,7 @@ class SnapCleanViewModel(
             mediaPermissionGranted = isMediaPermissionGranted(),
             notificationPermissionGranted = isNotificationPermissionGranted(),
             allFilesAccessGranted = SnapCleanCoordinator.hasAllFilesAccess(),
+            batteryOptimizationIgnored = isBatteryOptimizationIgnored(),
             isWatcherServiceRunning = watcherRunning,
             pendingQueue = pending,
             protectedVault = vault,
@@ -59,6 +62,7 @@ class SnapCleanViewModel(
             mediaPermissionGranted = isMediaPermissionGranted(),
             notificationPermissionGranted = isNotificationPermissionGranted(),
             allFilesAccessGranted = SnapCleanCoordinator.hasAllFilesAccess(),
+            batteryOptimizationIgnored = isBatteryOptimizationIgnored(),
             isWatcherServiceRunning = SnapCleanCoordinator.isWatcherRunning.value,
         ),
     )
@@ -284,5 +288,13 @@ class SnapCleanViewModel(
         } else {
             true
         }
+    }
+
+    private fun isBatteryOptimizationIgnored(): Boolean {
+        return runCatching {
+            val app = getApplication<Application>()
+            val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isIgnoringBatteryOptimizations(app.packageName) ?: true
+        }.getOrDefault(true)
     }
 }
