@@ -26,7 +26,10 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 val persistedPrefs = ThemePreferencesRepository(getApplication()).preferencesFlow.first()
                 PowerTelemetryEngine.updateDesignPreferences(persistedPrefs)
-                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(persistedPrefs.autoLaunchAodOnPlugIn)
+                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
+                    enabled = persistedPrefs.autoLaunchAodOnPlugIn,
+                    syncService = false,
+                )
             }
 
             runCatching {

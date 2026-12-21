@@ -32,9 +32,15 @@ class ServiceWatchdogWorker(
             val appPrefs = ThemePreferencesRepository(app).preferencesFlow.first()
             val needsPowerService = powerSettings.requiresBackgroundService || appPrefs.autoLaunchAodOnPlugIn
 
-            if (needsPowerService && !PowerTelemetryEngine.isServiceCurrentlyRunning) {
+            if (needsPowerService &&
+                !PowerTelemetryEngine.isServiceCurrentlyRunning &&
+                PowerMonitorService.isBackgroundStartAllowed(app)
+            ) {
                 PowerTelemetryEngine.updateDesignPreferences(appPrefs)
-                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(appPrefs.autoLaunchAodOnPlugIn)
+                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
+                    enabled = appPrefs.autoLaunchAodOnPlugIn,
+                    syncService = false,
+                )
                 PowerMonitorService.syncServiceState(
                     context = app,
                     settings = powerSettings,

@@ -67,15 +67,20 @@ class BootReceiver : BroadcastReceiver() {
 
             if (appPrefs != null) {
                 PowerTelemetryEngine.updateDesignPreferences(appPrefs)
-                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(appPrefs.autoLaunchAodOnPlugIn)
+                PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
+                    enabled = appPrefs.autoLaunchAodOnPlugIn,
+                    syncService = false,
+                )
             }
 
             if (powerSettings != null && (powerSettings.requiresBackgroundService || appPrefs?.autoLaunchAodOnPlugIn == true)) {
-                PowerMonitorService.syncServiceState(
-                    context = appContext,
-                    settings = powerSettings,
-                    autoLaunchAodOnPlugIn = appPrefs?.autoLaunchAodOnPlugIn == true,
-                )
+                runCatching {
+                    PowerMonitorService.syncServiceState(
+                        context = appContext,
+                        settings = powerSettings,
+                        autoLaunchAodOnPlugIn = appPrefs?.autoLaunchAodOnPlugIn == true,
+                    )
+                }
             }
 
             // 3. Restore SnapCleanWatcherService if Auto-Watch is enabled and media permission is granted

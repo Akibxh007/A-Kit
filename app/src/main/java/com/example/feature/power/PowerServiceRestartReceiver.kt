@@ -23,7 +23,9 @@ class PowerServiceRestartReceiver : BroadcastReceiver() {
                 val app = context.applicationContext
                 val powerSettings = PowerPreferencesStore(app).settingsFlow.first()
                 val appPrefs = ThemePreferencesRepository(app).preferencesFlow.first()
-                if (powerSettings.requiresBackgroundService || appPrefs.autoLaunchAodOnPlugIn) {
+                if ((powerSettings.requiresBackgroundService || appPrefs.autoLaunchAodOnPlugIn) &&
+                    PowerMonitorService.isBackgroundStartAllowed(app)
+                ) {
                     PowerMonitorService.syncServiceState(
                         context = app,
                         settings = powerSettings,
@@ -31,7 +33,7 @@ class PowerServiceRestartReceiver : BroadcastReceiver() {
                     )
                 }
             } catch (_: Throwable) {
-                // Swallow OEM restart restrictions cleanly
+                // Swallow OEM / Android 12+ background FGS restart restrictions cleanly
             } finally {
                 runCatching { pendingResult.finish() }
             }

@@ -247,8 +247,9 @@ object PowerTelemetryEngine {
         updatePollingState()
     }
 
-    fun setAutoLaunchAodOnPlugIn(enabled: Boolean) {
+    fun setAutoLaunchAodOnPlugIn(enabled: Boolean, syncService: Boolean = true) {
         _autoLaunchAodEnabled.value = enabled
+        if (!syncService) return
         val ctx = appContext ?: return
         PowerMonitorService.syncServiceState(
             context = ctx,

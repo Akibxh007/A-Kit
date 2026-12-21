@@ -2,6 +2,7 @@ package com.example.feature.power
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,6 +29,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -73,6 +75,9 @@ class PowerMonitorService : Service() {
 
     @Volatile
     private var autoLaunchAodEnabled = false
+
+    @Volatile
+    private var isServiceInitialized = false
 
     private var screenOffRetriggerJob: Job? = null
 
@@ -129,11 +134,56 @@ class PowerMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Always create notification channels and promote immediately on the very first lines
+        // before any preference read, receiver registration, or WindowManager access.
+        createNotificationChannels()
+        if (!startForegroundSafely(PowerTelemetryEngine.state.value)) {
+            stopForegroundAndSelf()
+            return
+        }
+        ensureServiceInitialized()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always satisfy startForegroundService() contract unconditionally at the very top of
+        // onStartCommand() before any early return, action check, or stopSelf() call.
+        createNotificationChannels()
+        val promoted = startForegroundSafely(PowerTelemetryEngine.state.value)
+
+        when (intent?.action) {
+            ACTION_STOP -> {
+                PowerTelemetryEngine.updateSettings {
+                    it.copy(
+                        hudEnabled = false,
+                        highChargeAlarmEnabled = false,
+                        lowBatteryAlarmEnabled = false,
+                        overheatAlarmEnabled = false,
+                    )
+                }
+                stopForegroundAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_DISMISS_HUD -> {
+                PowerTelemetryEngine.updateSettings { it.copy(hudEnabled = false) }
+            }
+        }
+
+        if (!promoted) {
+            stopForegroundAndSelf()
+            return START_NOT_STICKY
+        }
+
+        ensureServiceInitialized()
+        return START_STICKY
+    }
+
+    private fun ensureServiceInitialized() {
+        if (isServiceInitialized) return
+        isServiceInitialized = true
+
+        PowerTelemetryEngine.setServiceRunning(true)
         PowerTelemetryEngine.ensureInitialized(applicationContext)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-        createNotificationChannels()
-        startForegroundSafely(PowerTelemetryEngine.state.value)
-        PowerTelemetryEngine.setServiceRunning(true)
 
         // Dynamically register zero-delay charger connection / disconnection + screen-off listener
         val powerFilter = IntentFilter().apply {
@@ -158,7 +208,10 @@ class PowerMonitorService : Service() {
                 autoLaunchAodEnabled = prefs.autoLaunchAodOnPlugIn
                 PowerTelemetryEngine.updateDesignPreferences(prefs)
                 if (PowerTelemetryEngine.isAutoLaunchAodEnabled != prefs.autoLaunchAodOnPlugIn) {
-                    PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(prefs.autoLaunchAodOnPlugIn)
+                    PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(
+                        enabled = prefs.autoLaunchAodOnPlugIn,
+                        syncService = false,
+                    )
                 }
             }
         }
@@ -180,32 +233,10 @@ class PowerMonitorService : Service() {
                 updateForegroundNotification(state, autoAod)
 
                 if (!keepAlive) {
-                    stopSelf()
+                    stopForegroundAndSelf()
                 }
             }
         }
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                shouldStayPersistent = false
-                PowerTelemetryEngine.updateSettings {
-                    it.copy(
-                        hudEnabled = false,
-                        highChargeAlarmEnabled = false,
-                        lowBatteryAlarmEnabled = false,
-                        overheatAlarmEnabled = false,
-                    )
-                }
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            ACTION_DISMISS_HUD -> {
-                PowerTelemetryEngine.updateSettings { it.copy(hudEnabled = false) }
-            }
-        }
-        return START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -219,6 +250,7 @@ class PowerMonitorService : Service() {
         runCatching { unregisterReceiver(powerConnectionReceiver) }
         removeHudOverlay()
         PowerTelemetryEngine.setServiceRunning(false)
+        isServiceInitialized = false
         serviceScope.cancel()
         if (shouldStayPersistent) {
             scheduleImmediateRestart(applicationContext)
@@ -226,22 +258,60 @@ class PowerMonitorService : Service() {
         super.onDestroy()
     }
 
-    private fun startForegroundSafely(state: PowerTelemetryState) {
-        val notification = buildOngoingNotification(state, autoLaunchAodEnabled)
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ServiceCompat.startForeground(
-                    this,
-                    ONGOING_NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
+    private fun startForegroundSafely(state: PowerTelemetryState): Boolean {
+        val notification = buildSafeOngoingNotification(state, autoLaunchAodEnabled)
+        return try {
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
-                startForeground(ONGOING_NOTIFICATION_ID, notification)
+                0
             }
-        }.onFailure {
-            shouldStayPersistent = false
-            runCatching { stopSelf() }
+            ServiceCompat.startForeground(
+                this,
+                ONGOING_NOTIFICATION_ID,
+                notification,
+                fgsType,
+            )
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "PowerMonitorService startForeground denied (SecurityException)", e)
+            false
+        } catch (e: IllegalStateException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                e is ForegroundServiceStartNotAllowedException
+            ) {
+                Log.w(TAG, "PowerMonitorService startForeground not allowed", e)
+            } else {
+                Log.w(TAG, "PowerMonitorService startForeground failed (IllegalStateException)", e)
+            }
+            false
+        } catch (e: Throwable) {
+            Log.w(TAG, "PowerMonitorService startForeground failed unexpectedly", e)
+            false
+        }
+    }
+
+    private fun stopForegroundAndSelf() {
+        shouldStayPersistent = false
+        PowerTelemetryEngine.setServiceRunning(false)
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        runCatching { stopSelf() }
+    }
+
+    private fun buildSafeOngoingNotification(state: PowerTelemetryState, autoAod: Boolean): Notification {
+        return runCatching {
+            buildOngoingNotification(state, autoAod)
+        }.getOrElse {
+            NotificationCompat.Builder(this, CHANNEL_MONITOR_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
+                .setContentTitle("A-Kit Power")
+                .setContentText("Power telemetry active")
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
         }
     }
 
@@ -597,6 +667,7 @@ class PowerMonitorService : Service() {
     }
 
     companion object {
+        private const val TAG = "PowerMonitorService"
         private const val CHANNEL_MONITOR_ID = "akit_power_monitor_channel"
         private const val CHANNEL_ALERTS_ID = "akit_power_alerts_channel"
         private const val CHANNEL_AOD_LAUNCH_ID = "akit_aod_lockscreen_launch_channel"
@@ -654,9 +725,9 @@ class PowerMonitorService : Service() {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
-            nm.createNotificationChannel(monitorChannel)
-            nm.createNotificationChannel(alertChannel)
-            nm.createNotificationChannel(aodLaunchChannel)
+            runCatching { nm.createNotificationChannel(monitorChannel) }
+            runCatching { nm.createNotificationChannel(alertChannel) }
+            runCatching { nm.createNotificationChannel(aodLaunchChannel) }
         }
 
         /**
@@ -783,6 +854,22 @@ class PowerMonitorService : Service() {
             runCatching { app.sendBroadcast(dismissIntent) }
         }
 
+        fun isBackgroundStartAllowed(context: Context): Boolean {
+            val app = context.applicationContext
+            if (Settings.canDrawOverlays(app)) return true
+            val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm?.isIgnoringBatteryOptimizations(app.packageName) == true) return true
+            val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val myPid = android.os.Process.myPid()
+            val isForeground = runCatching {
+                am?.runningAppProcesses?.any { proc ->
+                    proc.pid == myPid &&
+                        proc.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                } == true
+            }.getOrDefault(false)
+            return isForeground
+        }
+
         fun syncServiceState(
             context: Context,
             settings: PowerSettings,
@@ -793,10 +880,35 @@ class PowerMonitorService : Service() {
             val intent = Intent(app, PowerMonitorService::class.java).apply {
                 action = if (shouldRun) ACTION_SYNC else ACTION_STOP
             }
-            if (shouldRun) {
-                runCatching { app.startForegroundService(intent) }
-            } else {
+            if (!shouldRun) {
                 runCatching { app.stopService(intent) }
+                return
+            }
+
+            // Avoid redundant startForegroundService() calls when the service is already active;
+            // it observes telemetry, design, and preference flows reactively.
+            if (PowerTelemetryEngine.isServiceCurrentlyRunning) {
+                return
+            }
+
+            ensureChannelsStatic(app)
+            try {
+                ContextCompat.startForegroundService(app, intent)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Blocked starting PowerMonitorService (SecurityException)", e)
+                PowerTelemetryEngine.setServiceRunning(false)
+            } catch (e: IllegalStateException) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    e is ForegroundServiceStartNotAllowedException
+                ) {
+                    Log.w(TAG, "Blocked starting PowerMonitorService (ForegroundServiceStartNotAllowedException)", e)
+                } else {
+                    Log.w(TAG, "Blocked starting PowerMonitorService (IllegalStateException)", e)
+                }
+                PowerTelemetryEngine.setServiceRunning(false)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Unexpected failure starting PowerMonitorService", e)
+                PowerTelemetryEngine.setServiceRunning(false)
             }
         }
 
