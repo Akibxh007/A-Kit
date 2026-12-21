@@ -232,6 +232,10 @@
             android:foregroundServiceType="dataSync"
             tools:targetApi="34" />
 
+        <receiver
+            android:name=".feature.drop.p2p.InstallResultReceiver"
+            android:exported="false" />
+
         <service
             android:name=".feature.aod.AodNotificationBridgeService"
             android:exported="false"

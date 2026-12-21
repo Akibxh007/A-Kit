@@ -477,6 +477,21 @@ private fun ChargingAodScreen(
                 1.0f
             }
             val isLargeTabletLandscape = isLandscapeOrTablet && maxWidth >= 840.dp && maxHeight >= 560.dp
+            val horizPadDp = if (isLandscapeOrTablet) (28f * landscapeScale.coerceAtMost(1.4f)) * 2f else 48f
+            val colGapDp = if (isLandscapeOrTablet) 28f * landscapeScale else 0f
+            val estLeftColDp = (maxWidth.value - horizPadDp - colGapDp) * 0.475f
+            val maxSafeClockScale = (estLeftColDp / 215f).coerceIn(1.0f, 2.25f)
+            val clockScale = when {
+                isLargeTabletLandscape -> (landscapeScale * 1.45f).coerceIn(1.80f, 2.25f).coerceAtMost(maxSafeClockScale)
+                isLandscapeOrTablet && maxWidth >= 600.dp -> (landscapeScale * 1.38f).coerceIn(1.45f, 1.92f).coerceAtMost(maxSafeClockScale)
+                isLandscapeOrTablet -> 1.22f.coerceAtMost(maxSafeClockScale)
+                else -> 1.0f
+            }
+            val wattScale = if (isLandscapeOrTablet && maxWidth >= 600.dp) {
+                clockScale.coerceIn(1.45f, 1.95f)
+            } else {
+                landscapeScale
+            }
             val effectiveIsCharging = if (state.hasLiveReading) state.isCharging else true
             val effectiveWatts = if (state.hasLiveReading) state.wattage else 18.5f
             val (aodSpeedBadgeText, _) = com.example.feature.aod.resolveChargingSpeedBadge(
@@ -533,7 +548,7 @@ private fun ChargingAodScreen(
                                 dateText = currentDateText,
                                 accent = accent,
                                 compactMode = false,
-                                scaleFactor = landscapeScale,
+                                scaleFactor = clockScale,
                             )
 
                             if (prefs.showAodNotifications) {
@@ -899,20 +914,20 @@ private fun ChargingAodScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy((5f * landscapeScale).dp),
+                            horizontalArrangement = Arrangement.spacedBy((5f * wattScale).dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
                                 contentDescription = null,
                                 tint = accent,
-                                modifier = Modifier.size((18f * landscapeScale).dp),
+                                modifier = Modifier.size((18f * wattScale).dp),
                             )
                             Text(
                                 text = livePowerText,
                                 style = TextStyle(
                                     fontFamily = MontserratAlternatesFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = (22f * landscapeScale).sp,
+                                    fontSize = (22f * wattScale).sp,
                                     letterSpacing = (-0.5).sp,
                                 ),
                                 color = accent,

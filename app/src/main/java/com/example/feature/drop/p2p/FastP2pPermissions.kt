@@ -145,9 +145,36 @@ object FastP2pPermissions {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
-            context.startActivity(intent)
+            val chooser = Intent.createChooser(intent, "Install $fileName").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
         }.onFailure {
-            Toast.makeText(context, "Could not launch installer for $fileName", Toast.LENGTH_SHORT).show()
+            runCatching { context.startActivity(intent) }.onFailure {
+                Toast.makeText(context, "Could not launch installer for $fileName", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun openWithChooser(context: Context, uriString: String?, localPath: String?, fileName: String, mimeType: String) {
+        val uri = resolveShareableUri(context, uriString, localPath)
+        if (uri == null) {
+            Toast.makeText(context, "File is no longer available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, if (fileName.endsWith(".apks", true)) "*/*" else mimeType)
+            clipData = ClipData.newRawUri(fileName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(intent, "Open $fileName with…").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+        }.onFailure {
+            Toast.makeText(context, "No compatible app found", Toast.LENGTH_SHORT).show()
         }
     }
 

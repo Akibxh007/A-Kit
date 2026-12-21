@@ -84,6 +84,7 @@ fun FastP2pQrScannerView(
     onRequestCameraPermission: () -> Unit,
     onQrScanned: (P2pQrPayload) -> Unit,
     modifier: Modifier = Modifier,
+    resetKey: Int = 0,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -94,7 +95,7 @@ fun FastP2pQrScannerView(
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
 
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
-    val scanAccepted = remember { AtomicBoolean(false) }
+    val scanAccepted = remember(resetKey) { AtomicBoolean(false) }
 
     val qrReader = remember {
         MultiFormatReader().apply {
@@ -192,12 +193,17 @@ fun FastP2pQrScannerView(
                                         val text = decodeQrFromProxy(proxy, qrReader)
                                         if (!text.isNullOrBlank()) {
                                             val parsed = P2pQrPayload.decode(text)
-                                            mainExecutor.execute {
-                                                if (parsed != null && scanAccepted.compareAndSet(false, true)) {
-                                                    pulseVibration(context)
-                                                    runCatching { provider.unbindAll() }
-                                                    latestOnQrScanned(parsed)
-                                                } else if (parsed == null) {
+                                            if (parsed != null) {
+                                                // Atomic lock right on the analyzer thread so requestNetwork() fires strictly once
+                                                if (scanAccepted.compareAndSet(false, true)) {
+                                                    mainExecutor.execute {
+                                                        pulseVibration(context)
+                                                        runCatching { provider.unbindAll() }
+                                                        latestOnQrScanned(parsed)
+                                                    }
+                                                }
+                                            } else {
+                                                mainExecutor.execute {
                                                     invalidHint = true
                                                 }
                                             }

@@ -196,20 +196,24 @@ object P2pSessionManager {
                 }
 
                 override fun onBatchFinished(direction: P2pDirection) {
-                    val verb = if (direction == P2pDirection.SENT) "Sent" else "Received"
+                    val statusMsg = if (direction == P2pDirection.SENT) {
+                        "Sent complete! All files delivered."
+                    } else {
+                        "Received complete! Saved to Download/A-Kit."
+                    }
                     _sessionState.update { snap ->
                         snap.copy(
                             isTransferInProgress = false,
                             hasCompletedBatch = true,
                             overallTransferredBytes = snap.overallTotalBytes,
                             etaSeconds = 0L,
-                            statusText = "$verb complete! Saved to Download/A-Kit.",
+                            statusText = statusMsg,
                         )
                     }
                     P2pTransferService.updateProgress(
                         app,
                         "Fast P2P Transfer Complete",
-                        "Session open — ready to share more files",
+                        statusMsg,
                         100,
                     )
                 }
@@ -396,6 +400,11 @@ object P2pSessionManager {
                 connectTcpWithRetries(app, payload.ip, payload.ip, payload.port, wifiNet)
             }
         }
+    }
+
+    fun retryAutoConnect(context: Context) {
+        val saved = lastTargetPayload ?: return
+        connectFromQr(context, saved)
     }
 
     fun retryManualWifiConnection(context: Context) {

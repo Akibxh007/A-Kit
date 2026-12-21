@@ -391,6 +391,7 @@ fun AKitApp(
     var appliedStartupTab by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var deskClockOverlay by remember { mutableStateOf(DeskClockOverlayType.NONE) }
+    var hideBottomNavForP2p by remember { mutableStateOf(false) }
     var showSplashOverlay by rememberSaveable {
         mutableStateOf(incomingDropUrl.isNullOrBlank() && !openPowerTabRequested && !openUpdateDialogRequested)
     }
@@ -576,16 +577,25 @@ fun AKitApp(
                             AKitDestination.DROP -> DropScreen(
                                 viewModel = dropViewModel,
                                 contentPadding = listContentPadding,
+                                onFullScreenSubscreenChanged = { hideBottomNavForP2p = it },
                             )
                         }
                     }
 
-                    // Always keep the centered Bottom Navigation Bar across phones, foldables, tablets & landscape
-                    AKitBottomNavigationBar(
-                        currentDestination = currentDestination,
-                        onSelectDestination = { currentDestination = it },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
+                    // Keep the centered Bottom Navigation Bar across tabs, hiding it inside Fast P2P full-screen sub-screens
+                    val showBottomBar = !(currentDestination == AKitDestination.DROP && hideBottomNavForP2p)
+                    if (showBottomBar) {
+                        AKitBottomNavigationBar(
+                            currentDestination = currentDestination,
+                            onSelectDestination = {
+                                if (it != AKitDestination.DROP) {
+                                    hideBottomNavForP2p = false
+                                }
+                                currentDestination = it
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
 

@@ -1,4 +1,4 @@
-# A-Kit Release ProGuard / R8 Rules (v1.8.7)
+# A-Kit Release ProGuard / R8 Rules (v1.9.1)
 # Optimized for lightweight APK size with zero runtime crashes or reflection breakage.
 
 # Preserve stack trace line numbers & source file hints for CrashLoopBreaker diagnostics
@@ -30,6 +30,8 @@
 -keep class com.example.core.BootReceiver { *; }
 -keep class com.example.feature.power.PowerServiceRestartReceiver { *; }
 -keep class com.example.feature.snapclean.SnapCleanActionReceiver { *; }
+-keep class com.example.feature.drop.p2p.SplitApkInstaller { *; }
+-keep class com.example.feature.drop.p2p.InstallResultReceiver { *; }
 -keep class com.example.feature.deskclock.widgets.** { *; }
 
 # Keep all WorkManager CoroutineWorker / ListenableWorker subclasses & their (Context, WorkerParameters) constructors

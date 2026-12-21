@@ -133,10 +133,17 @@ fun DropScreen(
     viewModel: DropViewModel,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onFullScreenSubscreenChanged: (Boolean) -> Unit = {},
 ) {
     var activeMode by rememberSaveable { mutableStateOf(DropTabMode.FAST_P2P) }
     val p2pViewModel: FastP2pViewModel = viewModel()
     val layoutDirection = LocalLayoutDirection.current
+
+    androidx.compose.runtime.LaunchedEffect(activeMode) {
+        if (activeMode != DropTabMode.FAST_P2P) {
+            onFullScreenSubscreenChanged(false)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -196,6 +203,7 @@ fun DropScreen(
             FastP2pScreen(
                 viewModel = p2pViewModel,
                 contentPadding = childPadding,
+                onFullScreenSubscreenChanged = onFullScreenSubscreenChanged,
                 modifier = Modifier.weight(1f),
             )
         } else {

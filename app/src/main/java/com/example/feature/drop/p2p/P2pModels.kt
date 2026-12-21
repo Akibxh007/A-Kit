@@ -201,8 +201,12 @@ data class P2pTransferItemState(
             0f
         }
 
+    val isSplitApks: Boolean
+        get() = name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true)
+
     val isApk: Boolean
         get() = name.endsWith(".apk", ignoreCase = true) ||
+            isSplitApks ||
             mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
 }
 
@@ -219,8 +223,12 @@ data class P2pHistoryRecord(
     val uriString: String? = null,
     val localPath: String? = null,
 ) {
+    val isSplitApks: Boolean
+        get() = name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true)
+
     val isApk: Boolean
         get() = name.endsWith(".apk", ignoreCase = true) ||
+            isSplitApks ||
             mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
 }
 

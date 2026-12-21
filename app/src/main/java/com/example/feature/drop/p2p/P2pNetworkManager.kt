@@ -95,43 +95,83 @@ object P2pNetworkManager {
             return
         }
         stopLocalOnlyHotspot()
+        val prefers5Ghz = runCatching { wm.is5GHzBandSupported }.getOrDefault(false)
+        val callback = object : WifiManager.LocalOnlyHotspotCallback() {
+            override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
+                hotspotReservation = reservation
+                isHotspotActive = true
+                onStarted(extractHotspotDetails(reservation))
+            }
+
+            override fun onStopped() {
+                hotspotReservation = null
+                isHotspotActive = false
+                onStopped()
+            }
+
+            override fun onFailed(reason: Int) {
+                hotspotReservation = null
+                isHotspotActive = false
+                val msg = when (reason) {
+                    ERROR_INCOMPATIBLE_MODE ->
+                        "Portable Hotspot is already ON — sharing via your active hotspot/LAN IP."
+                    ERROR_TETHERING_DISALLOWED ->
+                        "Offline Hotspot restricted by ROM — falling back to current Wi-Fi/Hotspot IP."
+                    ERROR_NO_CHANNEL ->
+                        "Wi-Fi channel busy — falling back to active Wi-Fi/Hotspot IP."
+                    else ->
+                        "Local-Only Hotspot unavailable (code $reason) — using active Wi-Fi/Hotspot IP."
+                }
+                onError(msg)
+            }
+        }
+        val mainHandler = Handler(Looper.getMainLooper())
         try {
-            wm.startLocalOnlyHotspot(
-                object : WifiManager.LocalOnlyHotspotCallback() {
-                    override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
-                        hotspotReservation = reservation
-                        isHotspotActive = true
-                        onStarted(extractHotspotDetails(reservation))
-                    }
-
-                    override fun onStopped() {
-                        hotspotReservation = null
-                        isHotspotActive = false
-                        onStopped()
-                    }
-
-                    override fun onFailed(reason: Int) {
-                        hotspotReservation = null
-                        isHotspotActive = false
-                        val msg = when (reason) {
-                            ERROR_INCOMPATIBLE_MODE ->
-                                "Portable Hotspot is already ON — sharing via your active hotspot/LAN IP."
-                            ERROR_TETHERING_DISALLOWED ->
-                                "Offline Hotspot restricted by ROM — falling back to current Wi-Fi/Hotspot IP."
-                            ERROR_NO_CHANNEL ->
-                                "Wi-Fi channel busy — falling back to active Wi-Fi/Hotspot IP."
-                            else ->
-                                "Local-Only Hotspot unavailable (code $reason) — using active Wi-Fi/Hotspot IP."
-                        }
-                        onError(msg)
-                    }
-                },
-                Handler(Looper.getMainLooper()),
-            )
+            // Explicitly prefer 5 GHz band on Android 13+ when supported by hardware;
+            // fall back cleanly to standard auto-band startLocalOnlyHotspot() if unsupported/rejected.
+            val startedWith5Ghz = if (prefers5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                tryStartLocalOnlyHotspot5Ghz(wm, app, callback, mainHandler)
+            } else {
+                false
+            }
+            if (!startedWith5Ghz) {
+                wm.startLocalOnlyHotspot(callback, mainHandler)
+            }
         } catch (se: SecurityException) {
             onError("Permission required for Local-Only Hotspot. Using active Wi-Fi/Hotspot IP.")
         } catch (t: Throwable) {
             onError("Hotspot unavailable (${t.message ?: "OEM limit"}). Using active Wi-Fi/Hotspot IP.")
+        }
+    }
+
+    /**
+     * Attempts to launch a 5 GHz Local-Only Hotspot via `SoftApConfiguration` on Android 13+
+     * (using reflection so public compile SDK builds cleanly). Returns `false` if unavailable
+     * or rejected so the caller immediately falls back to auto-band 2.4/5 GHz.
+     */
+    private fun tryStartLocalOnlyHotspot5Ghz(
+        wm: WifiManager,
+        context: Context,
+        callback: WifiManager.LocalOnlyHotspotCallback,
+        handler: Handler,
+    ): Boolean {
+        return runCatching {
+            val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+            val builder = builderClass.getDeclaredConstructor().newInstance()
+            // BAND_5GHZ = 2
+            builderClass.getMethod("setBand", Int::class.javaPrimitiveType).invoke(builder, 2)
+            val softApConfig = builderClass.getMethod("build").invoke(builder)
+            val executor = ContextCompat.getMainExecutor(context)
+            val startMethod = wm.javaClass.getMethod(
+                "startLocalOnlyHotspot",
+                softApConfig.javaClass,
+                java.util.concurrent.Executor::class.java,
+                WifiManager.LocalOnlyHotspotCallback::class.java,
+            )
+            startMethod.invoke(wm, softApConfig, executor, callback)
+            true
+        }.getOrElse {
+            false
         }
     }
 
@@ -151,7 +191,7 @@ object P2pNetworkManager {
         context: Context,
         ssid: String,
         password: String?,
-        timeoutMs: Int = 30_000,
+        timeoutMs: Int = 15_000,
     ): Result<P2pBoundNetwork> {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -162,6 +202,7 @@ object P2pNetworkManager {
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return Result.failure(IllegalStateException("ConnectivityManager unavailable."))
 
+        // Always clear any stale NetworkCallback and unbind previous process network BEFORE requesting
         disconnectBoundNetwork(app)
 
         val specBuilder = WifiNetworkSpecifier.Builder().setSsid(ssid)

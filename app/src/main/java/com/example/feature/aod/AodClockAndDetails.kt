@@ -304,14 +304,16 @@ fun StyledClockDigitsText(
         }
 
         ClockNumberStyle.RETRO_FLIP -> {
-            val tileSize = if (compact) 26.sp else 54.sp
-            val tileW = if (compact) 40.dp else 82.dp
-            val tileH = if (compact) 38.dp else 78.dp
-            val corner = if (compact) 8.dp else 14.dp
+            val fs = fontSize.value
+            val tileSize = (fs * 0.84f).sp
+            val tileW = (fs * 1.24f).dp
+            val tileH = (fs * 1.18f).dp
+            val corner = (fs * 0.22f).dp
+            val gap = (fs * 0.14f).dp
 
             Row(
                 modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RetroFlipCardTile(
@@ -328,7 +330,7 @@ fun StyledClockDigitsText(
                     style = TextStyle(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 18.sp else 36.sp,
+                        fontSize = (fs * 0.56f).sp,
                     ),
                     color = accent.copy(alpha = 0.85f),
                 )
@@ -345,13 +347,14 @@ fun StyledClockDigitsText(
         }
 
         ClockNumberStyle.ANALOG_HYBRID -> {
-            val dialSize = if (compact) 46.dp else 104.dp
+            val fs = fontSize.value
+            val dialSize = (fs * 1.60f).dp
             val hourVal = hourStr.toIntOrNull()?.coerceIn(0, 23) ?: 12
             val minVal = minStr.toIntOrNull()?.coerceIn(0, 59) ?: 0
             Column(
                 modifier = modifier,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy((fs * 0.12f).dp),
             ) {
                 Canvas(modifier = Modifier.size(dialSize)) {
                     val r = size.minDimension * 0.46f
@@ -416,7 +419,7 @@ fun StyledClockDigitsText(
                 Text(
                     text = timeText,
                     style = baseStyle.copy(
-                        fontSize = if (compact) 11.sp else 20.sp,
+                        fontSize = (fontSize.value * 0.34f).sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = primaryColor,
@@ -518,7 +521,7 @@ private fun RetroFlipCardTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.4.dp)
+                .height((tileHeight * 0.020f).coerceAtLeast(1.4.dp))
                 .background(Color.Black.copy(alpha = 0.78f))
                 .align(Alignment.Center),
         )
@@ -542,7 +545,7 @@ fun AodClockDisplay(
     if (clockStyle == ClockNumberStyle.OFF) {
         return
     }
-    val s = scaleFactor.coerceIn(0.85f, 1.75f)
+    val s = scaleFactor.coerceIn(0.85f, 2.4f)
     val baseClockSize = when (clockStyle) {
         ClockNumberStyle.GEOMETRIC_TECH_BLOCK -> if (compactMode) 30f else 66f
         ClockNumberStyle.EDITORIAL_DECORATIVE_SERIF -> if (compactMode) 39f else 88f

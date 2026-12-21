@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Ultra-fast bi-directional Raw TCP binary streaming engine (`AKIT_P2P_V1`).
  *
- * - Socket tuning: `tcpNoDelay = true`, 512 KB send/receive buffers, reusable 512 KB I/O buffer.
+ * - Socket tuning: `tcpNoDelay = true`, 1 MB send/receive buffers, reusable 512 KB I/O buffer.
  * - Zero HTTP multipart overhead: exact-length raw byte stream right after `FILE_HEADER`.
  * - Persistent session: stays open after every batch so EITHER side can tap "Share more files"
  *   without re-scanning QR.
@@ -132,8 +132,8 @@ class P2pProtocolEngine(
         tuneSocket(socket)
         socket.soTimeout = HANDSHAKE_TIMEOUT_MS
         activeSocket = socket
-        val input = DataInputStream(BufferedInputStream(socket.getInputStream(), SOCKET_BUFFER_BYTES))
-        val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), SOCKET_BUFFER_BYTES))
+        val input = DataInputStream(BufferedInputStream(socket.getInputStream(), IO_CHUNK_BYTES))
+        val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), IO_CHUNK_BYTES))
         dataIn = input
         dataOut = output
 
@@ -191,7 +191,7 @@ class P2pProtocolEngine(
 
         sendPacket(PKT_BATCH_MANIFEST, manifestArray.toString().toByteArray(Charsets.UTF_8))
 
-        val ioBuffer = ByteArray(SOCKET_BUFFER_BYTES)
+        val ioBuffer = ByteArray(IO_CHUNK_BYTES)
         var overallSent = 0L
         val batchStartMs = SystemClock.elapsedRealtime()
 
@@ -219,6 +219,7 @@ class P2pProtocolEngine(
 
             var fileSent = 0L
             var lastEmit = 0L
+            var lastEmitPct = -2
             var failedError: String? = null
 
             try {
@@ -243,8 +244,10 @@ class P2pProtocolEngine(
                             overallSent += read.toLong()
 
                             val now = SystemClock.elapsedRealtime()
-                            if (now - lastEmit >= PROGRESS_INTERVAL_MS || fileSent == exactSize) {
+                            val pct = if (overallTotal > 0L) ((overallSent * 100L) / overallTotal).toInt() else 0
+                            if (now - lastEmit >= PROGRESS_INTERVAL_MS || pct - lastEmitPct >= PROGRESS_DELTA_PERCENT || fileSent == exactSize) {
                                 lastEmit = now
+                                lastEmitPct = pct
                                 val elapsedSec = ((now - batchStartMs).coerceAtLeast(1L)) / 1000f
                                 val speed = overallSent / elapsedSec
                                 val remaining = (overallTotal - overallSent).coerceAtLeast(0L)
@@ -359,7 +362,7 @@ class P2pProtocolEngine(
     private fun startReaderLoop(input: DataInputStream) {
         readerJob?.cancel()
         readerJob = scope.launch(Dispatchers.IO) {
-            val ioBuffer = ByteArray(SOCKET_BUFFER_BYTES)
+            val ioBuffer = ByteArray(IO_CHUNK_BYTES)
             var batchStartMs = SystemClock.elapsedRealtime()
             var batchReceivedCount = 0
             try {
@@ -440,6 +443,7 @@ class P2pProtocolEngine(
 
                             var received = 0L
                             var lastEmit = 0L
+                            var lastEmitPct = -2
                             var writeOk = dest != null
                             try {
                                 while (received < size) {
@@ -452,9 +456,11 @@ class P2pProtocolEngine(
                                     }
                                     received += read.toLong()
                                     val now = SystemClock.elapsedRealtime()
-                                    if (now - lastEmit >= PROGRESS_INTERVAL_MS || received == size) {
+                                    val overall = currentRecvBatchDoneBefore + received
+                                    val pct = if (currentRecvBatchTotal > 0L) ((overall * 100L) / currentRecvBatchTotal).toInt() else 0
+                                    if (now - lastEmit >= PROGRESS_INTERVAL_MS || pct - lastEmitPct >= PROGRESS_DELTA_PERCENT || received == size) {
                                         lastEmit = now
-                                        val overall = currentRecvBatchDoneBefore + received
+                                        lastEmitPct = pct
                                         val elapsedSec = ((now - batchStartMs).coerceAtLeast(1L)) / 1000f
                                         val speed = overall / elapsedSec
                                         val rem = (currentRecvBatchTotal - overall).coerceAtLeast(0L)
@@ -577,10 +583,12 @@ class P2pProtocolEngine(
 
     companion object {
         const val PROTOCOL_MAGIC = "AKIT_P2P_V1"
-        const val SOCKET_BUFFER_BYTES = 512 * 1024 // 512 KB high-throughput buffer
+        const val SOCKET_BUFFER_BYTES = 1024 * 1024 // 1 MB TCP kernel socket buffers
+        const val IO_CHUNK_BYTES = 512 * 1024 // 512 KB reusable disk/socket streaming buffer
         private const val HANDSHAKE_TIMEOUT_MS = 15_000
         private const val HEARTBEAT_INTERVAL_MS = 4_000L
-        private const val PROGRESS_INTERVAL_MS = 120L
+        private const val PROGRESS_INTERVAL_MS = 140L
+        private const val PROGRESS_DELTA_PERCENT = 2
         private const val MAX_CONTROL_PACKET_BYTES = 8 * 1024 * 1024
 
         private const val PKT_HANDSHAKE = 0x01

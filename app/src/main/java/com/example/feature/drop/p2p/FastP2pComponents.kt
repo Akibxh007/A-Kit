@@ -435,6 +435,7 @@ fun FastP2pHomeView(
     onRecentItemClick: (P2pSelectableItem) -> Unit,
     onOpenHistoryItem: (P2pHistoryRecord) -> Unit,
     onInstallHistoryApk: (P2pHistoryRecord) -> Unit,
+    onOpenHistoryWithChooser: (P2pHistoryRecord) -> Unit = {},
     onDeleteHistoryItem: (String) -> Unit,
     onClearHistory: () -> Unit,
     contentPadding: PaddingValues,
@@ -757,6 +758,7 @@ fun FastP2pHomeView(
                                     Text(
                                         text = rec.name,
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -769,13 +771,34 @@ fun FastP2pHomeView(
                                     )
                                 }
                                 if (rec.direction == P2pDirection.RECEIVED && rec.isApk) {
-                                    IconButton(onClick = { onInstallHistoryApk(rec) }) {
+                                    FilledTonalButton(
+                                        onClick = { onInstallHistoryApk(rec) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("p2p_history_install_${rec.id}"),
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Rounded.InstallMobile,
-                                            contentDescription = "Install APK",
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(20.dp),
+                                            contentDescription = "Install app",
+                                            modifier = Modifier.size(16.dp),
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "INSTALL",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    if (rec.isSplitApks) {
+                                        IconButton(onClick = { onOpenHistoryWithChooser(rec) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OpenInNew,
+                                                contentDescription = "Open with another installer",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                     }
                                 } else {
                                     IconButton(onClick = { onOpenHistoryItem(rec) }) {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,8 +58,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,9 +179,11 @@ fun FastP2pScreen(
     viewModel: FastP2pViewModel,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onFullScreenSubscreenChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val cache by viewModel.pickerCache.collectAsStateWithLifecycle()
@@ -186,11 +192,30 @@ fun FastP2pScreen(
     var homeTab by remember { mutableStateOf(P2pHomeTab.SHARE) }
     var activeCategory by remember { mutableStateOf(P2pCategory.APPS) }
     var selectedMap by remember { mutableStateOf<Map<String, P2pSelectableItem>>(emptyMap()) }
+    var scannerResetKey by remember { mutableIntStateOf(0) }
 
     var permStatus by remember { mutableStateOf(FastP2pPermissions.checkStatus(context)) }
     var showPermissionSheet by remember { mutableStateOf(false) }
     var pendingAfterPermRoute by remember { mutableStateOf<P2pScreenRoute?>(null) }
     var showManualIpDialog by remember { mutableStateOf(false) }
+
+    // Hide the main app's floating bottom navigation bar whenever inside full-screen P2P sub-screens
+    LaunchedEffect(route) {
+        onFullScreenSubscreenChanged(route != P2pScreenRoute.HOME)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onFullScreenSubscreenChanged(false) }
+    }
+
+    val installAnyApk: (String?, String?, String, Boolean) -> Unit = { uriStr, localPath, name, isSplit ->
+        if (isSplit) {
+            coroutineScope.launch {
+                SplitApkInstaller.installSplitApks(context, uriStr, localPath, name)
+            }
+        } else {
+            FastP2pPermissions.installApk(context, uriStr, localPath, name)
+        }
+    }
 
     // Auto-navigate to Transfer screen when connected!
     LaunchedEffect(session.isConnected, session.isTransferInProgress) {
@@ -305,7 +330,10 @@ fun FastP2pScreen(
                         FastP2pPermissions.openFile(context, rec.uriString, rec.localPath, rec.name, rec.mimeType)
                     },
                     onInstallHistoryApk = { rec ->
-                        FastP2pPermissions.installApk(context, rec.uriString, rec.localPath, rec.name)
+                        installAnyApk(rec.uriString, rec.localPath, rec.name, rec.isSplitApks)
+                    },
+                    onOpenHistoryWithChooser = { rec ->
+                        FastP2pPermissions.openWithChooser(context, rec.uriString, rec.localPath, rec.name, rec.mimeType)
                     },
                     onDeleteHistoryItem = { P2pSessionManager.deleteHistoryItem(context, it) },
                     onClearHistory = { P2pSessionManager.clearHistory(context) },
@@ -371,10 +399,15 @@ fun FastP2pScreen(
             P2pScreenRoute.CONNECT_SENDER -> {
                 SenderConnectView(
                     session = session,
+                    scannerResetKey = scannerResetKey,
                     hasCameraPermission = permStatus.cameraGranted,
                     onRequestCamera = { cameraPermLauncher.launch(android.Manifest.permission.CAMERA) },
                     onQrScanned = { payload ->
                         P2pSessionManager.connectFromQr(context, payload)
+                    },
+                    onRetryAutoConnect = {
+                        scannerResetKey++
+                        P2pSessionManager.retryAutoConnect(context)
                     },
                     onPeerTap = { peer ->
                         P2pSessionManager.connectToDiscoveredPeer(context, peer)
@@ -389,7 +422,6 @@ fun FastP2pScreen(
                         P2pNetworkManager.stopDiscovery()
                         route = P2pScreenRoute.PICKER
                     },
-                    contentPadding = contentPadding,
                 )
             }
 
@@ -410,10 +442,12 @@ fun FastP2pScreen(
                         FastP2pPermissions.openFile(context, item.savedUriString, item.savedPath, item.name, item.mimeType)
                     },
                     onInstallApk = { item ->
-                        FastP2pPermissions.installApk(context, item.savedUriString, item.savedPath, item.name)
+                        installAnyApk(item.savedUriString, item.savedPath, item.name, item.isSplitApks)
+                    },
+                    onOpenWithChooser = { item ->
+                        FastP2pPermissions.openWithChooser(context, item.savedUriString, item.savedPath, item.name, item.mimeType)
                     },
                     onBackHome = { route = P2pScreenRoute.HOME },
-                    contentPadding = contentPadding,
                 )
             }
         }
@@ -506,12 +540,14 @@ private fun ReceiverConnectView(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = 6.dp,
-            bottom = maxOf(contentPadding.calculateBottomPadding(), 96.dp),
+            bottom = 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -528,6 +564,7 @@ private fun ReceiverConnectView(
                     Text(
                         text = "Receive Files",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = session.connectionModeLabel,
@@ -555,6 +592,7 @@ private fun ReceiverConnectView(
                     Text(
                         text = session.deviceName,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (qrBitmap != null) {
                         Surface(
@@ -650,23 +688,21 @@ private fun CredCopyRow(label: String, value: String, onCopy: (String, String) -
 @Composable
 private fun SenderConnectView(
     session: P2pSessionSnapshot,
+    scannerResetKey: Int,
     hasCameraPermission: Boolean,
     onRequestCamera: () -> Unit,
     onQrScanned: (P2pQrPayload) -> Unit,
+    onRetryAutoConnect: () -> Unit,
     onPeerTap: (P2pDiscoveredPeer) -> Unit,
     onManualFallbackClick: () -> Unit,
     onOpenWifiSettingsFallback: () -> Unit,
     onBack: () -> Unit,
-    contentPadding: PaddingValues,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = maxOf(contentPadding.calculateBottomPadding(), 84.dp),
-            ),
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -680,6 +716,7 @@ private fun SenderConnectView(
                 Text(
                     text = "Scan or Select Receiver",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = session.statusText,
@@ -702,22 +739,33 @@ private fun SenderConnectView(
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = session.errorBanner,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
+                    Button(
+                        onClick = onRetryAutoConnect,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("p2p_retry_autoconnect_button"),
+                    ) {
+                        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Retry Auto-Connect")
+                    }
                     if (session.showWifiFallback) {
-                        Button(
+                        OutlinedButton(
                             onClick = onOpenWifiSettingsFallback,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Open Wi-Fi Settings & Auto-Retry")
+                            Text("Copy Password & Open Wi-Fi Settings")
                         }
                     }
                 }
@@ -725,14 +773,17 @@ private fun SenderConnectView(
         }
 
         // Top Half: Live CameraX + ZXing QR Scanner
-        FastP2pQrScannerView(
-            hasCameraPermission = hasCameraPermission,
-            onRequestCameraPermission = onRequestCamera,
-            onQrScanned = onQrScanned,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1.05f),
-        )
+        key(scannerResetKey) {
+            FastP2pQrScannerView(
+                hasCameraPermission = hasCameraPermission,
+                onRequestCameraPermission = onRequestCamera,
+                onQrScanned = onQrScanned,
+                resetKey = scannerResetKey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1.05f),
+            )
+        }
 
         // Bottom Half: Animated Nearby Radar
         Surface(
@@ -760,17 +811,14 @@ private fun TransferProgressView(
     onDisconnect: () -> Unit,
     onOpenItem: (P2pTransferItemState) -> Unit,
     onInstallApk: (P2pTransferItemState) -> Unit,
+    onOpenWithChooser: (P2pTransferItemState) -> Unit,
     onBackHome: () -> Unit,
-    contentPadding: PaddingValues,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = maxOf(contentPadding.calculateBottomPadding(), 84.dp),
-            ),
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -786,7 +834,9 @@ private fun TransferProgressView(
                     Text(
                         text = session.peerName,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = if (session.isConnected) "Connected • Bi-directional session" else "Session ended",
@@ -804,7 +854,7 @@ private fun TransferProgressView(
             }
         }
 
-        // Overall speed + ETA + progress card
+        // Overall speed + ETA + separated status line (zero overlap)
         LiquidGlassCard(
             shape = RoundedCornerShape(22.dp),
             accentColor = MaterialTheme.colorScheme.primary,
@@ -815,24 +865,37 @@ private fun TransferProgressView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = formatP2pSpeed(session.speedBytesPerSec),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
                     )
-                    Text(
-                        text = if (session.isTransferInProgress) formatP2pEta(session.etaSeconds) else session.statusText,
-                        style = MonoLabelStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (session.isTransferInProgress) {
+                        Text(
+                            text = formatP2pEta(session.etaSeconds),
+                            style = MonoLabelStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
+                Text(
+                    text = session.statusText,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 LinearProgressIndicator(
                     progress = { session.overallProgress },
                     modifier = Modifier
@@ -883,6 +946,7 @@ private fun TransferProgressView(
                                 Text(
                                     text = item.name,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -896,14 +960,27 @@ private fun TransferProgressView(
                                 P2pItemStatus.COMPLETED -> {
                                     if (item.direction == P2pDirection.RECEIVED) {
                                         if (item.isApk) {
-                                            FilledTonalButton(
-                                                onClick = { onInstallApk(item) },
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                            ) {
-                                                Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("INSTALL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                FilledTonalButton(
+                                                    onClick = { onInstallApk(item) },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.testTag("p2p_transfer_install_${item.id}"),
+                                                ) {
+                                                    Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("INSTALL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                                }
+                                                if (item.isSplitApks) {
+                                                    IconButton(onClick = { onOpenWithChooser(item) }) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.OpenInNew,
+                                                            contentDescription = "Open with another installer",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         } else {
                                             FilledTonalButton(
