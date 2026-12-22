@@ -371,6 +371,8 @@ fun AKitApp(
     onConsumeOpenPowerTabRequest: () -> Unit = {},
     openUpdateDialogRequested: Boolean = false,
     onConsumeOpenUpdateDialogRequest: () -> Unit = {},
+    openFastP2pShareRequested: Boolean = false,
+    onConsumeOpenFastP2pShare: () -> Unit = {},
 ) {
     val application = LocalContext.current.applicationContext as Application
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -393,7 +395,12 @@ fun AKitApp(
     var deskClockOverlay by remember { mutableStateOf(DeskClockOverlayType.NONE) }
     var hideBottomNavForP2p by remember { mutableStateOf(false) }
     var showSplashOverlay by rememberSaveable {
-        mutableStateOf(incomingDropUrl.isNullOrBlank() && !openPowerTabRequested && !openUpdateDialogRequested)
+        mutableStateOf(
+            incomingDropUrl.isNullOrBlank() &&
+                !openPowerTabRequested &&
+                !openUpdateDialogRequested &&
+                !openFastP2pShareRequested,
+        )
     }
 
     // Re-sync live system permission state on every ON_RESUME (after reboot or returning from Settings)
@@ -439,8 +446,8 @@ fun AKitApp(
     }
 
     // Apply user's preferred Default Startup Tab once on cold launch (unless a deep link or AOD More Info arrived)
-    LaunchedEffect(preferences.defaultStartupTab, incomingDropUrl, openPowerTabRequested) {
-        if (!appliedStartupTab && incomingDropUrl == null && !openPowerTabRequested) {
+    LaunchedEffect(preferences.defaultStartupTab, incomingDropUrl, openPowerTabRequested, openFastP2pShareRequested) {
+        if (!appliedStartupTab && incomingDropUrl == null && !openPowerTabRequested && !openFastP2pShareRequested) {
             val preferred = AKitDestination.entries.firstOrNull { it.route == preferences.defaultStartupTab }
             if (preferred != null) {
                 currentDestination = preferred
@@ -479,6 +486,15 @@ fun AKitApp(
         }
     }
 
+    // Open Drop -> Fast P2P immediately when launched from Android System Share Sheet
+    LaunchedEffect(openFastP2pShareRequested) {
+        if (openFastP2pShareRequested) {
+            showSplashOverlay = false
+            appliedStartupTab = true
+            currentDestination = AKitDestination.DROP
+        }
+    }
+
     // Return to primary Power tab on system Back when viewing secondary tabs
     BackHandler(enabled = currentDestination != AKitDestination.POWER) {
         currentDestination = AKitDestination.POWER
@@ -495,6 +511,7 @@ fun AKitApp(
         floatingPillStyle = preferences.floatingPillStyle,
         clockNumberStyle = preferences.clockNumberStyle,
         accentSwatch = preferences.accentSwatch,
+        customAccentArgb = preferences.customAccentArgb,
         use24HourTime = preferences.use24HourTime,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -577,6 +594,8 @@ fun AKitApp(
                             AKitDestination.DROP -> DropScreen(
                                 viewModel = dropViewModel,
                                 contentPadding = listContentPadding,
+                                openFastP2pShareRequested = openFastP2pShareRequested,
+                                onConsumeOpenFastP2pShare = onConsumeOpenFastP2pShare,
                                 onFullScreenSubscreenChanged = { hideBottomNavForP2p = it },
                             )
                         }

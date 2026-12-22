@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">Suite de utilidades nativas sin conexión</string>
+    <string name="badge_offline_only">SIN CONEXIÓN • CERO RASTREO</string>
+
+    <string name="nav_power">Energía</string>
+    <string name="nav_clock">Reloj</string>
+    <string name="nav_design">Diseño</string>
+    <string name="nav_snapclean">SnapClean</string>
+    <string name="nav_drop">Drop</string>
+
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_quick_prefs">PREFERENCIAS RÁPIDAS</string>
+    <string name="settings_language_label">Idioma de la app</string>
+    <string name="settings_language_subtitle">Selector de idioma sin conexión (Android 10–16)</string>
+    <string name="language_system_default">Predeterminado del sistema</string>
+    <string name="settings_auto_launch_aod_title">Abrir AOD al cargar</string>
+    <string name="settings_auto_launch_aod_subtitle">Mostrar AMOLED AOD automáticamente al enchufar el cargador</string>
+    <string name="settings_default_startup_tab">Pestaña de inicio predeterminada</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit Reloj Transparente</string>
+    <string name="widget_transparent_typo_clock_desc">Reloj tipográfico nativo con saludo, segundos y fecha</string>
+    <string name="widget_flip_clock_name">A-Kit Reloj Flip</string>
+    <string name="widget_flip_clock_desc">Reloj clásico de solapas para la pantalla de inicio</string>
+    <string name="widget_minimal_clock_name">A-Kit Reloj Mínimo y Fecha</string>
+    <string name="widget_minimal_clock_desc">Tarjeta minimalista de hora y fecha</string>
+    <string name="widget_world_clock_name">A-Kit Reloj Mundial</string>
+    <string name="widget_world_clock_desc">Reloj de doble zona horaria local y mundial</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit Batería Rápida (3×2)</string>
+    <string name="widget_power_battery_quick_desc">Nivel, barra de progreso, vatios, temperatura y tiempo</string>
+    <string name="widget_power_temp_name">A-Kit Temperatura (2×1)</string>
+    <string name="widget_power_temp_desc">Temperatura en vivo de la batería y estado térmico</string>
+    <string name="widget_power_voltage_name">A-Kit Voltaje (2×1)</string>
+    <string name="widget_power_voltage_desc">Voltaje en vivo de celda en V y mV</string>
+    <string name="widget_power_current_name">A-Kit Corriente (2×1)</string>
+    <string name="widget_power_current_desc">Corriente de carga y descarga en mA</string>
+    <string name="widget_power_wattage_name">A-Kit Potencia / Vatios (2×1)</string>
+    <string name="widget_power_wattage_desc">Potencia real de carga y tipo de fuente</string>
+    <string name="widget_power_health_name">A-Kit Salud de Batería (2×1)</string>
+    <string name="widget_power_health_desc">Porcentaje estimado de salud y capacidad</string>
+    <string name="widget_power_estimate_name">A-Kit Tiempo Estimado (2×1)</string>
+    <string name="widget_power_estimate_desc">Tiempo estimado hasta carga completa o restante</string>
+    <string name="widget_power_compact_bar_name">A-Kit Barra Compacta (4×1)</string>
+    <string name="widget_power_compact_bar_desc">Barra horizontal con nivel, vatios, temperatura y corriente</string>
+    <string name="widget_power_overview_name">A-Kit Resumen de Energía (4×2)</string>
+    <string name="widget_power_overview_desc">Panel completo de batería: W, °C, V, mA y salud</string>
+
+    <string name="sheet_appearance_title">Apariencia</string>
+    <string name="sheet_theme_mode_label">Tema de superficie</string>
+    <string name="theme_mode_system">Sistema</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_dark">Oscuro</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Color dinámico Material You</string>
+    <string name="sheet_dynamic_color_subtitle">Adaptar al fondo de pantalla en Android 12+</string>
+    <string name="sheet_dynamic_color_unavailable">Requiere Android 12 o superior</string>
+    <string name="sheet_about_title">Acerca de A-Kit</string>
+    <string name="sheet_about_description">Suite de utilidades Android de código abierto y sin anuncios, diseñada sin nube ni telemetría y con control local de hardware.</string>
+    <string name="sheet_privacy_guarantee">Sin conexión • Cero rastreo • Sin anuncios</string>
+    <string name="sheet_permissions_title">Matriz de permisos</string>
+    <string name="action_close">Listo</string>
+
+    <string name="power_hero_title">Suite de Energía y Temperatura</string>
+    <string name="snapclean_hero_title">Auto-Limpiador SnapClean</string>
+    <string name="drop_hero_title">Drop Compartir Wi-Fi</string>
+    <string name="action_grant_permissions">Conceder</string>
+</resources>

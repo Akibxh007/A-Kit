@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">ऑफ़लाइन नेटिव यूटिलिटी सूट</string>
+    <string name="badge_offline_only">ऑफ़लाइन-फ़र्स्ट • ज़ीरो ट्रैकर</string>
+
+    <string name="nav_power">पावर</string>
+    <string name="nav_clock">घड़ी</string>
+    <string name="nav_design">डिज़ाइन</string>
+    <string name="nav_snapclean">स्नैपकलीन</string>
+    <string name="nav_drop">ड्रॉप</string>
+
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_quick_prefs">त्वरित प्राथमिकताएँ</string>
+    <string name="settings_language_label">ऐप की भाषा</string>
+    <string name="settings_language_subtitle">ऑफ़लाइन प्रति-ऐप भाषा स्विचर (Android 10–16)</string>
+    <string name="language_system_default">सिस्टम डिफ़ॉल्ट</string>
+    <string name="settings_auto_launch_aod_title">चार्जिंग AOD ऑटो-लॉन्च</string>
+    <string name="settings_auto_launch_aod_subtitle">चार्जर लगाने पर AMOLED AOD अपने-आप खुलेगा</string>
+    <string name="settings_default_startup_tab">डिफ़ॉल्ट स्टार्टअप टैब</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit ट्रांसपेरेंट घड़ी</string>
+    <string name="widget_transparent_typo_clock_desc">अभिवादन, सेकंड और तारीख के साथ लाइव घड़ी</string>
+    <string name="widget_flip_clock_name">A-Kit फ़्लिप घड़ी</string>
+    <string name="widget_flip_clock_desc">क्लासिक रेट्रो स्प्लिट-फ़्लैप घड़ी</string>
+    <string name="widget_minimal_clock_name">A-Kit मिनिमल घड़ी और तारीख</string>
+    <string name="widget_minimal_clock_desc">साफ़ मिनिमल घड़ी और तारीख कार्ड</string>
+    <string name="widget_world_clock_name">A-Kit विश्व घड़ी</string>
+    <string name="widget_world_clock_desc">स्थानीय और विश्व समय के लिए दोहरी घड़ी</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit बैटरी क्विक (3×2)</string>
+    <string name="widget_power_battery_quick_desc">बैटरी स्तर, प्रोग्रेस बार, वाट, तापमान और ETA</string>
+    <string name="widget_power_temp_name">A-Kit तापमान (2×1)</string>
+    <string name="widget_power_temp_desc">लाइव बैटरी तापमान और थर्मल स्थिति</string>
+    <string name="widget_power_voltage_name">A-Kit वोल्टेज (2×1)</string>
+    <string name="widget_power_voltage_desc">V और mV में लाइव सेल वोल्टेज</string>
+    <string name="widget_power_current_name">A-Kit करंट (2×1)</string>
+    <string name="widget_power_current_desc">mA में लाइव चार्ज और डिस्चार्ज करंट</string>
+    <string name="widget_power_wattage_name">A-Kit पावर / वाटेज (2×1)</string>
+    <string name="widget_power_wattage_desc">रीयल-टाइम चार्जिंग वाटेज और स्रोत</string>
+    <string name="widget_power_health_name">A-Kit बैटरी हेल्थ (2×1)</string>
+    <string name="widget_power_health_desc">अनुमानित स्वास्थ्य प्रतिशत और क्षमता</string>
+    <string name="widget_power_estimate_name">A-Kit चार्जिंग अनुमान (2×1)</string>
+    <string name="widget_power_estimate_desc">फुल चार्ज या शेष समय का अनुमान</string>
+    <string name="widget_power_compact_bar_name">A-Kit कॉम्पैक्ट टेलीमेट्री बार (4×1)</string>
+    <string name="widget_power_compact_bar_desc">स्तर, वाट, तापमान और करंट दिखाने वाला बार</string>
+    <string name="widget_power_overview_name">A-Kit पावर ओवरव्यू (4×2)</string>
+    <string name="widget_power_overview_desc">पूरा बैटरी डैशबोर्ड: W, °C, V, mA और हेल्थ</string>
+
+    <string name="sheet_appearance_title">दिखावट</string>
+    <string name="sheet_theme_mode_label">थीम मोड</string>
+    <string name="theme_mode_system">सिस्टम</string>
+    <string name="theme_mode_light">लाइट</string>
+    <string name="theme_mode_dark">डार्क</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Material You डायनामिक कलर</string>
+    <string name="sheet_dynamic_color_subtitle">Android 12+ पर वॉलपेपर रंग से मेल खाए</string>
+    <string name="sheet_dynamic_color_unavailable">Android 12 या नया आवश्यक</string>
+    <string name="sheet_about_title">A-Kit के बारे में</string>
+    <string name="sheet_about_description">ज़ीरो क्लाउड, ज़ीरो टेलीमेट्री और पूर्ण लोकल हार्डवेयर नियंत्रण के लिए ओपन-सोर्स, विज्ञापन-मुक्त एंड्रॉइड यूटिलिटी सूट।</string>
+    <string name="sheet_privacy_guarantee">ऑफ़लाइन-फ़र्स्ट • ज़ीरो ट्रैकर • ज़ीरो विज्ञापन</string>
+    <string name="sheet_permissions_title">अनुमति मैट्रिक्स</string>
+    <string name="action_close">पूर्ण</string>
+
+    <string name="power_hero_title">पावर और थर्मल सूट</string>
+    <string name="snapclean_hero_title">स्नैपकलीन ऑटो-क्लीनर</string>
+    <string name="drop_hero_title">ड्रॉप वाई-फाई शेयर</string>
+    <string name="action_grant_permissions">अनुमति दें</string>
+</resources>

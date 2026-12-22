@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@font/*,@xml/widget_*,@xml/file_paths,@xml/network_security_config,@xml/backup_rules,@xml/data_extraction_rules,@layout/widget_*" />
+    tools:keep="@font/*,@xml/widget_*,@xml/locales_config,@xml/file_paths,@xml/network_security_config,@xml/backup_rules,@xml/data_extraction_rules,@layout/widget_*,@layout/widget_preview_*,@drawable/widget_power_*" />

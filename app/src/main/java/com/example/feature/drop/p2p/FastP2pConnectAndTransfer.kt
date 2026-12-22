@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -38,8 +40,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -187,6 +191,7 @@ fun FastP2pScreen(
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val cache by viewModel.pickerCache.collectAsStateWithLifecycle()
+    val pendingShare by P2pPendingShareStore.pending.collectAsStateWithLifecycle()
 
     var route by remember { mutableStateOf(P2pScreenRoute.HOME) }
     var homeTab by remember { mutableStateOf(P2pHomeTab.SHARE) }
@@ -198,6 +203,7 @@ fun FastP2pScreen(
     var showPermissionSheet by remember { mutableStateOf(false) }
     var pendingAfterPermRoute by remember { mutableStateOf<P2pScreenRoute?>(null) }
     var showManualIpDialog by remember { mutableStateOf(false) }
+    var showTextSnippetDialog by remember { mutableStateOf(false) }
 
     // Hide the main app's floating bottom navigation bar whenever inside full-screen P2P sub-screens
     LaunchedEffect(route) {
@@ -205,6 +211,32 @@ fun FastP2pScreen(
     }
     DisposableEffect(Unit) {
         onDispose { onFullScreenSubscreenChanged(false) }
+    }
+
+    // Consume Android System Share Sheet payloads directly into Fast P2P
+    LaunchedEffect(pendingShare?.id) {
+        val incoming = pendingShare ?: return@LaunchedEffect
+        val consumed = P2pPendingShareStore.consume(incoming.id) ?: return@LaunchedEffect
+        if (consumed.items.isNotEmpty()) {
+            selectedMap = consumed.items.associateBy { it.id }
+        }
+        if (session.isConnected) {
+            if (!consumed.text.isNullOrBlank()) {
+                P2pSessionManager.sendTextSnippet(context, consumed.text)
+            }
+            if (consumed.items.isNotEmpty()) {
+                P2pSessionManager.sendBatch(context, consumed.items)
+                selectedMap = emptyMap()
+            }
+            route = P2pScreenRoute.TRANSFER
+        } else {
+            P2pSessionManager.startSenderRadar(
+                context = context,
+                itemsToSend = consumed.items,
+                pendingText = consumed.text,
+            )
+            route = P2pScreenRoute.CONNECT_SENDER
+        }
     }
 
     val installAnyApk: (String?, String?, String, Boolean) -> Unit = { uriStr, localPath, name, isSplit ->
@@ -335,6 +367,9 @@ fun FastP2pScreen(
                     onOpenHistoryWithChooser = { rec ->
                         FastP2pPermissions.openWithChooser(context, rec.uriString, rec.localPath, rec.name, rec.mimeType)
                     },
+                    onCopyHistorySnippet = { text ->
+                        copyP2pText(context, "Text snippet", text)
+                    },
                     onDeleteHistoryItem = { P2pSessionManager.deleteHistoryItem(context, it) },
                     onClearHistory = { P2pSessionManager.clearHistory(context) },
                     contentPadding = contentPadding,
@@ -433,6 +468,8 @@ fun FastP2pScreen(
                         viewModel.ensureCategoryLoaded(activeCategory)
                         route = P2pScreenRoute.PICKER
                     },
+                    onSendTextClick = { showTextSnippetDialog = true },
+                    onCopySnippet = { text -> copyP2pText(context, "Text snippet", text) },
                     onDisconnect = {
                         P2pSessionManager.disconnect(context)
                         selectedMap = emptyMap()
@@ -518,6 +555,61 @@ fun FastP2pScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showManualIpDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showTextSnippetDialog) {
+        var snippetDraft by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showTextSnippetDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Forum,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            title = { Text("Send Live Text Snippet") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Send a URL, note, or password instantly over your direct offline link.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = snippetDraft,
+                        onValueChange = { snippetDraft = it },
+                        placeholder = { Text("Paste or type text here…") },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("p2p_text_snippet_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = snippetDraft.isNotBlank(),
+                    onClick = {
+                        P2pSessionManager.sendTextSnippet(context, snippetDraft)
+                        showTextSnippetDialog = false
+                    },
+                    modifier = Modifier.testTag("p2p_text_snippet_send_button"),
+                ) {
+                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Send")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTextSnippetDialog = false }) {
+                    Text("Cancel")
+                }
             },
         )
     }
@@ -808,12 +900,21 @@ private fun TransferProgressView(
     session: P2pSessionSnapshot,
     onCancelFile: (String) -> Unit,
     onShareMore: () -> Unit,
+    onSendTextClick: () -> Unit,
+    onCopySnippet: (String) -> Unit,
     onDisconnect: () -> Unit,
     onOpenItem: (P2pTransferItemState) -> Unit,
     onInstallApk: (P2pTransferItemState) -> Unit,
     onOpenWithChooser: (P2pTransferItemState) -> Unit,
     onBackHome: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(session.prependNonce) {
+        if (session.prependNonce > 0 && session.transferItems.isNotEmpty()) {
+            listState.animateScrollToItem(0)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -911,16 +1012,97 @@ private fun TransferProgressView(
             }
         }
 
-        // Scrollable per-file progress list
+        // Scrollable cumulative per-item transfer list (newest batches prepended at top)
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(
                 items = session.transferItems,
-                key = { it.id },
-                contentType = { "p2p_transfer_row" },
+                key = { it.sessionItemId },
+                contentType = { if (it.isTextSnippet) "p2p_snippet_row" else "p2p_transfer_row" },
             ) { item ->
+                if (item.isTextSnippet) {
+                    val fullText = item.textContent ?: item.name
+                    val isReceived = item.direction == P2pDirection.RECEIVED
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isReceived) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isReceived) {
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("p2p_transfer_snippet_${item.sessionItemId}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Forum,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isReceived) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                ) {
+                                    Text(
+                                        text = if (isReceived) "RECEIVED" else "SENT",
+                                        style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isReceived) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        },
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "Text Snippet",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                FilledTonalButton(
+                                    onClick = { onCopySnippet(fullText) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("COPY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                }
+                            }
+                            Text(
+                                text = fullText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                } else {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1026,25 +1208,52 @@ private fun TransferProgressView(
                         }
                     }
                 }
+                }
             }
         }
 
-        // Bottom "Share more files" button over the persistent bi-directional session
-        Button(
-            onClick = onShareMore,
-            enabled = session.isConnected,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("p2p_share_more_button"),
+        // Bottom actions: "+ Share more files" + live "Text" snippet button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Share more files",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            )
+            Button(
+                onClick = onShareMore,
+                enabled = session.isConnected,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .testTag("p2p_share_more_button"),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Share more files",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            FilledTonalButton(
+                onClick = onSendTextClick,
+                enabled = session.isConnected,
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier
+                    .height(52.dp)
+                    .testTag("p2p_send_text_button"),
+            ) {
+                Icon(Icons.Rounded.Forum, contentDescription = "Send text snippet", modifier = Modifier.size(19.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Text",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

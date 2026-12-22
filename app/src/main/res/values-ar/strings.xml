@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">مجموعة أدوات أصلية تعمل دون اتصال</string>
+    <string name="badge_offline_only">بدون إنترنت • صفر تتبع</string>
+
+    <string name="nav_power">الطاقة</string>
+    <string name="nav_clock">الساعة</string>
+    <string name="nav_design">التصميم</string>
+    <string name="nav_snapclean">SnapClean</string>
+    <string name="nav_drop">Drop</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_quick_prefs">التفضيلات السريعة</string>
+    <string name="settings_language_label">لغة التطبيق</string>
+    <string name="settings_language_subtitle">تبديل لغة التطبيق دون اتصال (Android 10–16)</string>
+    <string name="language_system_default">لغة النظام الافتراضية</string>
+    <string name="settings_auto_launch_aod_title">تشغيل AOD تلقائياً عند الشحن</string>
+    <string name="settings_auto_launch_aod_subtitle">فتح شاشة AMOLED AOD تلقائياً عند توصيل الشاحن</string>
+    <string name="settings_default_startup_tab">التبويب الافتراضي عند التشغيل</string>
+
+    <string name="widget_transparent_typo_clock_name">ساعة A-Kit الشفافة</string>
+    <string name="widget_transparent_typo_clock_desc">ساعة نصية حية مع تحية وثوانٍ وتاريخ</string>
+    <string name="widget_flip_clock_name">ساعة A-Kit القلابة</string>
+    <string name="widget_flip_clock_desc">ساعة رقمية كلاسيكية للشاشة الرئيسية</string>
+    <string name="widget_minimal_clock_name">ساعة A-Kit البسيطة والتاريخ</string>
+    <string name="widget_minimal_clock_desc">بطاقة ساعة وتاريخ بسيطة ونظيفة</string>
+    <string name="widget_world_clock_name">ساعة A-Kit العالمية</string>
+    <string name="widget_world_clock_desc">ساعة مزدوجة للوقت المحلي والعالمي</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit البطارية السريع (3×2)</string>
+    <string name="widget_power_battery_quick_desc">نسبة البطارية وشريط التقدم والواط والحرارة والوقت</string>
+    <string name="widget_power_temp_name">A-Kit الحرارة (2×1)</string>
+    <string name="widget_power_temp_desc">درجة حرارة البطارية والحالة الحرارية مباشرة</string>
+    <string name="widget_power_voltage_name">A-Kit الجهد (2×1)</string>
+    <string name="widget_power_voltage_desc">جهد الخلية المباشر بـ V و mV</string>
+    <string name="widget_power_current_name">A-Kit التيار (2×1)</string>
+    <string name="widget_power_current_desc">تيار الشحن والتفريغ المباشر بـ mA</string>
+    <string name="widget_power_wattage_name">A-Kit القدرة / الواط (2×1)</string>
+    <string name="widget_power_wattage_desc">قدرة الشحن الفعلية ومصدر الطاقة</string>
+    <string name="widget_power_health_name">A-Kit صحة البطارية (2×1)</string>
+    <string name="widget_power_health_desc">نسبة صحة البطارية المقدرة والسعة</string>
+    <string name="widget_power_estimate_name">A-Kit وقت الشحن (2×1)</string>
+    <string name="widget_power_estimate_desc">الوقت المقدر للامتلاء أو الاستخدام المتبقي</string>
+    <string name="widget_power_compact_bar_name">A-Kit شريط القياس المدمج (4×1)</string>
+    <string name="widget_power_compact_bar_desc">شريط أفقي يعرض النسبة والواط والحرارة والتيار</string>
+    <string name="widget_power_overview_name">A-Kit نظرة عامة على الطاقة (4×2)</string>
+    <string name="widget_power_overview_desc">لوحة بطارية كاملة: W و °C و V و mA والصحة</string>
+
+    <string name="sheet_appearance_title">المظهر</string>
+    <string name="sheet_theme_mode_label">سمة السطح</string>
+    <string name="theme_mode_system">النظام</string>
+    <string name="theme_mode_light">فاتح</string>
+    <string name="theme_mode_dark">داكن</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">ألوان Material You الديناميكية</string>
+    <string name="sheet_dynamic_color_subtitle">مطابقة ألوان الخلفية في Android 12+</string>
+    <string name="sheet_dynamic_color_unavailable">يتطلب Android 12 أو أحدث</string>
+    <string name="sheet_about_title">حول A-Kit</string>
+    <string name="sheet_about_description">مجموعة أدوات أندرويد مفتوحة المصدر وخالية من الإعلانات والتتبع، مصممة للتحكم المحلي الكامل بدون سحابة.</string>
+    <string name="sheet_privacy_guarantee">بدون إنترنت • صفر تتبع • بدون إعلانات</string>
+    <string name="sheet_permissions_title">مصفوفة الأذونات</string>
+    <string name="action_close">تم</string>
+
+    <string name="power_hero_title">مجموعة الطاقة والحرارة</string>
+    <string name="snapclean_hero_title">تنظيف لقطات الشاشة SnapClean</string>
+    <string name="drop_hero_title">مشاركة Drop عبر Wi-Fi</string>
+    <string name="action_grant_permissions">منح الإذن</string>
+</resources>

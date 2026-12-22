@@ -14,6 +14,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +113,7 @@ fun SnapCleanScreen(
 
     var vaultExpanded by rememberSaveable { mutableStateOf(false) }
     var customTimerTarget by remember { mutableStateOf<TrackedScreenshot?>(null) }
+    var previewTarget by remember { mutableStateOf<Pair<TrackedScreenshot, Boolean>?>(null) }
     var pendingSystemConsentItems by remember { mutableStateOf<List<TrackedScreenshot>>(emptyList()) }
 
     // Periodic tick so countdown badges ("Deletes in 2d 14h") stay live on screen
@@ -149,12 +154,19 @@ fun SnapCleanScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWideLayout = maxWidth >= 600.dp
         val contentMaxWidth = if (isWideLayout) 1040.dp else 640.dp
+        val layoutDirection = LocalLayoutDirection.current
+        val resolvedContentPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            top = contentPadding.calculateTopPadding(),
+            bottom = maxOf(contentPadding.calculateBottomPadding(), 112.dp),
+        )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("snapclean_screen_list"),
-            contentPadding = contentPadding,
+            contentPadding = resolvedContentPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -679,6 +691,7 @@ fun SnapCleanScreen(
                 PendingScreenshotCard(
                     screenshot = screenshot,
                     nowMs = nowMs,
+                    onOpenPreview = { previewTarget = screenshot to false },
                     onKeepForever = { viewModel.keepForever(screenshot.id) },
                     onCustomTime = { customTimerTarget = screenshot },
                     onDeleteNow = {
@@ -781,6 +794,7 @@ fun SnapCleanScreen(
                                 state.protectedVault.forEach { item ->
                                     VaultScreenshotRow(
                                         screenshot = item,
+                                        onOpenPreview = { previewTarget = item to true },
                                         onUnpin = { viewModel.unpinFromVault(item.id) },
                                     )
                                 }
@@ -809,12 +823,37 @@ fun SnapCleanScreen(
             onDismiss = { customTimerTarget = null },
         )
     }
+
+    // Full-screen in-app screenshot preview viewer (pinch-to-zoom, pan, Keep Forever / Delete Now)
+    val preview = previewTarget
+    if (preview != null) {
+        val (previewItem, isVaultItem) = preview
+        SnapCleanPreviewDialog(
+            screenshot = previewItem,
+            isProtectedVaultItem = isVaultItem,
+            onKeepForever = {
+                viewModel.keepForever(previewItem.id)
+                previewTarget = null
+            },
+            onDeleteNow = {
+                previewTarget = null
+                viewModel.deleteNow(previewItem) { pi, list ->
+                    pendingSystemConsentItems = list
+                    systemDeleteLauncher.launch(
+                        IntentSenderRequest.Builder(pi.intentSender).build(),
+                    )
+                }
+            },
+            onDismiss = { previewTarget = null },
+        )
+    }
 }
 
 @Composable
 private fun PendingScreenshotCard(
     screenshot: TrackedScreenshot,
     nowMs: Long,
+    onOpenPreview: () -> Unit,
     onKeepForever: () -> Unit,
     onCustomTime: () -> Unit,
     onDeleteNow: () -> Unit,
@@ -827,6 +866,7 @@ private fun PendingScreenshotCard(
     LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
+            .clickable(onClick = onOpenPreview)
             .testTag("pending_screenshot_${screenshot.id}"),
         shape = RoundedCornerShape(24.dp),
         selected = screenshot.status == ScreenshotStatus.NEEDS_USER_CONFIRMATION,
@@ -844,11 +884,16 @@ private fun PendingScreenshotCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenPreview),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ScreenshotThumbnailBox(screenshot = screenshot)
+                ScreenshotThumbnailBox(
+                    screenshot = screenshot,
+                    modifier = Modifier.clickable(onClick = onOpenPreview),
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -967,9 +1012,11 @@ private fun PendingScreenshotCard(
 @Composable
 private fun VaultScreenshotRow(
     screenshot: TrackedScreenshot,
+    onOpenPreview: () -> Unit,
     onUnpin: () -> Unit,
 ) {
     Surface(
+        onClick = onOpenPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
         modifier = Modifier
@@ -983,7 +1030,11 @@ private fun VaultScreenshotRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ScreenshotThumbnailBox(screenshot = screenshot, sizeDp = 44)
+            ScreenshotThumbnailBox(
+                screenshot = screenshot,
+                sizeDp = 44,
+                modifier = Modifier.clickable(onClick = onOpenPreview),
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = screenshot.displayName,
@@ -1020,6 +1071,7 @@ private fun VaultScreenshotRow(
 private fun ScreenshotThumbnailBox(
     screenshot: TrackedScreenshot,
     sizeDp: Int = 56,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = screenshot.uriString) {
@@ -1033,7 +1085,7 @@ private fun ScreenshotThumbnailBox(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(sizeDp.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),

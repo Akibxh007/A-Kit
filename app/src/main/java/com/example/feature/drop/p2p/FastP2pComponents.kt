@@ -36,8 +36,10 @@ import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Notifications
@@ -436,6 +438,7 @@ fun FastP2pHomeView(
     onOpenHistoryItem: (P2pHistoryRecord) -> Unit,
     onInstallHistoryApk: (P2pHistoryRecord) -> Unit,
     onOpenHistoryWithChooser: (P2pHistoryRecord) -> Unit = {},
+    onCopyHistorySnippet: (String) -> Unit = {},
     onDeleteHistoryItem: (String) -> Unit,
     onClearHistory: () -> Unit,
     contentPadding: PaddingValues,
@@ -722,101 +725,194 @@ fun FastP2pHomeView(
                     items(
                         items = history,
                         key = { it.id },
-                        contentType = { "history_row" },
+                        contentType = { if (it.isTextSnippet) "history_text_row" else "history_row" },
                     ) { rec ->
                         val dirLabel = if (rec.direction == P2pDirection.SENT) "SENT" else "RECEIVED"
                         val timeStr = remember(rec.timestampMs) { dateFmt.format(Date(rec.timestampMs)) }
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
+                        if (rec.isTextSnippet) {
+                            val fullText = rec.textContent ?: rec.name
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (rec.direction == P2pDirection.RECEIVED) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (rec.direction == P2pDirection.RECEIVED) {
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                    },
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenHistoryItem(rec) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    .testTag("p2p_history_snippet_${rec.id}"),
                             ) {
-                                Box(
+                                Column(
                                     modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center,
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = categoryIcon(rec.category, rec.isApk),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = rec.name,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "$dirLabel • ${formatP2pBytes(rec.sizeBytes)} • $timeStr",
-                                        style = MonoLabelStyle,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (rec.direction == P2pDirection.RECEIVED && rec.isApk) {
-                                    FilledTonalButton(
-                                        onClick = { onInstallHistoryApk(rec) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("p2p_history_install_${rec.id}"),
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.InstallMobile,
-                                            contentDescription = "Install app",
-                                            modifier = Modifier.size(16.dp),
+                                            imageVector = Icons.Rounded.Forum,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp),
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (rec.direction == P2pDirection.RECEIVED) {
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            },
+                                        ) {
+                                            Text(
+                                                text = "$dirLabel • TEXT",
+                                                style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                                color = if (rec.direction == P2pDirection.RECEIVED) {
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
                                         Text(
-                                            text = "INSTALL",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            maxLines = 1,
-                                            softWrap = false,
+                                            text = timeStr,
+                                            style = MonoLabelStyle,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f),
                                         )
-                                    }
-                                    if (rec.isSplitApks) {
-                                        IconButton(onClick = { onOpenHistoryWithChooser(rec) }) {
+                                        IconButton(onClick = { onDeleteHistoryItem(rec.id) }) {
                                             Icon(
-                                                imageVector = Icons.Rounded.OpenInNew,
-                                                contentDescription = "Open with another installer",
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Delete text snippet",
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
-                                } else {
-                                    IconButton(onClick = { onOpenHistoryItem(rec) }) {
+                                    Text(
+                                        text = fullText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    FilledTonalButton(
+                                        onClick = { onCopyHistorySnippet(fullText) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.align(Alignment.End),
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("COPY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenHistoryItem(rec) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.OpenInNew,
-                                            contentDescription = "Open file",
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            imageVector = categoryIcon(rec.category, rec.isApk),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                }
-                                IconButton(onClick = { onDeleteHistoryItem(rec.id) }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Delete history item",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = rec.name,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "$dirLabel • ${formatP2pBytes(rec.sizeBytes)} • $timeStr",
+                                            style = MonoLabelStyle,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (rec.direction == P2pDirection.RECEIVED && rec.isApk) {
+                                        FilledTonalButton(
+                                            onClick = { onInstallHistoryApk(rec) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag("p2p_history_install_${rec.id}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.InstallMobile,
+                                                contentDescription = "Install app",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "INSTALL",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                        if (rec.isSplitApks) {
+                                            IconButton(onClick = { onOpenHistoryWithChooser(rec) }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.OpenInNew,
+                                                    contentDescription = "Open with another installer",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        IconButton(onClick = { onOpenHistoryItem(rec) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OpenInNew,
+                                                contentDescription = "Open file",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { onDeleteHistoryItem(rec.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Delete history item",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

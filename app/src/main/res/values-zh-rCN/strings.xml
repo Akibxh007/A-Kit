@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">离线原生工具套件</string>
+    <string name="badge_offline_only">离线优先 • 零追踪</string>
+
+    <string name="nav_power">电量</string>
+    <string name="nav_clock">时钟</string>
+    <string name="nav_design">设计</string>
+    <string name="nav_snapclean">截图清理</string>
+    <string name="nav_drop">快传</string>
+
+    <string name="settings_title">设置</string>
+    <string name="settings_quick_prefs">快捷偏好</string>
+    <string name="settings_language_label">应用语言</string>
+    <string name="settings_language_subtitle">离线应用内语言切换 (Android 10–16)</string>
+    <string name="language_system_default">跟随系统</string>
+    <string name="settings_auto_launch_aod_title">充电时自动打开 AOD</string>
+    <string name="settings_auto_launch_aod_subtitle">插入充电器时自动显示 AMOLED 息屏时钟</string>
+    <string name="settings_default_startup_tab">默认启动标签页</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit 透明排版时钟</string>
+    <string name="widget_transparent_typo_clock_desc">带问候语、秒数与日期的原生时钟小部件</string>
+    <string name="widget_flip_clock_name">A-Kit 翻页时钟</string>
+    <string name="widget_flip_clock_desc">经典复古翻页桌面时钟</string>
+    <string name="widget_minimal_clock_name">A-Kit 极简时钟与日期</string>
+    <string name="widget_minimal_clock_desc">简洁清晰的时钟和日期卡片</string>
+    <string name="widget_world_clock_name">A-Kit 世界时钟</string>
+    <string name="widget_world_clock_desc">显示本地与世界时间的双时区时钟</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit 电池速览 (3×2)</string>
+    <string name="widget_power_battery_quick_desc">电量、进度条、功率、温度与预计时间</string>
+    <string name="widget_power_temp_name">A-Kit 电池温度 (2×1)</string>
+    <string name="widget_power_temp_desc">实时电池温度与热状态</string>
+    <string name="widget_power_voltage_name">A-Kit 电芯电压 (2×1)</string>
+    <string name="widget_power_voltage_desc">实时电压显示（V 与 mV）</string>
+    <string name="widget_power_current_name">A-Kit 实时电流 (2×1)</string>
+    <string name="widget_power_current_desc">实时充放电电流（mA）</string>
+    <string name="widget_power_wattage_name">A-Kit 充电功率 (2×1)</string>
+    <string name="widget_power_wattage_desc">实时功率与电源类型</string>
+    <string name="widget_power_health_name">A-Kit 电池健康 (2×1)</string>
+    <string name="widget_power_health_desc">估算健康度百分比与容量</string>
+    <string name="widget_power_estimate_name">A-Kit 充电预计 (2×1)</string>
+    <string name="widget_power_estimate_desc">预计充满或剩余续航时间</string>
+    <string name="widget_power_compact_bar_name">A-Kit 紧凑遥测条 (4×1)</string>
+    <string name="widget_power_compact_bar_desc">横向显示电量、功率、温度和电流</string>
+    <string name="widget_power_overview_name">A-Kit 电源总览 (4×2)</string>
+    <string name="widget_power_overview_desc">完整电池仪表盘：W、°C、V、mA 与健康度</string>
+
+    <string name="sheet_appearance_title">外观</string>
+    <string name="sheet_theme_mode_label">主题模式</string>
+    <string name="theme_mode_system">系统</string>
+    <string name="theme_mode_light">浅色</string>
+    <string name="theme_mode_dark">深色</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Material You 动态取色</string>
+    <string name="sheet_dynamic_color_subtitle">在 Android 12+ 上匹配壁纸配色</string>
+    <string name="sheet_dynamic_color_unavailable">需要 Android 12 或更高版本</string>
+    <string name="sheet_about_title">关于 A-Kit</string>
+    <string name="sheet_about_description">开源、无广告的 Android 工具套件，零云端依赖、零遥测，专注纯粹的本地硬件控制。</string>
+    <string name="sheet_privacy_guarantee">离线优先 • 零追踪 • 无广告</string>
+    <string name="sheet_permissions_title">权限矩阵</string>
+    <string name="action_close">完成</string>
+
+    <string name="power_hero_title">电量与温控套件</string>
+    <string name="snapclean_hero_title">SnapClean 自动清理</string>
+    <string name="drop_hero_title">Drop 局域网快传</string>
+    <string name="action_grant_permissions">授予权限</string>
+</resources>

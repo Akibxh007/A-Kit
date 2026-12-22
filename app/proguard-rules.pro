@@ -1,4 +1,4 @@
-# A-Kit Release ProGuard / R8 Rules (v1.9.1)
+# A-Kit Release ProGuard / R8 Rules (v1.9.2)
 # Optimized for lightweight APK size with zero runtime crashes or reflection breakage.
 
 # Preserve stack trace line numbers & source file hints for CrashLoopBreaker diagnostics
@@ -12,6 +12,7 @@
 -keep class com.example.feature.deskclock.DeskClockActivity { *; }
 -keep class com.example.feature.deskclock.widgets.WidgetTextEditActivity { *; }
 -keep class com.example.feature.snapclean.SnapCleanCustomTimeActivity { *; }
+-keep class com.example.feature.drop.p2p.P2pShareIntentActivity { *; }
 -keep public class * extends android.app.Activity
 
 # Keep all Services (PowerMonitorService, DropServerService, SnapCleanWatcherService, AodNotificationBridgeService)
@@ -33,6 +34,8 @@
 -keep class com.example.feature.drop.p2p.SplitApkInstaller { *; }
 -keep class com.example.feature.drop.p2p.InstallResultReceiver { *; }
 -keep class com.example.feature.deskclock.widgets.** { *; }
+-keep class com.example.feature.power.widgets.** { *; }
+-keep class com.example.core.LocaleManagerHelper { *; }
 
 # Keep all WorkManager CoroutineWorker / ListenableWorker subclasses & their (Context, WorkerParameters) constructors
 -keep public class * extends androidx.work.ListenableWorker {

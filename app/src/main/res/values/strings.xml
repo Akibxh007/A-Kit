@@ -10,11 +10,45 @@
     <string name="nav_snapclean">SnapClean</string>
     <string name="nav_drop">Drop</string>
 
-    <!-- Desk Clock Widgets -->
+    <!-- Settings & Language -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_quick_prefs">QUICK PREFERENCES</string>
+    <string name="settings_language_label">App Language</string>
+    <string name="settings_language_subtitle">Offline per-app language switcher (Android 10–16)</string>
+    <string name="language_system_default">System Default</string>
+    <string name="settings_auto_launch_aod_title">Auto-Launch Charging AOD</string>
+    <string name="settings_auto_launch_aod_subtitle">Open AMOLED AOD automatically on charger plug-in</string>
+    <string name="settings_default_startup_tab">Default Startup Tab</string>
+
+    <!-- Desk Clock Widgets (4) -->
     <string name="widget_transparent_typo_clock_name">A-Kit Transparent Clock</string>
+    <string name="widget_transparent_typo_clock_desc">Live native typography clock with greeting, seconds, and date</string>
     <string name="widget_flip_clock_name">A-Kit Flip Clock</string>
+    <string name="widget_flip_clock_desc">Classic retro split-flap home screen clock</string>
     <string name="widget_minimal_clock_name">A-Kit Minimal Clock &amp; Date</string>
+    <string name="widget_minimal_clock_desc">Clean minimalist clock and date card</string>
     <string name="widget_world_clock_name">A-Kit World Clock</string>
+    <string name="widget_world_clock_desc">Dual time zone clock for local and world time</string>
+
+    <!-- Power & Battery Widgets (9) -->
+    <string name="widget_power_battery_quick_name">A-Kit Battery Quick (3×2)</string>
+    <string name="widget_power_battery_quick_desc">Battery level, progress bar, wattage, temperature, and ETA</string>
+    <string name="widget_power_temp_name">A-Kit Temperature (2×1)</string>
+    <string name="widget_power_temp_desc">Live battery temperature and thermal status</string>
+    <string name="widget_power_voltage_name">A-Kit Voltage (2×1)</string>
+    <string name="widget_power_voltage_desc">Live single-cell voltage in V and mV</string>
+    <string name="widget_power_current_name">A-Kit Current (2×1)</string>
+    <string name="widget_power_current_desc">Live charge and discharge current in mA</string>
+    <string name="widget_power_wattage_name">A-Kit Power / Wattage (2×1)</string>
+    <string name="widget_power_wattage_desc">Live real-time charging wattage and source</string>
+    <string name="widget_power_health_name">A-Kit Battery Health (2×1)</string>
+    <string name="widget_power_health_desc">Estimated State of Health percentage and capacity</string>
+    <string name="widget_power_estimate_name">A-Kit Charging Estimate (2×1)</string>
+    <string name="widget_power_estimate_desc">Estimated time to full charge or remaining runtime</string>
+    <string name="widget_power_compact_bar_name">A-Kit Compact Telemetry Bar (4×1)</string>
+    <string name="widget_power_compact_bar_desc">Horizontal bar showing level, watts, temp, and current</string>
+    <string name="widget_power_overview_name">A-Kit Power Overview (4×2)</string>
+    <string name="widget_power_overview_desc">Full battery dashboard with level, ETA, health, W, °C, V, and mA</string>
 
     <!-- Top Bar & Theme/About Modal -->
     <string name="cd_theme_about_button">Open appearance and about A-Kit</string>

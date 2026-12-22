@@ -690,6 +690,11 @@ object PowerTelemetryEngine {
                 bracketStats = updatedBrackets,
             )
         }
+        appContext?.let { ctx ->
+            ioScope.launch {
+                com.example.feature.power.widgets.PowerWidgetUpdater.maybeUpdateWidgetsThrottled(ctx)
+            }
+        }
     }
 
     private fun computeSmoothDecimalPercent(

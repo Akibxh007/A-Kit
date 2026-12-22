@@ -49,6 +49,8 @@ object P2pHistoryStore {
                             timestampMs = obj.optLong("timestampMs", 0L),
                             uriString = obj.optString("uriString", "").takeIf { it.isNotBlank() },
                             localPath = obj.optString("localPath", "").takeIf { it.isNotBlank() },
+                            isTextSnippet = obj.optBoolean("isTextSnippet", false),
+                            textContent = obj.optString("textContent", "").takeIf { it.isNotEmpty() },
                         ),
                     )
                 }
@@ -95,6 +97,8 @@ object P2pHistoryStore {
                     put("timestampMs", rec.timestampMs)
                     if (!rec.uriString.isNullOrBlank()) put("uriString", rec.uriString)
                     if (!rec.localPath.isNullOrBlank()) put("localPath", rec.localPath)
+                    if (rec.isTextSnippet) put("isTextSnippet", true)
+                    if (!rec.textContent.isNullOrEmpty()) put("textContent", rec.textContent)
                 },
             )
         }

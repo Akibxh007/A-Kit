@@ -166,6 +166,7 @@ class ChargingAodActivity : ComponentActivity() {
                 floatingPillStyle = prefs.floatingPillStyle,
                 clockNumberStyle = prefs.clockNumberStyle,
                 accentSwatch = prefs.accentSwatch,
+                customAccentArgb = prefs.customAccentArgb,
                 use24HourTime = prefs.use24HourTime,
             ) {
                 ChargingAodScreen(
@@ -284,12 +285,9 @@ private fun ChargingAodScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
-    // Resolve crisp AMOLED accent honoring Design Studio 10-swatch palette
-    val accent = remember(prefs.accentSwatch, state.isCharging) {
-        when (prefs.accentSwatch) {
-            AccentSwatch.DYNAMIC_AUTO -> if (state.isCharging) Color(0xFF7CE7A7) else Color(0xFFF9B384)
-            else -> Color(prefs.accentSwatch.argbInt)
-        }
+    // Resolve crisp AMOLED accent honoring Design Studio 10-swatch + Custom palette
+    val accent = remember(prefs.accentSwatch, prefs.customAccentArgb, state.isCharging) {
+        Color(AccentSwatch.resolveArgb(prefs.accentSwatch, prefs.customAccentArgb, state.isCharging))
     }
 
     var flashlightOn by remember { mutableStateOf(false) }

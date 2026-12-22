@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">অফলাইন নেটিভ ইউটিলিটি স্যুট</string>
+    <string name="badge_offline_only">অফলাইন-ফার্স্ট • জিরো ট্র্যাকার</string>
+
+    <string name="nav_power">পাওয়ার</string>
+    <string name="nav_clock">ঘড়ি</string>
+    <string name="nav_design">ডিজাইন</string>
+    <string name="nav_snapclean">স্ন্যাপক্লিন</string>
+    <string name="nav_drop">ড্রপ</string>
+
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_quick_prefs">দ্রুত পছন্দসমূহ</string>
+    <string name="settings_language_label">অ্যাপের ভাষা</string>
+    <string name="settings_language_subtitle">অফলাইন পার-অ্যাপ ভাষা পরিবর্তন (Android 10–16)</string>
+    <string name="language_system_default">সিস্টেম ডিফল্ট</string>
+    <string name="settings_auto_launch_aod_title">চার্জিং AOD স্বয়ংক্রিয়ভাবে খুলুন</string>
+    <string name="settings_auto_launch_aod_subtitle">চার্জার লাগালে AMOLED AOD স্বয়ংক্রিয়ভাবে খুলবে</string>
+    <string name="settings_default_startup_tab">ডিফল্ট স্টার্টআপ ট্যাব</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit ট্রান্সপারেন্ট ঘড়ি</string>
+    <string name="widget_transparent_typo_clock_desc">শুভেচ্ছা, সেকেন্ড ও তারিখসহ লাইভ টাইপোগ্রাফি ঘড়ি</string>
+    <string name="widget_flip_clock_name">A-Kit ফ্লিপ ঘড়ি</string>
+    <string name="widget_flip_clock_desc">ক্লাসিক রেট্রো স্প্লিট-ফ্ল্যাপ হোম স্ক্রিন ঘড়ি</string>
+    <string name="widget_minimal_clock_name">A-Kit মিনিমাল ঘড়ি ও তারিখ</string>
+    <string name="widget_minimal_clock_desc">পরিচ্ছন্ন মিনিমাল ঘড়ি ও তারিখের কার্ড</string>
+    <string name="widget_world_clock_name">A-Kit বিশ্ব ঘড়ি</string>
+    <string name="widget_world_clock_desc">স্থানীয় ও বিশ্ব সময়ের দ্বৈত ঘড়ি</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit ব্যাটারি কুইক (3×2)</string>
+    <string name="widget_power_battery_quick_desc">ব্যাটারি শতাংশ, প্রগ্রেস বার, ওয়াট, তাপমাত্রা ও ETA</string>
+    <string name="widget_power_temp_name">A-Kit তাপমাত্রা (2×1)</string>
+    <string name="widget_power_temp_desc">লাইভ ব্যাটারি তাপমাত্রা ও থার্মাল অবস্থা</string>
+    <string name="widget_power_voltage_name">A-Kit ভোল্টেজ (2×1)</string>
+    <string name="widget_power_voltage_desc">V এবং mV-এ লাইভ সেল ভোল্টেজ</string>
+    <string name="widget_power_current_name">A-Kit কারেন্ট (2×1)</string>
+    <string name="widget_power_current_desc">mA-এ লাইভ চার্জ ও ডিসচার্জ কারেন্ট</string>
+    <string name="widget_power_wattage_name">A-Kit পাওয়ার / ওয়াটেজ (2×1)</string>
+    <string name="widget_power_wattage_desc">রিয়েল-টাইম চার্জিং ওয়াটেজ ও উৎস</string>
+    <string name="widget_power_health_name">A-Kit ব্যাটারি হেলথ (2×1)</string>
+    <string name="widget_power_health_desc">আনুমানিক স্বাস্থ্য শতাংশ ও ধারণক্ষমতা</string>
+    <string name="widget_power_estimate_name">A-Kit চার্জিং সময় (2×1)</string>
+    <string name="widget_power_estimate_desc">পূর্ণ চার্জ বা অবশিষ্ট ব্যবহারের আনুমানিক সময়</string>
+    <string name="widget_power_compact_bar_name">A-Kit কম্প্যাক্ট টেলিমেট্রি বার (4×1)</string>
+    <string name="widget_power_compact_bar_desc">শতাংশ, ওয়াট, তাপমাত্রা ও কারেন্টের বার</string>
+    <string name="widget_power_overview_name">A-Kit পাওয়ার ওভারভিউ (4×2)</string>
+    <string name="widget_power_overview_desc">সম্পূর্ণ ব্যাটারি ড্যাশবোর্ড: W, °C, V, mA ও হেলথ</string>
+
+    <string name="sheet_appearance_title">অ্যাপিয়ারেন্স</string>
+    <string name="sheet_theme_mode_label">থিম মোড</string>
+    <string name="theme_mode_system">সিস্টেম</string>
+    <string name="theme_mode_light">লাইট</string>
+    <string name="theme_mode_dark">ডার্ক</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Material You ডাইনামিক কালার</string>
+    <string name="sheet_dynamic_color_subtitle">Android 12+-এ ওয়ালপেপারের রঙ অনুসরণ করুন</string>
+    <string name="sheet_dynamic_color_unavailable">Android 12 বা তার পরবর্তী সংস্করণ প্রয়োজন</string>
+    <string name="sheet_about_title">A-Kit সম্পর্কে</string>
+    <string name="sheet_about_description">জিরো ক্লাউড, জিরো টেলিমেট্রি এবং বিশুদ্ধ লোকাল হার্ডওয়্যার নিয়ন্ত্রণের জন্য নির্মিত ওপেন-সোর্স ও বিজ্ঞাপন-মুক্ত অ্যান্ড্রয়েড ইউটিলিটি স্যুট।</string>
+    <string name="sheet_privacy_guarantee">অফলাইন-ফার্স্ট • জিরো ট্র্যাকার • জিরো বিজ্ঞাপন</string>
+    <string name="sheet_permissions_title">অনুমতি ম্যাট্রিক্স</string>
+    <string name="action_close">সম্পন্ন</string>
+
+    <string name="power_hero_title">পাওয়ার ও থার্মাল স্যুট</string>
+    <string name="snapclean_hero_title">স্ন্যাপক্লিন অটো-ক্লিনার</string>
+    <string name="drop_hero_title">ড্রপ ওয়াই-ফাই শেয়ার</string>
+    <string name="action_grant_permissions">অনুমতি দিন</string>
+</resources>

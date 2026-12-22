@@ -35,8 +35,15 @@ object P2pSessionManager {
     private var ipPollJob: Job? = null
     private var connectJob: Job? = null
     private var pendingItemsToSend: List<P2pSelectableItem> = emptyList()
+    private var pendingTextToSend: String? = null
     private var lastTargetPayload: P2pQrPayload? = null
     private var historyLoaded = false
+    private var batchCounter = 0L
+
+    private fun nextBatchId(prefix: String): String {
+        batchCounter += 1
+        return "${prefix}_${System.currentTimeMillis()}_$batchCounter"
+    }
 
     fun ensureHistoryLoaded(context: Context) {
         if (historyLoaded) return
@@ -82,7 +89,12 @@ object P2pSessionManager {
                         "High-speed direct link ready",
                         -1,
                     )
-                    // If sender queued items before connecting, immediately stream them!
+                    // If sender queued items or text before connecting, immediately stream them!
+                    val queuedText = pendingTextToSend
+                    if (!queuedText.isNullOrBlank()) {
+                        pendingTextToSend = null
+                        sendTextSnippet(app, queuedText)
+                    }
                     if (pendingItemsToSend.isNotEmpty()) {
                         val batch = pendingItemsToSend
                         pendingItemsToSend = emptyList()
@@ -91,19 +103,29 @@ object P2pSessionManager {
                 }
 
                 override fun onBatchReceivedStarted(peerName: String, items: List<P2pTransferItemState>) {
-                    val total = items.sumOf { it.totalBytes }
-                    _sessionState.update {
-                        it.copy(
+                    val batchId = nextBatchId("recv")
+                    val taggedItems = items.map { item ->
+                        item.copy(
+                            batchId = batchId,
+                            sessionItemId = "${batchId}_${item.id}",
+                            timestampMs = System.currentTimeMillis(),
+                        )
+                    }
+                    val total = taggedItems.sumOf { it.totalBytes }
+                    _sessionState.update { snap ->
+                        snap.copy(
                             isTransferInProgress = true,
                             hasCompletedBatch = false,
+                            activeBatchId = batchId,
                             activeBatchDirection = P2pDirection.RECEIVED,
                             peerName = peerName,
-                            transferItems = items,
+                            transferItems = taggedItems + snap.transferItems,
+                            prependNonce = snap.prependNonce + 1,
                             overallTransferredBytes = 0L,
                             overallTotalBytes = total,
                             speedBytesPerSec = 0f,
                             etaSeconds = -1L,
-                            statusText = "Receiving ${items.size} item(s) from $peerName…",
+                            statusText = "Receiving ${taggedItems.size} item(s) from $peerName…",
                         )
                     }
                 }
@@ -119,8 +141,10 @@ object P2pSessionManager {
                     overallTotal: Long,
                 ) {
                     _sessionState.update { snap ->
+                        val targetBatch = snap.activeBatchId
                         val updatedItems = snap.transferItems.map { item ->
-                            if (item.id == id) {
+                            val matchesBatch = targetBatch.isEmpty() || item.batchId == targetBatch
+                            if (item.id == id && item.direction == direction && matchesBatch) {
                                 item.copy(
                                     transferredBytes = transferred,
                                     totalBytes = if (total > 0L) total else item.totalBytes,
@@ -157,8 +181,18 @@ object P2pSessionManager {
                 ) {
                     val peer = _sessionState.value.peerName
                     _sessionState.update { snap ->
+                        val targetBatch = snap.activeBatchId
                         val updated = snap.transferItems.map { existing ->
-                            if (existing.id == id) item else existing
+                            val matchesBatch = targetBatch.isEmpty() || existing.batchId == targetBatch
+                            if (existing.id == id && existing.direction == direction && matchesBatch) {
+                                item.copy(
+                                    batchId = existing.batchId,
+                                    sessionItemId = existing.sessionItemId,
+                                    timestampMs = existing.timestampMs,
+                                )
+                            } else {
+                                existing
+                            }
                         }
                         snap.copy(transferItems = updated)
                     }
@@ -181,8 +215,10 @@ object P2pSessionManager {
 
                 override fun onFileFailed(id: String, direction: P2pDirection, error: String) {
                     _sessionState.update { snap ->
+                        val targetBatch = snap.activeBatchId
                         val updated = snap.transferItems.map { item ->
-                            if (item.id == id) {
+                            val matchesBatch = targetBatch.isEmpty() || item.batchId == targetBatch
+                            if (item.id == id && item.direction == direction && matchesBatch) {
                                 item.copy(
                                     status = if (error.contains("Cancel", true)) P2pItemStatus.CANCELLED else P2pItemStatus.FAILED,
                                     error = error,
@@ -218,6 +254,49 @@ object P2pSessionManager {
                     )
                 }
 
+                override fun onTextSnippetReceived(id: String, text: String, peerName: String, timestampMs: Long) {
+                    val batchId = nextBatchId("txtr")
+                    val bytes = text.toByteArray(Charsets.UTF_8).size.toLong()
+                    val snippetTitle = text.lineSequence().firstOrNull()?.trim()?.take(48).orEmpty().ifBlank { "Shared text" }
+                    val item = P2pTransferItemState(
+                        id = id,
+                        name = snippetTitle,
+                        mimeType = "text/plain",
+                        category = P2pCategory.FILES,
+                        totalBytes = bytes,
+                        transferredBytes = bytes,
+                        status = P2pItemStatus.COMPLETED,
+                        direction = P2pDirection.RECEIVED,
+                        batchId = batchId,
+                        sessionItemId = "${batchId}_${id}",
+                        isTextSnippet = true,
+                        textContent = text,
+                        timestampMs = timestampMs,
+                    )
+                    _sessionState.update { snap ->
+                        snap.copy(
+                            transferItems = listOf(item) + snap.transferItems,
+                            prependNonce = snap.prependNonce + 1,
+                            statusText = "Received text from $peerName",
+                        )
+                    }
+                    scope.launch {
+                        val rec = P2pHistoryRecord(
+                            id = "txt_${timestampMs}_${id}",
+                            name = snippetTitle,
+                            sizeBytes = bytes,
+                            mimeType = "text/plain",
+                            category = P2pCategory.FILES,
+                            direction = P2pDirection.RECEIVED,
+                            peerName = peerName,
+                            timestampMs = timestampMs,
+                            isTextSnippet = true,
+                            textContent = text,
+                        )
+                        _history.value = P2pHistoryStore.append(app, listOf(rec))
+                    }
+                }
+
                 override fun onDisconnected(reason: String) {
                     cleanupHardware(app, stopService = true)
                     _sessionState.update {
@@ -227,6 +306,7 @@ object P2pSessionManager {
                             errorBanner = if (reason.contains("error", true) || reason.contains("lost", true)) reason else null,
                             transferItems = it.transferItems,
                             hasCompletedBatch = it.hasCompletedBatch,
+                            activeBatchId = it.activeBatchId,
                             activeBatchDirection = it.activeBatchDirection,
                             overallTransferredBytes = it.overallTransferredBytes,
                             overallTotalBytes = it.overallTotalBytes,
@@ -324,21 +404,31 @@ object P2pSessionManager {
         }
     }
 
-    fun startSenderRadar(context: Context, itemsToSend: List<P2pSelectableItem>) {
+    fun startSenderRadar(
+        context: Context,
+        itemsToSend: List<P2pSelectableItem>,
+        pendingText: String? = null,
+    ) {
         val app = context.applicationContext
         appContext = app
         pendingItemsToSend = itemsToSend
+        pendingTextToSend = pendingText?.takeIf { it.isNotBlank() }
+        val statusSummary = when {
+            itemsToSend.isNotEmpty() && !pendingTextToSend.isNullOrBlank() ->
+                "Scan receiver QR to send ${itemsToSend.size} item(s) + text"
+            itemsToSend.isNotEmpty() ->
+                "Scan receiver QR or tap a nearby device (${itemsToSend.size} selected)"
+            !pendingTextToSend.isNullOrBlank() ->
+                "Scan receiver QR to send shared text"
+            else -> "Scan receiver QR or tap a nearby device"
+        }
         _sessionState.update {
             it.copy(
                 isActive = true,
                 isHost = false,
                 errorBanner = null,
                 showWifiFallback = false,
-                statusText = if (itemsToSend.isNotEmpty()) {
-                    "Scan receiver QR or tap a nearby device (${itemsToSend.size} selected)"
-                } else {
-                    "Scan receiver QR or tap a nearby device"
-                },
+                statusText = statusSummary,
             )
         }
         P2pNetworkManager.startDiscovery(app) { peers ->
@@ -478,6 +568,8 @@ object P2pSessionManager {
             pendingItemsToSend = items
             return
         }
+        val batchId = nextBatchId("send")
+        val nowMs = System.currentTimeMillis()
         val stateItems = items.map {
             P2pTransferItemState(
                 id = it.id,
@@ -487,24 +579,103 @@ object P2pSessionManager {
                 totalBytes = it.sizeBytes,
                 status = P2pItemStatus.QUEUED,
                 direction = P2pDirection.SENT,
+                batchId = batchId,
+                sessionItemId = "${batchId}_${it.id}",
+                timestampMs = nowMs,
             )
         }
         val totalBytes = items.sumOf { it.sizeBytes }
-        _sessionState.update {
-            it.copy(
+        _sessionState.update { snap ->
+            snap.copy(
                 isTransferInProgress = true,
                 hasCompletedBatch = false,
+                activeBatchId = batchId,
                 activeBatchDirection = P2pDirection.SENT,
-                transferItems = stateItems,
+                transferItems = stateItems + snap.transferItems,
+                prependNonce = snap.prependNonce + 1,
                 overallTransferredBytes = 0L,
                 overallTotalBytes = totalBytes,
                 speedBytesPerSec = 0f,
                 etaSeconds = -1L,
-                statusText = "Sending ${items.size} item(s) to ${it.peerName}…",
+                statusText = "Sending ${items.size} item(s) to ${snap.peerName}…",
             )
         }
         scope.launch {
             eng.sendBatch(items)
+        }
+    }
+
+    fun sendTextSnippet(context: Context, rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty()) return
+        val app = context.applicationContext
+        val eng = ensureEngine(app)
+        if (!eng.isConnected) {
+            pendingTextToSend = text
+            return
+        }
+        val nowMs = System.currentTimeMillis()
+        val batchId = nextBatchId("txts")
+        val id = "txt_${nowMs}"
+        val bytes = text.toByteArray(Charsets.UTF_8).size.toLong()
+        val snippetTitle = text.lineSequence().firstOrNull()?.trim()?.take(48).orEmpty().ifBlank { "Shared text" }
+        val peerName = _sessionState.value.peerName
+
+        val item = P2pTransferItemState(
+            id = id,
+            name = snippetTitle,
+            mimeType = "text/plain",
+            category = P2pCategory.FILES,
+            totalBytes = bytes,
+            transferredBytes = 0L,
+            status = P2pItemStatus.TRANSFERRING,
+            direction = P2pDirection.SENT,
+            batchId = batchId,
+            sessionItemId = "${batchId}_${id}",
+            isTextSnippet = true,
+            textContent = text,
+            timestampMs = nowMs,
+        )
+        _sessionState.update { snap ->
+            snap.copy(
+                transferItems = listOf(item) + snap.transferItems,
+                prependNonce = snap.prependNonce + 1,
+                statusText = "Sending text snippet to ${snap.peerName}…",
+            )
+        }
+        scope.launch {
+            val ok = eng.sendTextSnippet(id, text, nowMs)
+            _sessionState.update { snap ->
+                snap.copy(
+                    transferItems = snap.transferItems.map { existing ->
+                        if (existing.sessionItemId == item.sessionItemId) {
+                            existing.copy(
+                                status = if (ok) P2pItemStatus.COMPLETED else P2pItemStatus.FAILED,
+                                transferredBytes = if (ok) bytes else 0L,
+                                error = if (ok) null else "Send failed",
+                            )
+                        } else {
+                            existing
+                        }
+                    },
+                    statusText = if (ok) "Text snippet sent to $peerName" else "Failed to send text snippet",
+                )
+            }
+            if (ok) {
+                val rec = P2pHistoryRecord(
+                    id = "txt_${nowMs}_${id}",
+                    name = snippetTitle,
+                    sizeBytes = bytes,
+                    mimeType = "text/plain",
+                    category = P2pCategory.FILES,
+                    direction = P2pDirection.SENT,
+                    peerName = peerName,
+                    timestampMs = nowMs,
+                    isTextSnippet = true,
+                    textContent = text,
+                )
+                _history.value = P2pHistoryStore.append(app, listOf(rec))
+            }
         }
     }
 
@@ -519,6 +690,7 @@ object P2pSessionManager {
         ipPollJob?.cancel()
         ipPollJob = null
         pendingItemsToSend = emptyList()
+        pendingTextToSend = null
         engine?.stopAll(notify = false)
         cleanupHardware(app, stopService)
         _sessionState.update {

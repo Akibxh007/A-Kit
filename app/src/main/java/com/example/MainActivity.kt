@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.example.core.CrashLoopBreaker
+import com.example.core.LocaleManagerHelper
 import com.example.data.ThemePreferencesRepository
 import com.example.feature.drop.DropUrlParser
 import com.example.feature.power.PowerMonitorService
@@ -20,6 +22,11 @@ class MainActivity : ComponentActivity() {
     private var pendingDropUrl by mutableStateOf<String?>(null)
     private var pendingOpenPowerTab by mutableStateOf(false)
     private var pendingOpenUpdateDialog by mutableStateOf(false)
+    private var pendingOpenFastP2pShare by mutableStateOf(false)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleManagerHelper.wrapContext(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Install AndroidX SplashScreen before super.onCreate so cold start renders pure #000000 immediately
@@ -43,6 +50,9 @@ class MainActivity : ComponentActivity() {
         pendingOpenUpdateDialog = runCatching {
             intent?.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false) == true
         }.getOrDefault(false)
+        pendingOpenFastP2pShare = runCatching {
+            intent?.getBooleanExtra(EXTRA_OPEN_FAST_P2P_SHARE, false) == true
+        }.getOrDefault(false)
 
         // Render initial Compose frame immediately (< 150ms); all IO, DataStore, and service starts run async
         setContent {
@@ -54,6 +64,8 @@ class MainActivity : ComponentActivity() {
                 onConsumeOpenPowerTabRequest = { pendingOpenPowerTab = false },
                 openUpdateDialogRequested = pendingOpenUpdateDialog,
                 onConsumeOpenUpdateDialogRequest = { pendingOpenUpdateDialog = false },
+                openFastP2pShareRequested = pendingOpenFastP2pShare,
+                onConsumeOpenFastP2pShare = { pendingOpenFastP2pShare = false },
             )
         }
     }
@@ -81,6 +93,9 @@ class MainActivity : ComponentActivity() {
             if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE_DIALOG, false)) {
                 pendingOpenUpdateDialog = true
             }
+            if (intent.getBooleanExtra(EXTRA_OPEN_FAST_P2P_SHARE, false)) {
+                pendingOpenFastP2pShare = true
+            }
         }
     }
 
@@ -95,5 +110,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_POWER_TAB = "extra_open_power_tab"
         const val EXTRA_OPEN_UPDATE_DIALOG = "extra_open_update_dialog"
+        const val EXTRA_OPEN_FAST_P2P_SHARE = "extra_open_fast_p2p_share"
     }
 }

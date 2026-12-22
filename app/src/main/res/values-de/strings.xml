@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">Offline-Utility-Suite für Android</string>
+    <string name="badge_offline_only">OFFLINE-FIRST • KEINE TRACKER</string>
+
+    <string name="nav_power">Energie</string>
+    <string name="nav_clock">Uhr</string>
+    <string name="nav_design">Design</string>
+    <string name="nav_snapclean">SnapClean</string>
+    <string name="nav_drop">Drop</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_quick_prefs">SCHNELLEINSTELLUNGEN</string>
+    <string name="settings_language_label">App-Sprache</string>
+    <string name="settings_language_subtitle">Offline-Sprachauswahl (Android 10–16)</string>
+    <string name="language_system_default">Systemstandard</string>
+    <string name="settings_auto_launch_aod_title">Lade-AOD automatisch starten</string>
+    <string name="settings_auto_launch_aod_subtitle">AMOLED-AOD beim Anschließen des Ladegeräts öffnen</string>
+    <string name="settings_default_startup_tab">Standard-Starttab</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit Transparente Uhr</string>
+    <string name="widget_transparent_typo_clock_desc">Typografie-Uhr mit Begrüßung, Sekunden und Datum</string>
+    <string name="widget_flip_clock_name">A-Kit Flip-Uhr</string>
+    <string name="widget_flip_clock_desc">Klassische Retro-Klappuhr für den Startbildschirm</string>
+    <string name="widget_minimal_clock_name">A-Kit Minimal-Uhr &amp; Datum</string>
+    <string name="widget_minimal_clock_desc">Schlichte Karte mit Uhrzeit und Datum</string>
+    <string name="widget_world_clock_name">A-Kit Weltuhr</string>
+    <string name="widget_world_clock_desc">Doppelte Zeitzonenuhr für Lokal- und Weltzeit</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit Akku Schnellansicht (3×2)</string>
+    <string name="widget_power_battery_quick_desc">Akkustand, Balken, Watt, Temperatur und ETA</string>
+    <string name="widget_power_temp_name">A-Kit Temperatur (2×1)</string>
+    <string name="widget_power_temp_desc">Live-Akkutemperatur und thermischer Status</string>
+    <string name="widget_power_voltage_name">A-Kit Spannung (2×1)</string>
+    <string name="widget_power_voltage_desc">Live-Zellenspannung in V und mV</string>
+    <string name="widget_power_current_name">A-Kit Stromstärke (2×1)</string>
+    <string name="widget_power_current_desc">Lade- und Entladestrom in mA</string>
+    <string name="widget_power_wattage_name">A-Kit Leistung / Watt (2×1)</string>
+    <string name="widget_power_wattage_desc">Echtzeit-Ladeleistung und Quelle</string>
+    <string name="widget_power_health_name">A-Kit Akkuzustand (2×1)</string>
+    <string name="widget_power_health_desc">Geschätzte Gesundheit und Kapazität</string>
+    <string name="widget_power_estimate_name">A-Kit Ladedauer (2×1)</string>
+    <string name="widget_power_estimate_desc">Geschätzte Rest- oder Ladezeit</string>
+    <string name="widget_power_compact_bar_name">A-Kit Telemetrie-Leiste (4×1)</string>
+    <string name="widget_power_compact_bar_desc">Kompakte Leiste für %, W, °C und mA</string>
+    <string name="widget_power_overview_name">A-Kit Energie-Übersicht (4×2)</string>
+    <string name="widget_power_overview_desc">Vollständiges Akku-Dashboard mit W, °C, V, mA und Zustand</string>
+
+    <string name="sheet_appearance_title">Darstellung</string>
+    <string name="sheet_theme_mode_label">Oberflächen-Design</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Hell</string>
+    <string name="theme_mode_dark">Dunkel</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Material You Dynamische Farben</string>
+    <string name="sheet_dynamic_color_subtitle">Hintergrundfarben unter Android 12+ übernehmen</string>
+    <string name="sheet_dynamic_color_unavailable">Erfordert Android 12 oder neuer</string>
+    <string name="sheet_about_title">Über A-Kit</string>
+    <string name="sheet_about_description">Open-Source-, werbefreie Android-Utility-Suite ohne Cloud, ohne Telemetrie und mit reiner lokaler Hardware-Kontrolle.</string>
+    <string name="sheet_privacy_guarantee">Offline-First • Keine Tracker • Keine Werbung</string>
+    <string name="sheet_permissions_title">Berechtigungsmatrix</string>
+    <string name="action_close">Fertig</string>
+
+    <string name="power_hero_title">Energie- &amp; Thermo-Suite</string>
+    <string name="snapclean_hero_title">SnapClean Auto-Reiniger</string>
+    <string name="drop_hero_title">Drop WLAN-Freigabe</string>
+    <string name="action_grant_permissions">Erlauben</string>
+</resources>

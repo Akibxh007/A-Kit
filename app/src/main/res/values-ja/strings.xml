@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">オフライン・ネイティブユーティリティ</string>
+    <string name="badge_offline_only">オフライン優先 • トラッカーなし</string>
+
+    <string name="nav_power">電源</string>
+    <string name="nav_clock">時計</string>
+    <string name="nav_design">デザイン</string>
+    <string name="nav_snapclean">SnapClean</string>
+    <string name="nav_drop">Drop</string>
+
+    <string name="settings_title">設定</string>
+    <string name="settings_quick_prefs">クイック設定</string>
+    <string name="settings_language_label">アプリの言語</string>
+    <string name="settings_language_subtitle">オフライン言語切替 (Android 10–16)</string>
+    <string name="language_system_default">システムデフォルト</string>
+    <string name="settings_auto_launch_aod_title">充電時に AOD を自動起動</string>
+    <string name="settings_auto_launch_aod_subtitle">充電器接続時に AMOLED AOD を自動で開く</string>
+    <string name="settings_default_startup_tab">起動時のデフォルトタブ</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit 透過クロック</string>
+    <string name="widget_transparent_typo_clock_desc">挨拶・秒・日付付きのネイティブ時計</string>
+    <string name="widget_flip_clock_name">A-Kit フリップクロック</string>
+    <string name="widget_flip_clock_desc">クラシックなパタパタ時計ウィジェット</string>
+    <string name="widget_minimal_clock_name">A-Kit ミニマル時計＆日付</string>
+    <string name="widget_minimal_clock_desc">シンプルな時計と日付カード</string>
+    <string name="widget_world_clock_name">A-Kit 世界時計</string>
+    <string name="widget_world_clock_desc">ローカルと世界のデュアルタイム時計</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit バッテリークイック (3×2)</string>
+    <string name="widget_power_battery_quick_desc">残量、進捗バー、電力、温度、推定時間</string>
+    <string name="widget_power_temp_name">A-Kit バッテリー温度 (2×1)</string>
+    <string name="widget_power_temp_desc">リアルタイム温度と熱ステータス</string>
+    <string name="widget_power_voltage_name">A-Kit 電圧 (2×1)</string>
+    <string name="widget_power_voltage_desc">リアルタイムセル電圧（V / mV）</string>
+    <string name="widget_power_current_name">A-Kit 電流 (2×1)</string>
+    <string name="widget_power_current_desc">充放電電流（mA）</string>
+    <string name="widget_power_wattage_name">A-Kit 電力 / ワット (2×1)</string>
+    <string name="widget_power_wattage_desc">リアルタイム充電電力と電源種別</string>
+    <string name="widget_power_health_name">A-Kit バッテリー健康状態 (2×1)</string>
+    <string name="widget_power_health_desc">推定健康度と満充電容量</string>
+    <string name="widget_power_estimate_name">A-Kit 充電時間予測 (2×1)</string>
+    <string name="widget_power_estimate_desc">満充電までまたは残り時間の推定</string>
+    <string name="widget_power_compact_bar_name">A-Kit コンパクト計測バー (4×1)</string>
+    <string name="widget_power_compact_bar_desc">残量・W・°C・mA を横並びで表示</string>
+    <string name="widget_power_overview_name">A-Kit 電源オーバービュー (4×2)</string>
+    <string name="widget_power_overview_desc">総合バッテリーダッシュボード（W / °C / V / mA / 健康度）</string>
+
+    <string name="sheet_appearance_title">外観</string>
+    <string name="sheet_theme_mode_label">テーマモード</string>
+    <string name="theme_mode_system">システム</string>
+    <string name="theme_mode_light">ライト</string>
+    <string name="theme_mode_dark">ダーク</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Material You ダイナミックカラー</string>
+    <string name="sheet_dynamic_color_subtitle">Android 12+ で壁紙の色に合わせる</string>
+    <string name="sheet_dynamic_color_unavailable">Android 12 以降が必要です</string>
+    <string name="sheet_about_title">A-Kit について</string>
+    <string name="sheet_about_description">オープンソース・広告なし・クラウド不要・トラッキングなしのローカル Android ユーティリティスイート。</string>
+    <string name="sheet_privacy_guarantee">オフライン優先 • トラッカーなし • 広告なし</string>
+    <string name="sheet_permissions_title">権限マトリクス</string>
+    <string name="action_close">完了</string>
+
+    <string name="power_hero_title">電源＆温度スイート</string>
+    <string name="snapclean_hero_title">SnapClean 自動クリーナー</string>
+    <string name="drop_hero_title">Drop Wi-Fi 共有</string>
+    <string name="action_grant_permissions">許可する</string>
+</resources>

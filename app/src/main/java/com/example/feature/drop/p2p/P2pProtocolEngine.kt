@@ -64,6 +64,7 @@ class P2pProtocolEngine(
         )
         fun onFileFailed(id: String, direction: P2pDirection, error: String)
         fun onBatchFinished(direction: P2pDirection)
+        fun onTextSnippetReceived(id: String, text: String, peerName: String, timestampMs: Long)
         fun onDisconnected(reason: String)
     }
 
@@ -313,6 +314,18 @@ class P2pProtocolEngine(
         listener.onBatchFinished(P2pDirection.SENT)
     }
 
+    suspend fun sendTextSnippet(id: String, text: String, timestampMs: Long): Boolean {
+        if (!isConnected || text.isEmpty()) return false
+        return runCatching {
+            val payload = JSONObject().apply {
+                put("id", id)
+                put("text", text)
+                put("ts", timestampMs)
+            }.toString().toByteArray(Charsets.UTF_8)
+            sendPacket(PKT_TEXT_SNIPPET, payload)
+        }.isSuccess
+    }
+
     fun cancelFile(id: String) {
         cancelledIds.add(id)
         scope.launch(Dispatchers.IO) {
@@ -517,6 +530,18 @@ class P2pProtocolEngine(
                         }
 
                         PKT_FILE_ACK -> Unit
+
+                        PKT_TEXT_SNIPPET -> {
+                            runCatching {
+                                val obj = JSONObject(String(payload, Charsets.UTF_8))
+                                val id = obj.optString("id", "txt_${System.currentTimeMillis()}")
+                                val text = obj.optString("text", "")
+                                val ts = obj.optLong("ts", System.currentTimeMillis())
+                                if (text.isNotEmpty()) {
+                                    listener.onTextSnippetReceived(id, text, activePeerName, ts)
+                                }
+                            }
+                        }
                     }
                 }
             } catch (_: EOFException) {
@@ -598,5 +623,6 @@ class P2pProtocolEngine(
         private const val PKT_CANCEL_FILE = 0x06
         private const val PKT_HEARTBEAT = 0x07
         private const val PKT_SESSION_CLOSE = 0x08
+        private const val PKT_TEXT_SNIPPET = 0x09
     }
 }

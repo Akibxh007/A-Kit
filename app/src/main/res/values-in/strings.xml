@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">A-Kit</string>
+    <string name="app_tagline">Rangkaian Utilitas Native Offline</string>
+    <string name="badge_offline_only">OFFLINE-FIRST • TANPA PELACAK</string>
+
+    <string name="nav_power">Daya</string>
+    <string name="nav_clock">Jam</string>
+    <string name="nav_design">Desain</string>
+    <string name="nav_snapclean">SnapClean</string>
+    <string name="nav_drop">Drop</string>
+
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_quick_prefs">PREFERENSI CEPAT</string>
+    <string name="settings_language_label">Bahasa Aplikasi</string>
+    <string name="settings_language_subtitle">Pengubah bahasa offline per aplikasi (Android 10–16)</string>
+    <string name="language_system_default">Default Sistem</string>
+    <string name="settings_auto_launch_aod_title">Buka AOD Otomatis Saat Mengisi</string>
+    <string name="settings_auto_launch_aod_subtitle">Tampilkan AMOLED AOD otomatis saat pengisi daya terhubung</string>
+    <string name="settings_default_startup_tab">Tab Awal Default</string>
+
+    <string name="widget_transparent_typo_clock_name">A-Kit Jam Transparan</string>
+    <string name="widget_transparent_typo_clock_desc">Jam tipografi langsung dengan sapaan, detik, dan tanggal</string>
+    <string name="widget_flip_clock_name">A-Kit Jam Flip</string>
+    <string name="widget_flip_clock_desc">Jam lipat klasik untuk layar utama</string>
+    <string name="widget_minimal_clock_name">A-Kit Jam Minimal &amp; Tanggal</string>
+    <string name="widget_minimal_clock_desc">Kartu jam dan tanggal minimalis yang bersih</string>
+    <string name="widget_world_clock_name">A-Kit Jam Dunia</string>
+    <string name="widget_world_clock_desc">Jam dua zona waktu untuk lokal dan dunia</string>
+
+    <string name="widget_power_battery_quick_name">A-Kit Baterai Cepat (3×2)</string>
+    <string name="widget_power_battery_quick_desc">Level baterai, bilah progres, watt, suhu, dan ETA</string>
+    <string name="widget_power_temp_name">A-Kit Suhu (2×1)</string>
+    <string name="widget_power_temp_desc">Suhu baterai langsung dan status termal</string>
+    <string name="widget_power_voltage_name">A-Kit Tegangan (2×1)</string>
+    <string name="widget_power_voltage_desc">Tegangan sel langsung dalam V dan mV</string>
+    <string name="widget_power_current_name">A-Kit Arus (2×1)</string>
+    <string name="widget_power_current_desc">Arus pengisian dan pemakaian dalam mA</string>
+    <string name="widget_power_wattage_name">A-Kit Daya / Watt (2×1)</string>
+    <string name="widget_power_wattage_desc">Daya pengisian waktu nyata dan sumber daya</string>
+    <string name="widget_power_health_name">A-Kit Kesehatan Baterai (2×1)</string>
+    <string name="widget_power_health_desc">Perkiraan kesehatan dan kapasitas baterai</string>
+    <string name="widget_power_estimate_name">A-Kit Estimasi Pengisian (2×1)</string>
+    <string name="widget_power_estimate_desc">Perkiraan waktu penuh atau sisa pemakaian</string>
+    <string name="widget_power_compact_bar_name">A-Kit Bar Telemetri Ringkas (4×1)</string>
+    <string name="widget_power_compact_bar_desc">Bar horizontal berisi level, watt, suhu, dan arus</string>
+    <string name="widget_power_overview_name">A-Kit Ringkasan Daya (4×2)</string>
+    <string name="widget_power_overview_desc">Dasbor baterai lengkap: W, °C, V, mA, dan kesehatan</string>
+
+    <string name="sheet_appearance_title">Tampilan</string>
+    <string name="sheet_theme_mode_label">Tema Permukaan</string>
+    <string name="theme_mode_system">Sistem</string>
+    <string name="theme_mode_light">Terang</string>
+    <string name="theme_mode_dark">Gelap</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+    <string name="sheet_dynamic_color_title">Warna Dinamis Material You</string>
+    <string name="sheet_dynamic_color_subtitle">Sesuaikan palet wallpaper di Android 12+</string>
+    <string name="sheet_dynamic_color_unavailable">Memerlukan Android 12 atau lebih baru</string>
+    <string name="sheet_about_title">Tentang A-Kit</string>
+    <string name="sheet_about_description">Suite utilitas Android sumber terbuka, bebas iklan, tanpa ketergantungan cloud, dan tanpa pelacakan.</string>
+    <string name="sheet_privacy_guarantee">Offline-First • Tanpa Pelacak • Tanpa Iklan</string>
+    <string name="sheet_permissions_title">Matriks Izin</string>
+    <string name="action_close">Selesai</string>
+
+    <string name="power_hero_title">Suite Daya &amp; Suhu</string>
+    <string name="snapclean_hero_title">Pembersih Otomatis SnapClean</string>
+    <string name="drop_hero_title">Berbagi Wi-Fi Drop</string>
+    <string name="action_grant_permissions">Izinkan</string>
+</resources>

@@ -41,6 +41,7 @@ data class AKitDesignTokens(
     val floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
     val clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
     val accentSwatch: AccentSwatch = AccentSwatch.ELECTRIC_BLUE,
+    val customAccentArgb: Int = 0xFF38BDF8.toInt(),
     val chargingAccent: Color = ElectricBluePrimary,
     val dischargingAccent: Color = CoralPeach,
     val use24HourTime: Boolean = false,
@@ -158,9 +159,13 @@ private fun blendLightContainer(accent: Color): Color = Color(
     alpha = 1f,
 )
 
-private fun ColorScheme.withAccentSwatch(swatch: AccentSwatch, darkTheme: Boolean): ColorScheme {
+private fun ColorScheme.withAccentSwatch(
+    swatch: AccentSwatch,
+    customAccentArgb: Int,
+    darkTheme: Boolean,
+): ColorScheme {
     if (swatch == AccentSwatch.DYNAMIC_AUTO) return this
-    val rawAccent = Color(swatch.argbInt)
+    val rawAccent = Color(if (swatch == AccentSwatch.CUSTOM) customAccentArgb else swatch.argbInt)
 
     if (!darkTheme) {
         val lightPrimary = if (swatch == AccentSwatch.PURE_WHITE) {
@@ -209,6 +214,7 @@ fun AKitTheme(
     floatingPillStyle: FloatingPillStyle = FloatingPillStyle.COMPACT_SINGLE_LINE,
     clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
     accentSwatch: AccentSwatch = AccentSwatch.ELECTRIC_BLUE,
+    customAccentArgb: Int = 0xFF38BDF8.toInt(),
     use24HourTime: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -242,11 +248,12 @@ fun AKitTheme(
         else -> AKitLightScheme
     }
 
-    val colorScheme = baseScheme.withAccentSwatch(accentSwatch, useDarkTheme)
+    val colorScheme = baseScheme.withAccentSwatch(accentSwatch, customAccentArgb, useDarkTheme)
 
     val chargingAccent = when (accentSwatch) {
         AccentSwatch.DYNAMIC_AUTO -> if (useSystemDynamic) colorScheme.primary else if (useDarkTheme) MintEmerald else MintLight
         AccentSwatch.PURE_WHITE -> colorScheme.primary
+        AccentSwatch.CUSTOM -> Color(customAccentArgb)
         else -> Color(accentSwatch.argbInt)
     }
 
@@ -254,6 +261,7 @@ fun AKitTheme(
         AccentSwatch.PURE_WHITE -> colorScheme.onSurfaceVariant
         AccentSwatch.CORAL_RED -> Color(AccentSwatch.CORAL_RED.argbInt)
         AccentSwatch.AMBER -> Color(AccentSwatch.AMBER.argbInt)
+        AccentSwatch.CUSTOM -> Color(customAccentArgb)
         else -> if (useDarkTheme) CoralPeach else PeachLight
     }
 
@@ -269,6 +277,7 @@ fun AKitTheme(
         floatingPillStyle = floatingPillStyle,
         clockNumberStyle = clockNumberStyle,
         accentSwatch = accentSwatch,
+        customAccentArgb = customAccentArgb,
         chargingAccent = chargingAccent,
         dischargingAccent = dischargingAccent,
         use24HourTime = use24HourTime,

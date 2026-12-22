@@ -428,11 +428,30 @@ fun ChargingSpeedMeter(
                 }
             }
         }
+
+        else -> {
+            ExtraChargingSpeedMeter(
+                style = style,
+                animatedFraction = animatedFraction,
+                peakFraction = peakFraction,
+                scaleMaxWatts = scaleMaxWatts,
+                liveFormatted = liveFormatted,
+                peakFormatted = peakFormatted,
+                accentColor = accentColor,
+                boostEndColor = boostEndColor,
+                primaryTextColor = primaryTextColor,
+                labelColor = labelColor,
+                trackColor = trackColor,
+                compactMode = compactMode,
+                s = s,
+                modifier = modifier,
+            )
+        }
     }
 }
 
 /**
- * Miniature preview thumbnail for Design Studio's 3-style Charging Speed Meter selector.
+ * Miniature preview thumbnail for Design Studio's 12-style Charging Speed Meter selector.
  */
 @Composable
 fun MiniSpeedMeterThumbnail(

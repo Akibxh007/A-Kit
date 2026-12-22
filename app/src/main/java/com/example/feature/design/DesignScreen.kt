@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -125,9 +127,12 @@ fun DesignScreen(
     val activeNotifications by AodNotificationBridgeService.notifications.collectAsStateWithLifecycle()
     val design = LocalAKitDesign.current
 
+    var showCustomColorPicker by remember { mutableStateOf(false) }
+
     val previewAccent by animateColorAsState(
         targetValue = when (preferences.accentSwatch) {
             AccentSwatch.DYNAMIC_AUTO -> if (powerState.isCharging) design.chargingAccent else design.dischargingAccent
+            AccentSwatch.CUSTOM -> Color(preferences.customAccentArgb)
             else -> Color(preferences.accentSwatch.argbInt)
         },
         animationSpec = tween(280),
@@ -156,13 +161,17 @@ fun DesignScreen(
         val isWideLayout = maxWidth >= 600.dp
         val contentMaxWidth = if (isWideLayout) 1080.dp else 640.dp
 
-        val darkTextOnAccent = preferences.accentSwatch == AccentSwatch.PURE_WHITE ||
-            preferences.accentSwatch == AccentSwatch.LIME ||
-            preferences.accentSwatch == AccentSwatch.AMBER ||
-            preferences.accentSwatch == AccentSwatch.ELECTRIC_BLUE ||
-            preferences.accentSwatch == AccentSwatch.CYAN ||
-            preferences.accentSwatch == AccentSwatch.MINT ||
-            preferences.accentSwatch == AccentSwatch.DYNAMIC_AUTO
+        val darkTextOnAccent = if (preferences.accentSwatch == AccentSwatch.CUSTOM) {
+            Color(preferences.customAccentArgb).luminance() > 0.42f
+        } else {
+            preferences.accentSwatch == AccentSwatch.PURE_WHITE ||
+                preferences.accentSwatch == AccentSwatch.LIME ||
+                preferences.accentSwatch == AccentSwatch.AMBER ||
+                preferences.accentSwatch == AccentSwatch.ELECTRIC_BLUE ||
+                preferences.accentSwatch == AccentSwatch.CYAN ||
+                preferences.accentSwatch == AccentSwatch.MINT ||
+                preferences.accentSwatch == AccentSwatch.DYNAMIC_AUTO
+        }
 
         val actionBarContent: @Composable () -> Unit = {
             Row(
@@ -485,11 +494,11 @@ fun DesignScreen(
             }
         }
 
-        // 3B. Charging Speed Meter Style Picker (3 Live Wattage Meter Styles for AOD & Power Tab)
+        // 3B. Charging Speed Meter Style Picker (12 Live Wattage Meter Styles for AOD & Power Tab)
         item(key = "design_speed_meter_header") {
             SectionHeader(
                 title = "Charging Speed Meter Style",
-                badgeText = "3 STYLES",
+                badgeText = "12 STYLES",
                 modifier = Modifier.widthIn(max = contentMaxWidth),
             )
         }
@@ -646,14 +655,19 @@ fun DesignScreen(
                     ) {
                         items(AccentSwatch.entries, key = { it.storageKey }, contentType = { "accent_swatch" }) { swatch ->
                             val isSelected = preferences.accentSwatch == swatch
-                            val swatchColor = Color(swatch.argbInt)
+                            val isCustom = swatch == AccentSwatch.CUSTOM
+                            val swatchColor = if (isCustom) Color(preferences.customAccentArgb) else Color(swatch.argbInt)
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        onUpdatePreferences { it.copy(accentSwatch = swatch) }
+                                        if (isCustom) {
+                                            showCustomColorPicker = true
+                                        } else {
+                                            onUpdatePreferences { it.copy(accentSwatch = swatch) }
+                                        }
                                     }
                                     .padding(horizontal = 3.dp, vertical = 3.dp)
                                     .testTag("swatch_${swatch.storageKey}"),
@@ -663,19 +677,34 @@ fun DesignScreen(
                                         .size(44.dp)
                                         .clip(CircleShape)
                                         .border(
-                                            width = if (isSelected) 2.5.dp else 1.dp,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onSurface
+                                            width = if (isSelected || isCustom) 2.5.dp else 1.dp,
+                                            brush = if (isCustom) {
+                                                Brush.sweepGradient(
+                                                    listOf(
+                                                        Color(0xFFFF3B5C),
+                                                        Color(0xFFF59E0B),
+                                                        Color(0xFF10B981),
+                                                        Color(0xFF38BDF8),
+                                                        Color(0xFF6366F1),
+                                                        Color(0xFFD946EF),
+                                                        Color(0xFFFF3B5C),
+                                                    ),
+                                                )
                                             } else {
-                                                MaterialTheme.colorScheme.outlineVariant
+                                                val bCol = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.outlineVariant
+                                                }
+                                                Brush.linearGradient(listOf(bCol, bCol))
                                             },
                                             shape = CircleShape,
                                         )
                                         .padding(4.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (swatch == AccentSwatch.DYNAMIC_AUTO) {
-                                                Brush.sweepGradient(
+                                            when {
+                                                swatch == AccentSwatch.DYNAMIC_AUTO -> Brush.sweepGradient(
                                                     listOf(
                                                         Color(0xFF38BDF8),
                                                         Color(0xFF10B981),
@@ -684,8 +713,7 @@ fun DesignScreen(
                                                         Color(0xFF38BDF8),
                                                     ),
                                                 )
-                                            } else {
-                                                Brush.linearGradient(listOf(swatchColor, swatchColor))
+                                                else -> Brush.linearGradient(listOf(swatchColor, swatchColor))
                                             },
                                         ),
                                     contentAlignment = Alignment.Center,
@@ -694,7 +722,10 @@ fun DesignScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
                                             contentDescription = "Selected ${swatch.label}",
-                                            tint = if (swatch == AccentSwatch.INDIGO || swatch == AccentSwatch.CORAL_RED) {
+                                            tint = if (swatch == AccentSwatch.INDIGO ||
+                                                swatch == AccentSwatch.CORAL_RED ||
+                                                (isCustom && swatchColor.luminance() <= 0.42f)
+                                            ) {
                                                 Color.White
                                             } else {
                                                 Color(0xFF0A1014)
@@ -706,6 +737,13 @@ fun DesignScreen(
                                             imageVector = Icons.Rounded.AutoAwesome,
                                             contentDescription = swatch.label,
                                             tint = Color(0xFF0A1014),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    } else if (isCustom) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Colorize,
+                                            contentDescription = "Pick custom color",
+                                            tint = if (swatchColor.luminance() > 0.42f) Color(0xFF0A1014) else Color.White,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
@@ -726,6 +764,19 @@ fun DesignScreen(
                                 )
                             }
                         }
+                    }
+
+                    if (showCustomColorPicker) {
+                        com.example.ui.components.CustomColorWheelDialog(
+                            initialArgb = preferences.customAccentArgb,
+                            onApply = { argb ->
+                                showCustomColorPicker = false
+                                onUpdatePreferences {
+                                    it.copy(accentSwatch = AccentSwatch.CUSTOM, customAccentArgb = argb)
+                                }
+                            },
+                            onDismiss = { showCustomColorPicker = false },
+                        )
                     }
 
                     // Speedometer Brightness Slider (20% - 100%)

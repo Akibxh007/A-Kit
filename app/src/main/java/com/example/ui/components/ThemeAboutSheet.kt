@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Notifications
@@ -241,7 +243,7 @@ fun SettingsModalSheet(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Settings",
+                        text = stringResource(R.string.settings_title),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -673,7 +675,7 @@ fun SettingsModalSheet(
             }
 
             // 3. Quick Preferences Section
-            SettingsSectionLabel(text = "QUICK PREFERENCES")
+            SettingsSectionLabel(text = stringResource(R.string.settings_quick_prefs))
             LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -702,12 +704,12 @@ fun SettingsModalSheet(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "Auto-Launch Charging AOD",
+                                    text = stringResource(R.string.settings_auto_launch_aod_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Open AMOLED AOD automatically on charger plug-in",
+                                    text = stringResource(R.string.settings_auto_launch_aod_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -725,7 +727,7 @@ fun SettingsModalSheet(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Default Startup Tab",
+                            text = stringResource(R.string.settings_default_startup_tab),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -753,6 +755,86 @@ fun SettingsModalSheet(
                                         Text(
                                             text = stringResource(dest.labelRes),
                                             style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    val currentLangTag = remember(context, refreshTick) {
+                        com.example.core.LocaleManagerHelper.getCurrentLanguageTag(context)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_language_label),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_language_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            com.example.core.LocaleManagerHelper.supportedLanguages.forEach { option ->
+                                val selected = currentLangTag.equals(option.tag, ignoreCase = true)
+                                val displayLabel = if (option.tag.isEmpty()) {
+                                    stringResource(R.string.language_system_default)
+                                } else {
+                                    option.nativeName
+                                }
+                                LiquidGlassPill(
+                                    onClick = {
+                                        val act = context as? Activity
+                                        if (act != null) {
+                                            com.example.core.LocaleManagerHelper.applyLocale(act, option.tag)
+                                            refreshTick += 1
+                                        }
+                                    },
+                                    selected = selected,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .testTag("lang_option_${option.tag.ifEmpty { "system" }}"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(42.dp)
+                                            .padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = displayLabel,
+                                            style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             ),
                                             color = if (selected) {

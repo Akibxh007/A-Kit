@@ -100,7 +100,16 @@ enum class ClockNumberStyle(val storageKey: String, val label: String, val subti
 enum class ChargingSpeedMeterStyle(val storageKey: String, val label: String, val subtitle: String) {
     TACHOMETER_ARC("tachometer_arc", "Tachometer Arc", "Automotive curved speedometer arc & needle"),
     CYBER_SEGMENTED_BAR("cyber_segmented_bar", "Cyber Segmented Bar", "Glowing LED-style segmented wattage bar"),
-    LINEAR_BOOST_GAUGE("linear_boost_gauge", "Linear Boost Gauge", "Sleek liquid-fill bar with live & peak W");
+    LINEAR_BOOST_GAUGE("linear_boost_gauge", "Linear Boost Gauge", "Sleek liquid-fill bar with live & peak W"),
+    LIQUID_CAPSULE_PILL("liquid_capsule_pill", "Liquid Capsule Pill", "Smooth fluid capsule with inner glass sheen"),
+    SEGMENTED_LED_MATRIX("segmented_led_matrix", "Segmented LED Matrix", "Dual-row precision LED dot matrix bar"),
+    DUAL_PEAK_LIVE_TRACK("dual_peak_live_track", "Dual Peak & Live Track", "Twin parallel live wattage and peak tracks"),
+    MINIMALIST_TYPO_READOUT("minimalist_typo_readout", "Minimalist Typo Readout", "Bold numeric speed readout & hairline rule"),
+    ARC_SPEEDOMETER_PRO("arc_speedometer_pro", "Arc Speedometer Pro", "Wide dual-ring telemetry dial with glow tip"),
+    STEPPED_BLOCK_METER("stepped_block_meter", "Stepped Block Meter", "Ascending equalizer power block ramp"),
+    HORIZON_GLOW_BAR("horizon_glow_bar", "Horizon Glow Bar", "Center-out radiant neon horizon beam"),
+    COMPACT_PILL_METER("compact_pill_meter", "Compact Pill Meter", "Single-line inline pill with live fill bar"),
+    PRECISION_SCALE_GAUGE("precision_scale_gauge", "Precision Scale Gauge", "Calibrated ruler scale with sliding cursor");
 
     companion object {
         fun fromKey(key: String?): ChargingSpeedMeterStyle =
@@ -160,7 +169,8 @@ enum class AccentSwatch(val storageKey: String, val label: String, val argbInt: 
     MINT("mint", "Mint", 0xFF10B981.toInt()),
     LIME("lime", "Lime", 0xFF84CC16.toInt()),
     AMBER("amber", "Amber", 0xFFF59E0B.toInt()),
-    PURE_WHITE("pure_white", "White", 0xFFFFFFFF.toInt());
+    PURE_WHITE("pure_white", "White", 0xFFFFFFFF.toInt()),
+    CUSTOM("custom", "Custom", 0xFF38BDF8.toInt());
 
     companion object {
         fun fromKey(key: String?): AccentSwatch = when (key) {
@@ -170,6 +180,12 @@ enum class AccentSwatch(val storageKey: String, val label: String, val argbInt: 
             else -> entries.firstOrNull {
                 it.storageKey.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true)
             } ?: ELECTRIC_BLUE
+        }
+
+        fun resolveArgb(swatch: AccentSwatch, customArgb: Int, isCharging: Boolean): Int = when (swatch) {
+            DYNAMIC_AUTO -> if (isCharging) 0xFF7CE7A7.toInt() else 0xFFF9B384.toInt()
+            CUSTOM -> customArgb
+            else -> swatch.argbInt
         }
     }
 }
@@ -362,6 +378,7 @@ data class AppPreferences(
     val clockNumberStyle: ClockNumberStyle = ClockNumberStyle.EDITORIAL_SERIF,
     val batteryDetailsStyle: BatteryDetailsCardStyle = BatteryDetailsCardStyle.OUTLINED_CARDS,
     val accentSwatch: AccentSwatch = AccentSwatch.ELECTRIC_BLUE,
+    val customAccentArgb: Int = 0xFF38BDF8.toInt(),
     val speedometerBrightness: Float = 1.0f,
     // What Appears on Screen
     val aodSelectedMetrics: List<AodMetricSlot> = AodMetricSlot.DEFAULT_THREE,
@@ -413,6 +430,7 @@ class ThemePreferencesRepository(private val context: Context) {
         val CLOCK_NUMBER_STYLE = stringPreferencesKey("design_clock_number_style")
         val BATTERY_DETAILS_STYLE = stringPreferencesKey("design_battery_details_style")
         val ACCENT_SWATCH = stringPreferencesKey("design_accent_swatch")
+        val CUSTOM_ACCENT_ARGB = intPreferencesKey("design_custom_accent_argb")
         val SPEEDOMETER_BRIGHTNESS = floatPreferencesKey("design_speedometer_brightness")
 
         val AOD_SELECTED_METRICS = stringPreferencesKey("aod_selected_metrics")
@@ -446,6 +464,8 @@ class ThemePreferencesRepository(private val context: Context) {
             val cachedSpeedMeter = ChargingSpeedMeterStyle.fromKey(fastPrefs.safeGetString(KEY_FAST_SPEED_METER, null))
             val cachedTheme = ThemeMode.fromKey(fastPrefs.safeGetString(KEY_FAST_THEME_MODE, null))
             val cachedAccent = AccentSwatch.fromKey(fastPrefs.safeGetString(KEY_FAST_ACCENT, null))
+            val cachedCustomArgb = runCatching { fastPrefs.getInt(KEY_FAST_CUSTOM_ACCENT_ARGB, 0xFF38BDF8.toInt()) }
+                .getOrDefault(0xFF38BDF8.toInt())
             AppPreferences(
                 themeMode = cachedTheme,
                 uiStyle = cachedUiStyle,
@@ -453,6 +473,7 @@ class ThemePreferencesRepository(private val context: Context) {
                 aodBackgroundTheme = cachedAodBg,
                 chargingSpeedMeterStyle = cachedSpeedMeter,
                 accentSwatch = cachedAccent,
+                customAccentArgb = cachedCustomArgb,
             )
         }.getOrDefault(AppPreferences())
     }
@@ -498,6 +519,7 @@ class ThemePreferencesRepository(private val context: Context) {
                 clockNumberStyle = ClockNumberStyle.fromKey(prefs.safeGetOrNull(Keys.CLOCK_NUMBER_STYLE)),
                 batteryDetailsStyle = BatteryDetailsCardStyle.fromKey(prefs.safeGetOrNull(Keys.BATTERY_DETAILS_STYLE)),
                 accentSwatch = AccentSwatch.fromKey(prefs.safeGetOrNull(Keys.ACCENT_SWATCH)),
+                customAccentArgb = prefs.safeGet(Keys.CUSTOM_ACCENT_ARGB, 0xFF38BDF8.toInt()),
                 speedometerBrightness = rawBrightness.coerceIn(0.20f, 1.0f),
                 aodSelectedMetrics = AodMetricSlot.decodeList(prefs.safeGetOrNull(Keys.AOD_SELECTED_METRICS)),
                 showWattsInsteadOfMa = prefs.safeGet(Keys.SHOW_WATTS_INSTEAD_OF_MA, true),
@@ -543,6 +565,7 @@ class ThemePreferencesRepository(private val context: Context) {
                 prefs[Keys.CLOCK_NUMBER_STYLE] = updated.clockNumberStyle.storageKey
                 prefs[Keys.BATTERY_DETAILS_STYLE] = updated.batteryDetailsStyle.storageKey
                 prefs[Keys.ACCENT_SWATCH] = updated.accentSwatch.storageKey
+                prefs[Keys.CUSTOM_ACCENT_ARGB] = updated.customAccentArgb
                 prefs[Keys.SPEEDOMETER_BRIGHTNESS] = updated.speedometerBrightness
                     .let { if (it.isFinite()) it else 1.0f }
                     .coerceIn(0.20f, 1.0f)
@@ -579,6 +602,7 @@ class ThemePreferencesRepository(private val context: Context) {
                     .putString(KEY_FAST_SPEED_METER, u.chargingSpeedMeterStyle.storageKey)
                     .putString(KEY_FAST_THEME_MODE, u.themeMode.storageKey)
                     .putString(KEY_FAST_ACCENT, u.accentSwatch.storageKey)
+                    .putInt(KEY_FAST_CUSTOM_ACCENT_ARGB, u.customAccentArgb)
                     .apply()
             }
         }
@@ -597,6 +621,9 @@ class ThemePreferencesRepository(private val context: Context) {
     suspend fun setFloatingPillStyle(style: FloatingPillStyle) = updatePreferences { it.copy(floatingPillStyle = style) }
     suspend fun setClockNumberStyle(style: ClockNumberStyle) = updatePreferences { it.copy(clockNumberStyle = style) }
     suspend fun setAccentSwatch(swatch: AccentSwatch) = updatePreferences { it.copy(accentSwatch = swatch) }
+    suspend fun setCustomAccentArgb(argb: Int) = updatePreferences {
+        it.copy(accentSwatch = AccentSwatch.CUSTOM, customAccentArgb = argb)
+    }
 
     companion object {
         private const val FAST_STYLE_PREFS_NAME = "akit_ui_style_prefs"
@@ -606,5 +633,6 @@ class ThemePreferencesRepository(private val context: Context) {
         private const val KEY_FAST_SPEED_METER = "charging_speed_meter_style"
         private const val KEY_FAST_THEME_MODE = "theme_mode"
         private const val KEY_FAST_ACCENT = "accent_swatch"
+        private const val KEY_FAST_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     }
 }

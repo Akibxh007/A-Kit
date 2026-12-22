@@ -506,10 +506,11 @@ class PowerMonitorService : Service() {
         val metricsTv = hudMetricsText ?: return
         val subMetricsTv = hudSubMetricsText ?: return
 
-        val accentArgb = when (design.accentSwatch) {
-            AccentSwatch.DYNAMIC_AUTO -> if (state.isCharging) 0xFF7CE7A7.toInt() else 0xFFF9B384.toInt()
-            else -> design.accentSwatch.argbInt
-        }
+        val accentArgb = AccentSwatch.resolveArgb(
+            swatch = design.accentSwatch,
+            customArgb = design.preferences.customAccentArgb,
+            isCharging = state.isCharging,
+        )
         val alphaByte = (state.settings.hudOpacity.coerceIn(0.4f, 1.0f) * 255).roundToInt()
         val density = resources.displayMetrics.density
 

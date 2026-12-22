@@ -191,6 +191,11 @@ data class P2pTransferItemState(
     val savedUriString: String? = null,
     val savedPath: String? = null,
     val error: String? = null,
+    val batchId: String = "",
+    val sessionItemId: String = if (batchId.isNotEmpty()) "${batchId}_${id}" else id,
+    val isTextSnippet: Boolean = false,
+    val textContent: String? = null,
+    val timestampMs: Long = System.currentTimeMillis(),
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) {
@@ -202,12 +207,14 @@ data class P2pTransferItemState(
         }
 
     val isSplitApks: Boolean
-        get() = name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true)
+        get() = !isTextSnippet && (name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true))
 
     val isApk: Boolean
-        get() = name.endsWith(".apk", ignoreCase = true) ||
-            isSplitApks ||
-            mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
+        get() = !isTextSnippet && (
+            name.endsWith(".apk", ignoreCase = true) ||
+                isSplitApks ||
+                mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
+            )
 }
 
 @Immutable
@@ -222,14 +229,18 @@ data class P2pHistoryRecord(
     val timestampMs: Long,
     val uriString: String? = null,
     val localPath: String? = null,
+    val isTextSnippet: Boolean = false,
+    val textContent: String? = null,
 ) {
     val isSplitApks: Boolean
-        get() = name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true)
+        get() = !isTextSnippet && (name.endsWith(".apks", ignoreCase = true) || name.endsWith(".xapk", ignoreCase = true))
 
     val isApk: Boolean
-        get() = name.endsWith(".apk", ignoreCase = true) ||
-            isSplitApks ||
-            mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
+        get() = !isTextSnippet && (
+            name.endsWith(".apk", ignoreCase = true) ||
+                isSplitApks ||
+                mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
+            )
 }
 
 @Immutable
@@ -255,7 +266,9 @@ data class P2pSessionSnapshot(
     val fallbackWifiPassword: String? = null,
     val discoveredPeers: List<P2pDiscoveredPeer> = emptyList(),
     val transferItems: List<P2pTransferItemState> = emptyList(),
+    val activeBatchId: String = "",
     val activeBatchDirection: P2pDirection = P2pDirection.SENT,
+    val prependNonce: Int = 0,
     val overallTransferredBytes: Long = 0L,
     val overallTotalBytes: Long = 0L,
     val speedBytesPerSec: Float = 0f,
