@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +84,7 @@ import com.example.feature.update.UpdateModalSheet
 import com.example.ui.components.AKitSplashOverlay
 import com.example.ui.components.AKitTopBar
 import com.example.ui.components.AkitStyleBackdrop
+import com.example.ui.components.PermissionGuideManualSheet
 import com.example.ui.components.SettingsModalSheet
 import com.example.ui.navigation.AKitBottomNavigationBar
 import com.example.ui.navigation.AKitDestination
@@ -200,12 +202,13 @@ class AKitAppViewModel(
             return
         }
 
+        val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             if (!silent) {
                 _updateState.update {
                     it.copy(
                         status = UpdateCheckStatus.CHECKING,
-                        statusMessage = "Checking GitHub Releases...",
+                        statusMessage = app.getString(R.string.update_checking),
                     )
                 }
             }
@@ -220,7 +223,7 @@ class AKitAppViewModel(
                             totalBytes = result.release.apkSizeBytes,
                             downloadedApkUri = null,
                             downloadedApkPath = null,
-                            statusMessage = "Version ${result.release.tagName} available",
+                            statusMessage = app.getString(R.string.update_available_msg, result.release.tagName),
                         )
                     }
                 }
@@ -229,7 +232,7 @@ class AKitAppViewModel(
                         it.copy(
                             status = UpdateCheckStatus.UP_TO_DATE,
                             showSheet = false,
-                            statusMessage = if (silent) null else "You're on the latest version (v${BuildConfig.VERSION_NAME})",
+                            statusMessage = if (silent) null else app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME),
                         )
                     }
                 }
@@ -255,6 +258,7 @@ class AKitAppViewModel(
         val release = _updateState.value.release ?: return
         if (_updateState.value.status == UpdateCheckStatus.DOWNLOADING) return
 
+        val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             _updateState.update {
                 it.copy(
@@ -263,12 +267,12 @@ class AKitAppViewModel(
                     totalBytes = release.apkSizeBytes,
                     downloadedApkUri = null,
                     downloadedApkPath = null,
-                    statusMessage = "Saving ${release.apkFileName} to Downloads...",
+                    statusMessage = app.getString(R.string.update_saving_apk, release.apkFileName),
                 )
             }
             when (
                 val result = AppUpdateManager.downloadApkToPublicDownloads(
-                    context = getApplication(),
+                    context = app,
                     release = release,
                 ) { downloaded, total ->
                     _updateState.update {
@@ -285,12 +289,12 @@ class AKitAppViewModel(
                             status = UpdateCheckStatus.READY_TO_INSTALL,
                             downloadedApkUri = result.contentUri?.toString(),
                             downloadedApkPath = result.localFilePath,
-                            statusMessage = "Saved ${result.displayName} to Downloads",
+                            statusMessage = app.getString(R.string.update_saved_apk, result.displayName),
                         )
                     }
                     withContext(Dispatchers.Main) {
                         AppUpdateManager.launchPackageInstaller(
-                            context = getApplication(),
+                            context = app,
                             apkFilePath = result.localFilePath,
                             fallbackUri = result.contentUri,
                         )
@@ -301,7 +305,7 @@ class AKitAppViewModel(
                         it.copy(
                             status = UpdateCheckStatus.UPDATE_AVAILABLE,
                             showSheet = false,
-                            statusMessage = "Opened APK download in browser",
+                            statusMessage = app.getString(R.string.update_opened_browser),
                         )
                     }
                 }
@@ -392,6 +396,9 @@ fun AKitApp(
     var currentDestination by rememberSaveable { mutableStateOf(AKitDestination.POWER) }
     var appliedStartupTab by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var showFirstLaunchGuide by rememberSaveable { mutableStateOf(false) }
+    var onboardingCheckDone by rememberSaveable { mutableStateOf(false) }
+    val appScope = rememberCoroutineScope()
     var deskClockOverlay by remember { mutableStateOf(DeskClockOverlayType.NONE) }
     var hideBottomNavForP2p by remember { mutableStateOf(false) }
     var showSplashOverlay by rememberSaveable {
@@ -442,6 +449,17 @@ fun AKitApp(
                 syncService = false,
             )
             PowerTelemetryEngine.updateDesignPreferences(loadedPrefs)
+            if (!onboardingCheckDone) {
+                onboardingCheckDone = true
+                if (!loadedPrefs.onboardingGuideCompleted &&
+                    incomingDropUrl.isNullOrBlank() &&
+                    !openPowerTabRequested &&
+                    !openUpdateDialogRequested &&
+                    !openFastP2pShareRequested
+                ) {
+                    showFirstLaunchGuide = true
+                }
+            }
         }
     }
 
@@ -621,6 +639,7 @@ fun AKitApp(
             if (showSettingsSheet) {
                 SettingsModalSheet(
                     preferences = preferences,
+                    preferencesRepository = preferencesRepository,
                     updateState = updateState,
                     onSelectThemeMode = appViewModel::setThemeMode,
                     onSelectUiStyle = appViewModel::setUiStyle,
@@ -634,6 +653,25 @@ fun AKitApp(
                         appViewModel.openUpdateSheet()
                     },
                     onDismiss = { showSettingsSheet = false },
+                )
+            }
+
+            if (showFirstLaunchGuide && !showSplashOverlay && !showSettingsSheet && !updateState.showSheet) {
+                PermissionGuideManualSheet(
+                    isFirstLaunch = true,
+                    initialTab = 0,
+                    onDismiss = {
+                        showFirstLaunchGuide = false
+                        appScope.launch(Dispatchers.IO) {
+                            preferencesRepository.setOnboardingGuideCompleted(true)
+                        }
+                    },
+                    onCompleteFirstLaunch = {
+                        showFirstLaunchGuide = false
+                        appScope.launch(Dispatchers.IO) {
+                            preferencesRepository.setOnboardingGuideCompleted(true)
+                        }
+                    },
                 )
             }
 

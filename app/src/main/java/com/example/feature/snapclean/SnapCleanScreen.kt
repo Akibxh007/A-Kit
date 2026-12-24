@@ -218,7 +218,7 @@ fun SnapCleanScreen(
             ModuleHeroCard(
                 moduleCode = stringResource(R.string.snapclean_module_code),
                 title = stringResource(R.string.snapclean_hero_title),
-                subtitle = "100% offline screenshot lifecycle engine. Watches Pictures/Screenshots only — camera photos are never touched.",
+                subtitle = stringResource(R.string.snapclean_hero_subtitle),
                 icon = Icons.Rounded.AutoDelete,
                 accentColor = MaterialTheme.colorScheme.secondary,
                 accentContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -257,7 +257,7 @@ fun SnapCleanScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Auto-Watch Screenshots",
+                                        text = stringResource(R.string.snapclean_auto_watch_title),
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 2,
@@ -288,9 +288,9 @@ fun SnapCleanScreen(
                                 }
                                 Text(
                                     text = if (state.isWatcherServiceRunning) {
-                                        "ContentObserver + WorkManager active (Zero FGS)"
+                                        stringResource(R.string.snapclean_auto_watch_on)
                                     } else {
-                                        "Enable for instant 3-action capture notifications"
+                                        stringResource(R.string.snapclean_auto_watch_off)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -326,7 +326,7 @@ fun SnapCleanScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Test Detection",
+                                    text = stringResource(R.string.snapclean_btn_test_detection),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     softWrap = false,
@@ -349,7 +349,7 @@ fun SnapCleanScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Scan Folder",
+                                    text = stringResource(R.string.snapclean_btn_scan_folder),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     maxLines = 1,
                                     softWrap = false,
@@ -390,7 +390,7 @@ fun SnapCleanScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Permissions Needed for Silent Automation",
+                                    text = stringResource(R.string.snapclean_perm_helper_title),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -416,7 +416,7 @@ fun SnapCleanScreen(
                                     .height(46.dp)
                                     .testTag("snapclean_grant_permissions_button"),
                             ) {
-                                Text("Grant Media & Notification Access")
+                                Text(stringResource(R.string.snapclean_perm_grant_media_notif))
                             }
                         }
 
@@ -436,12 +436,12 @@ fun SnapCleanScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Grant All Files Access",
+                                    text = stringResource(R.string.snapclean_perm_grant_all_files),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 )
                             }
                             Text(
-                                text = "Enables zero-confirmation background auto-deletion of expired screenshots without Android pop-up prompts.",
+                                text = stringResource(R.string.snapclean_perm_all_files_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -457,12 +457,12 @@ fun SnapCleanScreen(
                                     .testTag("snapclean_battery_unrestricted_button"),
                             ) {
                                 Text(
-                                    text = "Allow Unrestricted Background Alerts",
+                                    text = stringResource(R.string.snapclean_perm_battery_btn),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
                             Text(
-                                text = "Prevents HyperOS / Android battery killers from delaying screenshot detection alerts.",
+                                text = stringResource(R.string.snapclean_perm_battery_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -577,7 +577,7 @@ fun SnapCleanScreen(
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Text(
-                                    text = "SWEEP",
+                                    text = stringResource(R.string.snapclean_btn_sweep),
                                     style = MonoLabelStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -645,7 +645,7 @@ fun SnapCleanScreen(
         item(key = "snapclean_queue_header") {
             Spacer(modifier = Modifier.height(2.dp))
             SectionHeader(
-                title = "Pending Auto-Delete Queue",
+                title = stringResource(R.string.snapclean_queue_title),
                 badgeText = "${state.pendingQueue.size} ACTIVE",
                 modifier = Modifier.widthIn(max = contentMaxWidth),
             )
@@ -675,12 +675,12 @@ fun SnapCleanScreen(
                             modifier = Modifier.size(32.dp),
                         )
                         Text(
-                            text = "Queue is Spotless",
+                            text = stringResource(R.string.snapclean_queue_empty_title),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Turn on Auto-Watch or tap \"Test Detection\" above to trigger an instant 3-action screenshot notification.",
+                            text = stringResource(R.string.snapclean_queue_empty_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

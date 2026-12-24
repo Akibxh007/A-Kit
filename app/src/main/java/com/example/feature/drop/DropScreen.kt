@@ -421,7 +421,7 @@ private fun WebPcDropScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Copy Password & Open Wi-Fi Settings",
+                                    text = stringResource(R.string.drop_wifi_fallback_btn),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     softWrap = false,
@@ -507,7 +507,7 @@ private fun WebPcDropScreen(
                                 )
                                 Text(
                                     text = state.localIpAddress?.let { "LAN: $it:${state.serverPort}" }
-                                        ?: "Connect Wi-Fi or Hotspot",
+                                        ?: stringResource(R.string.drop_connect_wifi_hint),
                                     style = MonoLabelStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -552,7 +552,7 @@ private fun WebPcDropScreen(
                                             text = if (state.isServerRunning) {
                                                 "LIVE • ${state.activePeerCount}"
                                             } else {
-                                                "OFFLINE"
+                                                stringResource(R.string.drop_status_offline)
                                             },
                                             style = MonoLabelStyle,
                                             color = if (state.isServerRunning) {
@@ -648,7 +648,7 @@ private fun WebPcDropScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Scan QR",
+                                    text = stringResource(R.string.drop_btn_scan_qr),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
@@ -700,7 +700,11 @@ private fun WebPcDropScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (state.isLocalHotspotActive) "Stop Hotspot" else "Offline Hotspot",
+                                    text = if (state.isLocalHotspotActive) {
+                                        stringResource(R.string.drop_btn_stop_hotspot)
+                                    } else {
+                                        stringResource(R.string.drop_btn_start_hotspot)
+                                    },
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
@@ -764,7 +768,7 @@ private fun WebPcDropScreen(
                                     tint = MaterialTheme.colorScheme.tertiary,
                                 )
                                 Text(
-                                    text = "Scan with A-Kit or Browser",
+                                    text = stringResource(R.string.drop_scan_qr_title),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -773,7 +777,7 @@ private fun WebPcDropScreen(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "15M AUTO-SLEEP",
+                                text = stringResource(R.string.drop_auto_sleep_badge),
                                 style = MonoLabelStyle,
                                 color = MaterialTheme.colorScheme.tertiary,
                                 maxLines = 1,
@@ -793,7 +797,7 @@ private fun WebPcDropScreen(
                                         onClick = { viewModel.setUseAutoConnectQr(true) },
                                         label = {
                                             Text(
-                                                text = "A-Kit 1-Tap QR",
+                                                text = stringResource(R.string.drop_qr_mode_akit),
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )
@@ -807,7 +811,7 @@ private fun WebPcDropScreen(
                                         onClick = { viewModel.setUseAutoConnectQr(false) },
                                         label = {
                                             Text(
-                                                text = "Browser URL QR",
+                                                text = stringResource(R.string.drop_qr_mode_browser),
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )

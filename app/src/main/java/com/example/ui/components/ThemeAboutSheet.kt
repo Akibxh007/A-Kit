@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -57,6 +58,8 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -78,6 +81,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -89,6 +93,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,10 +115,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
 import com.example.core.CrashLoopBreaker
+import com.example.core.LocaleManagerHelper
 import com.example.data.AppFontFamily
 import com.example.data.AppPreferences
 import com.example.data.AppUiStyle
+import com.example.data.SettingsBackupManager
 import com.example.data.ThemeMode
+import com.example.data.ThemePreferencesRepository
 import com.example.feature.update.AppUpdateState
 import com.example.feature.update.UpdateCheckStatus
 import com.example.ui.navigation.AKitDestination
@@ -121,6 +129,7 @@ import com.example.ui.theme.AmoledBrandBlack
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.resolveAppFontFamily
+import kotlinx.coroutines.launch
 
 private data class InteractivePermissionStatus(
     val notificationsGranted: Boolean,
@@ -171,6 +180,7 @@ private fun readPermissionStatus(context: Context): InteractivePermissionStatus 
 @Composable
 fun SettingsModalSheet(
     preferences: AppPreferences,
+    preferencesRepository: ThemePreferencesRepository,
     updateState: AppUpdateState,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSelectUiStyle: (AppUiStyle) -> Unit,
@@ -185,11 +195,14 @@ fun SettingsModalSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     var refreshTick by remember { mutableIntStateOf(0) }
     var showRestrictedOverlayGuide by remember { mutableStateOf(false) }
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var showManualGuideSheet by remember { mutableStateOf(false) }
+    var isBackupBusy by remember { mutableStateOf(false) }
     var crashLogText by remember(context, refreshTick) { mutableStateOf(CrashLoopBreaker.readLastCrashLog(context)) }
     val lastHealSummary = remember(context, refreshTick) { CrashLoopBreaker.getLastHealSummary(context) }
     val permStatus = remember(context, refreshTick) { readPermissionStatus(context) }
@@ -212,6 +225,57 @@ fun SettingsModalSheet(
     val mediaPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { refreshTick += 1 }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            isBackupBusy = true
+            coroutineScope.launch {
+                val res = SettingsBackupManager.writeBackupToUri(context, uri, preferencesRepository)
+                isBackupBusy = false
+                val msgRes = if (res.isSuccess) R.string.backup_export_success else R.string.backup_export_failed
+                Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            isBackupBusy = true
+            coroutineScope.launch {
+                when (val result = SettingsBackupManager.readAndRestoreFromUri(context, uri, preferencesRepository)) {
+                    is SettingsBackupManager.ImportResult.Success -> {
+                        isBackupBusy = false
+                        refreshTick += 1
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.backup_import_success),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        val restoredTag = result.restoredLanguageTag
+                        val act = context as? Activity
+                        if (restoredTag != null && act != null) {
+                            val currentTag = LocaleManagerHelper.getCurrentLanguageTag(act)
+                            if (!restoredTag.equals(currentTag, ignoreCase = true)) {
+                                LocaleManagerHelper.applyLocale(act, restoredTag)
+                            }
+                        }
+                    }
+                    is SettingsBackupManager.ImportResult.Error -> {
+                        isBackupBusy = false
+                        Toast.makeText(
+                            context,
+                            context.getString(result.messageRes),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -264,7 +328,7 @@ fun SettingsModalSheet(
             }
 
             // 1. Appearance Section
-            SettingsSectionLabel(text = "APPEARANCE")
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_appearance))
             LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -334,7 +398,7 @@ fun SettingsModalSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "App UI Style",
+                                text = stringResource(R.string.settings_ui_style_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -352,7 +416,7 @@ fun SettingsModalSheet(
                             color = styleAccent.copy(alpha = 0.14f),
                         ) {
                             Text(
-                                text = "11 STYLES",
+                                text = stringResource(R.string.settings_ui_style_badge),
                                 style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                 color = styleAccent,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -389,12 +453,12 @@ fun SettingsModalSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Font Family",
+                                text = stringResource(R.string.settings_font_family_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "${preferences.appFontFamily.label} • 100% offline bundled typography",
+                                text = stringResource(R.string.settings_font_family_subtitle, preferences.appFontFamily.label),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -407,7 +471,7 @@ fun SettingsModalSheet(
                             color = styleAccent.copy(alpha = 0.14f),
                         ) {
                             Text(
-                                text = "11 FONTS",
+                                text = stringResource(R.string.settings_font_family_badge),
                                 style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                 color = styleAccent,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -534,7 +598,7 @@ fun SettingsModalSheet(
                                 )
                                 Text(
                                     text = if (supportsDynamicColor) {
-                                        "Off by default to keep A-Kit's cyan/teal palette"
+                                        stringResource(R.string.settings_dynamic_color_off_hint)
                                     } else {
                                         stringResource(R.string.sheet_dynamic_color_unavailable)
                                     },
@@ -555,7 +619,7 @@ fun SettingsModalSheet(
             }
 
             // 2. Interactive App Permissions Section
-            SettingsSectionLabel(text = "INTERACTIVE APP PERMISSIONS")
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_permissions))
             LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -567,8 +631,8 @@ fun SettingsModalSheet(
                 ) {
                     InteractivePermissionRow(
                         icon = Icons.Rounded.Notifications,
-                        title = "Notifications",
-                        subtitle = "Charging alarms & SnapClean quick actions",
+                        title = stringResource(R.string.settings_perm_notifications_title),
+                        subtitle = stringResource(R.string.settings_perm_notifications_sub),
                         granted = permStatus.notificationsGranted,
                         onClick = {
                             if (!permStatus.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -585,11 +649,11 @@ fun SettingsModalSheet(
                     )
                     InteractivePermissionRow(
                         icon = Icons.Rounded.Layers,
-                        title = "Display Over Other Apps",
+                        title = stringResource(R.string.settings_perm_overlay_title),
                         subtitle = if (!permStatus.overlayGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            "Floating HUD pill • Includes Android 13–15 unlock guide"
+                            stringResource(R.string.settings_perm_overlay_sub_guide)
                         } else {
-                            "Floating wattage & thermal HUD pill"
+                            stringResource(R.string.settings_perm_overlay_sub)
                         },
                         granted = permStatus.overlayGranted,
                         onClick = {
@@ -607,8 +671,8 @@ fun SettingsModalSheet(
                     )
                     InteractivePermissionRow(
                         icon = Icons.Rounded.PhotoLibrary,
-                        title = "Photos & Media Access",
-                        subtitle = "Monitors Pictures/Screenshots for SnapClean",
+                        title = stringResource(R.string.settings_perm_media_title),
+                        subtitle = stringResource(R.string.settings_perm_media_sub),
                         granted = permStatus.mediaGranted,
                         onClick = {
                             if (!permStatus.mediaGranted) {
@@ -630,8 +694,8 @@ fun SettingsModalSheet(
                     )
                     InteractivePermissionRow(
                         icon = Icons.Rounded.BatteryChargingFull,
-                        title = "Unrestricted Battery Usage",
-                        subtitle = "Set to \"No restrictions\" so HyperOS / OEMs never kill services",
+                        title = stringResource(R.string.settings_perm_battery_title),
+                        subtitle = stringResource(R.string.settings_perm_battery_sub),
                         granted = permStatus.unrestrictedBattery,
                         onClick = {
                             val reqIntent = Intent(
@@ -656,8 +720,8 @@ fun SettingsModalSheet(
                         )
                         InteractivePermissionRow(
                             icon = Icons.Rounded.Bedtime,
-                            title = "Full-Screen Lockscreen Alerts",
-                            subtitle = "Wakes display over lockscreen for Charging AOD",
+                            title = stringResource(R.string.settings_perm_fsi_title),
+                            subtitle = stringResource(R.string.settings_perm_fsi_sub),
                             granted = permStatus.fullScreenIntentGranted,
                             onClick = {
                                 val fsiIntent = Intent(
@@ -676,8 +740,8 @@ fun SettingsModalSheet(
                     )
                     CommunityLinkRow(
                         icon = Icons.Rounded.VerifiedUser,
-                        title = "App Info (Autostart & Restricted Settings)",
-                        subtitle = "Enable Autostart & \"Allow restricted settings\" on HyperOS / Android 15+",
+                        title = stringResource(R.string.settings_perm_app_info_title),
+                        subtitle = stringResource(R.string.settings_perm_app_info_sub),
                         onClick = { openAppDetailsSettings(context) },
                         testTag = "perm_row_app_info_shortcut",
                     )
@@ -863,8 +927,139 @@ fun SettingsModalSheet(
                 }
             }
 
+            // 3b. User Manual & Permission Guide Section
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_help))
+            LiquidGlassCard(
+                onClick = { showManualGuideSheet = true },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_open_manual_guide_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_open_manual_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_open_manual_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            // 3c. Backup & Restore Settings (JSON via SAF)
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_backup))
+            LiquidGlassCard(
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_backup_restore_card"),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = stringResource(R.string.backup_card_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_card_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                exportBackupLauncher.launch(SettingsBackupManager.defaultBackupFilename())
+                            },
+                            enabled = !isBackupBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_backup_export_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FileUpload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.backup_btn_export),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                            },
+                            enabled = !isBackupBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_backup_import_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.backup_btn_import),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
             // 4. Community & Open Source Section (Separate Telegram & Facebook Cards + GitHub)
-            SettingsSectionLabel(text = "COMMUNITY & OPEN SOURCE")
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_community))
             LiquidGlassCard(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -876,8 +1071,8 @@ fun SettingsModalSheet(
                 ) {
                     CommunityLinkRow(
                         icon = Icons.AutoMirrored.Rounded.Send,
-                        title = "Join Telegram Channel",
-                        subtitle = "t.me/akitofficial • Instant releases & changelogs",
+                        title = stringResource(R.string.settings_community_telegram_title),
+                        subtitle = stringResource(R.string.settings_community_telegram_sub),
                         onClick = { openExternalUrl(context, "https://t.me/akitofficial") },
                         testTag = "link_community_telegram",
                     )
@@ -887,8 +1082,8 @@ fun SettingsModalSheet(
                     )
                     CommunityLinkRow(
                         icon = Icons.Rounded.Groups,
-                        title = "Join Facebook Group",
-                        subtitle = "Official A-Kit Community • Tips, Q&A & feature polls",
+                        title = stringResource(R.string.settings_community_facebook_title),
+                        subtitle = stringResource(R.string.settings_community_facebook_sub),
                         onClick = { openExternalUrl(context, "https://www.facebook.com/share/g/1HR7V3uKUV/") },
                         testTag = "link_community_facebook",
                     )
@@ -898,7 +1093,7 @@ fun SettingsModalSheet(
                     )
                     CommunityLinkRow(
                         icon = Icons.Rounded.Code,
-                        title = "Contribute & Star on GitHub",
+                        title = stringResource(R.string.settings_community_github_title),
                         subtitle = "github.com/Akibxh007/A-Kit",
                         onClick = { openExternalUrl(context, "https://github.com/Akibxh007/A-Kit") },
                         testTag = "link_github_repo",
@@ -909,7 +1104,7 @@ fun SettingsModalSheet(
                     )
                     CommunityLinkRow(
                         icon = Icons.Rounded.Favorite,
-                        title = "Support / Donate Project",
+                        title = stringResource(R.string.settings_community_sponsors_title),
                         subtitle = "github.com/sponsors/Akibxh007",
                         onClick = { openExternalUrl(context, "https://github.com/sponsors/Akibxh007") },
                         testTag = "link_github_sponsors",
@@ -918,7 +1113,7 @@ fun SettingsModalSheet(
             }
 
             // 5. Stability & Diagnostics Section
-            SettingsSectionLabel(text = "STABILITY & DIAGNOSTICS")
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_diagnostics))
             LiquidGlassCard(
                 onClick = {
                     crashLogText = CrashLoopBreaker.readLastCrashLog(context)
@@ -949,15 +1144,15 @@ fun SettingsModalSheet(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Diagnostics / Last Crash Log",
+                                text = stringResource(R.string.settings_diagnostics_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = when {
-                                    crashLogText != null -> "Crash report recorded locally • Tap to view or copy"
-                                    !lastHealSummary.isNullOrBlank() -> "Self-heal active • $lastHealSummary"
-                                    else -> "Crash-loop guard active • No uncaught crashes recorded"
+                                    crashLogText != null -> stringResource(R.string.settings_diagnostics_has_crash)
+                                    !lastHealSummary.isNullOrBlank() -> stringResource(R.string.settings_diagnostics_healed, lastHealSummary)
+                                    else -> stringResource(R.string.settings_diagnostics_clean)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1039,7 +1234,7 @@ fun SettingsModalSheet(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
                                     Text(
-                                        text = "Developed by Akib Jabed",
+                                        text = stringResource(R.string.settings_developed_by),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
@@ -1127,9 +1322,9 @@ fun SettingsModalSheet(
                                 Column {
                                     Text(
                                         text = if (hasUpdate) {
-                                            "Update Available (${updateState.release?.tagName})"
+                                            stringResource(R.string.settings_update_available, updateState.release?.tagName.orEmpty())
                                         } else {
-                                            "Check for Updates"
+                                            stringResource(R.string.settings_check_updates)
                                         },
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -1138,7 +1333,7 @@ fun SettingsModalSheet(
                                     )
                                     Text(
                                         text = updateState.statusMessage
-                                            ?: "GitHub Releases • Signed APK updater",
+                                            ?: stringResource(R.string.settings_update_default_sub),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -1156,10 +1351,10 @@ fun SettingsModalSheet(
                             ) {
                                 Text(
                                     text = when {
-                                        isChecking -> "CHECKING"
-                                        updateState.status == UpdateCheckStatus.READY_TO_INSTALL -> "INSTALL"
-                                        hasUpdate -> "UPDATE"
-                                        else -> "CHECK"
+                                        isChecking -> stringResource(R.string.settings_update_badge_checking)
+                                        updateState.status == UpdateCheckStatus.READY_TO_INSTALL -> stringResource(R.string.settings_update_badge_install)
+                                        hasUpdate -> stringResource(R.string.settings_update_badge_update)
+                                        else -> stringResource(R.string.settings_update_badge_check)
                                     },
                                     style = MonoLabelStyle,
                                     color = if (hasUpdate) {
@@ -1193,6 +1388,16 @@ fun SettingsModalSheet(
         }
     }
 
+    if (showManualGuideSheet) {
+        PermissionGuideManualSheet(
+            isFirstLaunch = false,
+            onDismiss = {
+                showManualGuideSheet = false
+                refreshTick += 1
+            },
+        )
+    }
+
     // Android 13–15 Restricted Settings 2-Step Unlock Helper Dialog for Overlay Permission
     if (showRestrictedOverlayGuide) {
         AlertDialog(
@@ -1207,14 +1412,14 @@ fun SettingsModalSheet(
             },
             title = {
                 Text(
-                    text = "Unlock Overlay on Android 13–15",
+                    text = stringResource(R.string.settings_restricted_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Android blocks \"Display over other apps\" for sideloaded APKs until you allow restricted settings:",
+                        text = stringResource(R.string.settings_restricted_intro),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1227,12 +1432,12 @@ fun SettingsModalSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "1. Open App Info -> tap the 3-dot menu (⋮) at the top-right (or scroll to the bottom on Xiaomi / HyperOS) -> select \"Allow restricted settings\".",
+                                text = stringResource(R.string.settings_restricted_step1),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "2. Then open Overlay Settings and turn ON \"Display over other apps\" for A-Kit.",
+                                text = stringResource(R.string.settings_restricted_step2),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -1248,7 +1453,7 @@ fun SettingsModalSheet(
                     },
                     modifier = Modifier.testTag("restricted_guide_open_overlay_button"),
                 ) {
-                    Text("Overlay Settings")
+                    Text(stringResource(R.string.settings_restricted_btn_overlay))
                 }
             },
             dismissButton = {
@@ -1260,10 +1465,10 @@ fun SettingsModalSheet(
                         },
                         modifier = Modifier.testTag("restricted_guide_open_app_info_button"),
                     ) {
-                        Text("Open App Info")
+                        Text(stringResource(R.string.settings_restricted_btn_app_info))
                     }
                     TextButton(onClick = { showRestrictedOverlayGuide = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.settings_restricted_btn_cancel))
                     }
                 }
             },
@@ -1284,7 +1489,7 @@ fun SettingsModalSheet(
             },
             title = {
                 Text(
-                    text = "Diagnostics & Last Crash Log",
+                    text = stringResource(R.string.diagnostics_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
@@ -1296,7 +1501,7 @@ fun SettingsModalSheet(
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                         ) {
                             Text(
-                                text = "Auto-Recovery: $lastHealSummary",
+                                text = stringResource(R.string.settings_diagnostics_healed, lastHealSummary),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(10.dp),
@@ -1318,8 +1523,7 @@ fun SettingsModalSheet(
                                 .padding(12.dp),
                         ) {
                             Text(
-                                text = crashLogText
-                                    ?: "All clear! No uncaught crash trace has been captured on this device.\n\nIf A-Kit ever crashes, the full stack trace is saved atomically here so you can copy it for diagnostics without losing your UI theme or Desk Clock settings.",
+                                text = crashLogText ?: stringResource(R.string.diagnostics_empty_log),
                                 style = MonoLabelStyle.copy(
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
@@ -1339,31 +1543,31 @@ fun SettingsModalSheet(
                                 CrashLoopBreaker.clearLastCrashLog(context)
                                 crashLogText = null
                                 refreshTick += 1
-                                Toast.makeText(context, "Crash log cleared.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.diagnostics_cleared_toast), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.testTag("diagnostics_clear_log_button"),
                         ) {
                             Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Clear")
+                            Text(stringResource(R.string.diagnostics_btn_clear))
                         }
                         Button(
                             onClick = {
                                 runCatching {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     cm?.setPrimaryClip(ClipData.newPlainText("A-Kit Crash Log", crashLogText))
-                                    Toast.makeText(context, "Crash log copied to clipboard.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.diagnostics_copied_toast), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.testTag("diagnostics_copy_log_button"),
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Copy Log")
+                            Text(stringResource(R.string.diagnostics_btn_copy))
                         }
                     } else {
                         Button(onClick = { showDiagnosticsDialog = false }) {
-                            Text("Close")
+                            Text(stringResource(R.string.action_close))
                         }
                     }
                 }
@@ -1371,7 +1575,7 @@ fun SettingsModalSheet(
             dismissButton = {
                 if (crashLogText != null) {
                     TextButton(onClick = { showDiagnosticsDialog = false }) {
-                        Text("Close")
+                        Text(stringResource(R.string.action_close))
                     }
                 }
             },
@@ -1469,7 +1673,11 @@ private fun InteractivePermissionRow(
                             )
                         }
                         Text(
-                            text = if (granted) "GRANTED" else "GRANT",
+                            text = if (granted) {
+                                stringResource(R.string.settings_perm_badge_granted)
+                            } else {
+                                stringResource(R.string.settings_perm_badge_grant)
+                            },
                             style = MonoLabelStyle,
                             color = if (granted) {
                                 MaterialTheme.colorScheme.onSecondaryContainer

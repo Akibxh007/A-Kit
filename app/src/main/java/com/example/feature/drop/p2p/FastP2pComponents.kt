@@ -196,7 +196,7 @@ fun P2pRadarCanvas(
 
         if (peers.isEmpty()) {
             Text(
-                text = "Scanning nearby Wi-Fi & Direct peers…",
+                text = stringResource(R.string.p2p_radar_scanning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -246,7 +246,11 @@ fun P2pRadarCanvas(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = if (peer.source == P2pDiscoverySource.NSD) "Tap to connect" else "Wi-Fi Direct",
+                                    text = if (peer.source == P2pDiscoverySource.NSD) {
+                                        stringResource(R.string.p2p_tap_to_connect)
+                                    } else {
+                                        stringResource(R.string.p2p_wifi_direct)
+                                    },
                                     style = MonoLabelStyle,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                                 )

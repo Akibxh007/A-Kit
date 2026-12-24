@@ -15,7 +15,7 @@ data class AppLanguageOption(
 )
 
 /**
- * Offline-first in-app locale manager supporting Android 10 through Android 16:
+ * Offline-first in-app locale manager supporting Android 10+:
  * - Android 13+ (API 33+): Delegates to system [LocaleManager.setApplicationLocales] (per-app language).
  * - Android 10–12 (API 29–32): Persists selected BCP-47 tag in SharedPreferences, wraps
  *   [MainActivity.attachBaseContext], and triggers [Activity.recreate].

@@ -46,13 +46,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.mouseDragToScroll
 import com.example.BuildConfig
+import com.example.R
 import com.example.ui.components.liquidGlassModalContainerColor
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import kotlin.math.roundToInt
 
@@ -120,7 +122,7 @@ fun UpdateModalSheet(
                     }
                     Column {
                         Text(
-                            text = "Update Available",
+                            text = stringResource(R.string.update_modal_title),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -180,7 +182,7 @@ fun UpdateModalSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "WHAT'S NEW IN ${release.tagName.uppercase()}",
+                        text = stringResource(R.string.update_whats_new, release.tagName.uppercase()),
                         style = MonoLabelStyle,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -227,7 +229,7 @@ fun UpdateModalSheet(
                             .size(18.dp),
                     )
                     Text(
-                        text = "Signed Release APK saves directly to Downloads and installs over existing signed builds. If upgrading from an older debug build, uninstall once first.",
+                        text = stringResource(R.string.update_signed_notice),
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontWeight = FontWeight.Medium,
                             lineHeight = 18.sp,
@@ -256,7 +258,7 @@ fun UpdateModalSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Saving ${release.apkFileName} to Downloads",
+                                text = stringResource(R.string.update_saving_apk, release.apkFileName),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -311,7 +313,7 @@ fun UpdateModalSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Saved to Downloads! Tap Install APK or open Downloads.",
+                            text = stringResource(R.string.update_saved_prompt),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
@@ -327,7 +329,7 @@ fun UpdateModalSheet(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Downloads")
+                            Text(stringResource(R.string.update_btn_downloads))
                         }
                     }
                 }
@@ -354,7 +356,7 @@ fun UpdateModalSheet(
                         .testTag("update_later_button"),
                 ) {
                     Text(
-                        text = "Later",
+                        text = stringResource(R.string.update_btn_later),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         softWrap = false,
@@ -384,9 +386,9 @@ fun UpdateModalSheet(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = when {
-                            isDownloading -> "Downloading..."
-                            isReadyToInstall -> "Install APK"
-                            else -> "Download & Install"
+                            isDownloading -> stringResource(R.string.update_btn_downloading)
+                            isReadyToInstall -> stringResource(R.string.update_btn_install)
+                            else -> stringResource(R.string.update_btn_download_install)
                         },
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1,
@@ -406,7 +408,7 @@ fun UpdateModalSheet(
                     modifier = Modifier.testTag("update_browser_download_button"),
                 ) {
                     Text(
-                        text = "Browser Download",
+                        text = stringResource(R.string.update_btn_browser),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -402,6 +402,8 @@ data class AppPreferences(
     // Format
     val dateFormatOption: AodDateFormatOption = AodDateFormatOption.EEE_MMM_D,
     val use24HourTime: Boolean = false,
+    // Onboarding
+    val onboardingGuideCompleted: Boolean = false,
 )
 
 private val Context.akitDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -454,6 +456,7 @@ class ThemePreferencesRepository(private val context: Context) {
 
         val DATE_FORMAT_OPTION = stringPreferencesKey("aod_date_format_option")
         val USE_24_HOUR_TIME = booleanPreferencesKey("global_use_24_hour_time")
+        val ONBOARDING_GUIDE_COMPLETED = booleanPreferencesKey("onboarding_guide_completed")
     }
 
     fun readCachedInitialPreferences(): AppPreferences {
@@ -540,6 +543,7 @@ class ThemePreferencesRepository(private val context: Context) {
                 oledBurnInProtection = prefs.safeGet(Keys.OLED_BURN_IN_PROTECTION, true),
                 dateFormatOption = AodDateFormatOption.fromKey(prefs.safeGetOrNull(Keys.DATE_FORMAT_OPTION)),
                 use24HourTime = prefs.safeGet(Keys.USE_24_HOUR_TIME, false),
+                onboardingGuideCompleted = prefs.safeGet(Keys.ONBOARDING_GUIDE_COMPLETED, false),
             )
         }.getOrDefault(AppPreferences())
     }
@@ -591,6 +595,7 @@ class ThemePreferencesRepository(private val context: Context) {
 
                 prefs[Keys.DATE_FORMAT_OPTION] = updated.dateFormatOption.storageKey
                 prefs[Keys.USE_24_HOUR_TIME] = updated.use24HourTime
+                prefs[Keys.ONBOARDING_GUIDE_COMPLETED] = updated.onboardingGuideCompleted
             }
         }
         latestUpdated?.let { u ->
@@ -623,6 +628,9 @@ class ThemePreferencesRepository(private val context: Context) {
     suspend fun setAccentSwatch(swatch: AccentSwatch) = updatePreferences { it.copy(accentSwatch = swatch) }
     suspend fun setCustomAccentArgb(argb: Int) = updatePreferences {
         it.copy(accentSwatch = AccentSwatch.CUSTOM, customAccentArgb = argb)
+    }
+    suspend fun setOnboardingGuideCompleted(completed: Boolean) = updatePreferences {
+        it.copy(onboardingGuideCompleted = completed)
     }
 
     companion object {

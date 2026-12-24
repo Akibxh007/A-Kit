@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +70,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.feature.aod.ChargingSpeedMeter
 import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.ui.components.LiquidGlassCard
@@ -185,9 +187,9 @@ fun PowerScreen(
                         ) {
                             Text(
                                 text = when {
-                                    settings.dualCellMode -> "2S DUAL-CELL ACTIVE"
-                                    state.isAutoDualCellDetected -> "AUTO 2S DETECTED"
-                                    else -> "SINGLE-CELL LIVE"
+                                    settings.dualCellMode -> stringResource(R.string.power_badge_dual_cell)
+                                    state.isAutoDualCellDetected -> stringResource(R.string.power_badge_auto_dual)
+                                    else -> stringResource(R.string.power_badge_single_cell)
                                 },
                                 style = MonoLabelStyle,
                                 color = heroAccent,
@@ -327,7 +329,7 @@ fun PowerScreen(
                             }
                             Column {
                                 Text(
-                                    text = "AMOLED Charging AOD",
+                                    text = stringResource(R.string.power_aod_card_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -370,7 +372,7 @@ fun PowerScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Launch Charging AOD",
+                            text = stringResource(R.string.power_launch_aod),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -415,7 +417,7 @@ fun PowerScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         BentoMetricCard(
-                            label = "VOLTAGE",
+                            label = stringResource(R.string.power_label_voltage),
                             value = voltageText,
                             subtext = voltageSub,
                             icon = Icons.Rounded.ElectricBolt,
@@ -426,9 +428,9 @@ fun PowerScreen(
                             modifier = Modifier.weight(1f),
                         )
                         BentoMetricCard(
-                            label = "CURRENT",
+                            label = stringResource(R.string.power_label_current),
                             value = currentText,
-                            subtext = if (state.isCharging) "Net inflow" else "System draw",
+                            subtext = if (state.isCharging) stringResource(R.string.power_sub_inflow) else stringResource(R.string.power_sub_draw),
                             icon = Icons.Rounded.Bolt,
                             accentColor = heroAccent,
                             sparklineValues = currentSeries,
@@ -445,7 +447,7 @@ fun PowerScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         BentoMetricCard(
-                            label = "WATTAGE",
+                            label = stringResource(R.string.power_label_wattage),
                             value = wattageText,
                             subtext = String.format(Locale.US, "Peak %.1f W", state.peakSessionWatts),
                             icon = Icons.Rounded.Speed,
@@ -456,12 +458,12 @@ fun PowerScreen(
                             modifier = Modifier.weight(1f),
                         )
                         BentoMetricCard(
-                            label = "TEMPERATURE",
+                            label = stringResource(R.string.power_label_temperature),
                             value = tempText,
                             subtext = if (state.temperatureCelsius >= settings.overheatThresholdC) {
-                                "Above limit"
+                                stringResource(R.string.power_sub_above_limit)
                             } else {
-                                "Thermal nominal"
+                                stringResource(R.string.power_sub_nominal)
                             },
                             icon = Icons.Rounded.Thermostat,
                             accentColor = design.dischargingAccent,
@@ -479,7 +481,7 @@ fun PowerScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         BentoMetricCard(
-                            label = "HEALTH",
+                            label = stringResource(R.string.power_label_health),
                             value = healthText,
                             subtext = healthSubtext,
                             icon = Icons.Rounded.HealthAndSafety,
@@ -490,7 +492,7 @@ fun PowerScreen(
                             modifier = Modifier.weight(1f),
                         )
                         BentoMetricCard(
-                            label = "PLUGGED",
+                            label = stringResource(R.string.power_label_plugged),
                             value = state.pluggedLabel,
                             subtext = state.statusLabel,
                             icon = Icons.Rounded.Power,
@@ -505,7 +507,7 @@ fun PowerScreen(
 
                 StaggeredEntranceItem(index = 5, visible = entranceVisible) {
                     BentoMetricCard(
-                        label = "MAX CAPACITY",
+                        label = stringResource(R.string.power_label_max_capacity),
                         value = maxCapValue,
                         subtext = maxCapSubtext,
                         icon = Icons.Rounded.BatteryStd,
@@ -609,7 +611,7 @@ fun PowerScreen(
                         }
                         StaggeredEntranceItem(index = 2, visible = entranceVisible) {
                             SectionHeader(
-                                title = "Live Hardware Metrics",
+                                title = stringResource(R.string.power_section_live),
                                 badgeText = state.technology.uppercase(Locale.US),
                             )
                         }
@@ -636,7 +638,7 @@ fun PowerScreen(
             item(key = "power_bento_header") {
                 StaggeredEntranceItem(index = 2, visible = entranceVisible) {
                     SectionHeader(
-                        title = "Live Hardware Metrics",
+                        title = stringResource(R.string.power_section_live),
                         badgeText = state.technology.uppercase(Locale.US),
                         modifier = Modifier.widthIn(max = 640.dp),
                     )
@@ -653,8 +655,8 @@ fun PowerScreen(
             Spacer(modifier = Modifier.height(2.dp))
             StaggeredEntranceItem(index = 5, visible = entranceVisible) {
                 SectionHeader(
-                    title = "Charging AOD & Guards",
-                    badgeText = "ALL UNLOCKED",
+                    title = stringResource(R.string.power_section_guards),
+                    badgeText = stringResource(R.string.power_badge_all_unlocked),
                     modifier = Modifier.widthIn(max = contentMaxWidth),
                 )
             }
