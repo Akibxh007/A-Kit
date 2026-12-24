@@ -265,14 +265,17 @@ class DropViewModel(application: Application) : AndroidViewModel(application) {
             if (hotspotState.value.isActive) {
                 stopOfflineHotspot(silent = true)
             }
-            statusBanner.value = "Local Drop Server stopped."
+            statusBanner.value = getApplication<Application>().getString(com.example.R.string.drop_server_stopped)
         } else {
             DropServerService.start(getApplication())
             val ip = networkSnapshot.value.localIp
             statusBanner.value = if (ip != null) {
-                "Local Drop Server live at http://$ip:${DropHubCoordinator.boundPort.value}"
+                getApplication<Application>().getString(
+                    com.example.R.string.drop_server_live_at,
+                    "http://$ip:${DropHubCoordinator.boundPort.value}",
+                )
             } else {
-                "Local Drop Server started. Connect to Wi-Fi, turn on Portable Hotspot, or tap Offline Hotspot."
+                getApplication<Application>().getString(com.example.R.string.drop_server_started_waiting)
             }
         }
     }
@@ -368,7 +371,7 @@ class DropViewModel(application: Application) : AndroidViewModel(application) {
         statusBanner.value = if (DropHubCoordinator.isServerRunning.value) {
             "Snippet pushed live to Web Portal."
         } else {
-            "Snippet staged. Start the Local Drop Server so nearby devices can grab it."
+            getApplication<Application>().getString(com.example.R.string.drop_snippet_staged)
         }
     }
 
@@ -382,7 +385,10 @@ class DropViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (count > 0) {
-                statusBanner.value = "Added $count item(s) to the Local Drop Portal."
+                statusBanner.value = getApplication<Application>().getString(
+                    com.example.R.string.drop_items_added,
+                    count,
+                )
             }
         }
     }

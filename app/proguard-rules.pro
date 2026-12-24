@@ -12,6 +12,7 @@
 -keep class com.example.feature.deskclock.DeskClockActivity { *; }
 -keep class com.example.feature.deskclock.widgets.WidgetTextEditActivity { *; }
 -keep class com.example.feature.snapclean.SnapCleanCustomTimeActivity { *; }
+-keep class com.example.feature.snapclean.SnapCleanTimerOverlayActivity { *; }
 -keep class com.example.feature.drop.p2p.P2pShareIntentActivity { *; }
 -keep public class * extends android.app.Activity
 

@@ -108,8 +108,10 @@ object SnapCleanNotifications {
         val customTimePending = PendingIntent.getActivity(
             context,
             baseRequestCode + 2,
-            Intent(context, SnapCleanCustomTimeActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            Intent(context, SnapCleanTimerOverlayActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
                 putExtra(EXTRA_SCREENSHOT_ID, screenshot.id)
                 putExtra(EXTRA_SCREENSHOT_NAME, screenshot.displayName)
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)

@@ -115,7 +115,7 @@ class DropServerService : Service() {
                     val idleElapsed = System.currentTimeMillis() - DropHubCoordinator.lastActivityMs
                     if (idleElapsed >= IDLE_TIMEOUT_MS) {
                         DropHubCoordinator.notifyIdleShutdown(
-                            "Local Drop Server auto-stopped after 15 minutes of inactivity to save battery.",
+                            getString(com.example.R.string.drop_server_auto_stopped),
                         )
                         runCatching { socket.close() }
                         stopSelf()
@@ -195,7 +195,7 @@ class DropServerService : Service() {
                     }
 
                     method == "GET" && (rawPath == "/" || rawPath == "/index.html") -> {
-                        val html = DropWebPortalHtml.render(resolveDeviceDisplayName())
+                        val html = DropWebPortalHtml.renderIndex(applicationContext, resolveDeviceDisplayName())
                         writeSimpleResponse(
                             output,
                             200,
@@ -203,6 +203,36 @@ class DropServerService : Service() {
                             "text/html; charset=utf-8",
                             html.toByteArray(Charsets.UTF_8),
                         )
+                    }
+
+                    method == "GET" && rawPath == "/styles.css" -> {
+                        val cssBytes = DropWebPortalHtml.readAssetBytes(applicationContext, "styles.css")
+                        if (cssBytes != null) {
+                            writeSimpleResponse(
+                                output,
+                                200,
+                                "OK",
+                                "text/css; charset=utf-8",
+                                cssBytes,
+                            )
+                        } else {
+                            writeSimpleResponse(output, 404, "Not Found", "text/plain", ByteArray(0))
+                        }
+                    }
+
+                    method == "GET" && rawPath == "/app.js" -> {
+                        val jsBytes = DropWebPortalHtml.readAssetBytes(applicationContext, "app.js")
+                        if (jsBytes != null) {
+                            writeSimpleResponse(
+                                output,
+                                200,
+                                "OK",
+                                "application/javascript; charset=utf-8",
+                                jsBytes,
+                            )
+                        } else {
+                            writeSimpleResponse(output, 404, "Not Found", "text/plain", ByteArray(0))
+                        }
                     }
 
                     method == "GET" && rawPath == "/api/ping" -> {
@@ -568,7 +598,7 @@ class DropServerService : Service() {
         val urlText = if (ip != null) "http://$ip:$port" else "Waiting for local Wi-Fi / Hotspot"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-            .setContentTitle("A-Kit Drop Server Online")
+            .setContentTitle(getString(com.example.R.string.drop_server_online_title))
             .setContentText("$urlText • $peers active peer(s)")
             .setOngoing(true)
             .setOnlyAlertOnce(true)

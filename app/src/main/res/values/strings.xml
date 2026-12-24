@@ -91,12 +91,70 @@
 
     <!-- Drop Module -->
     <string name="drop_module_code">MOD-03 • LOCAL P2P</string>
-    <string name="drop_hero_title">Drop Wi-Fi Share</string>
-    <string name="drop_hero_subtitle">Zero-cloud, full-speed peer-to-peer local Wi-Fi transfers with QR handshake pairing and encrypted local sockets.</string>
+    <string name="drop_hero_title">Universal Drop</string>
+    <string name="drop_hero_subtitle">100% offline P2P Wi-Fi &amp; Hotspot sharing. Scan QR in A-Kit for native speed, or open in any browser with zero app install.</string>
+    <string name="drop_tab_fast_p2p">Fast P2P</string>
+    <string name="drop_tab_universal">Universal Drop</string>
+    <string name="drop_server_start">Start Universal Drop Server</string>
+    <string name="drop_server_stop">Stop Universal Drop Server</string>
+    <string name="drop_server_online_title">A-Kit Universal Drop Online</string>
+    <string name="drop_server_stopped">Universal Drop Server stopped.</string>
+    <string name="drop_server_live_at">Universal Drop Server live at %1$s</string>
+    <string name="drop_server_started_waiting">Universal Drop Server started. Connect to Wi-Fi, turn on Portable Hotspot, or tap Offline Hotspot.</string>
+    <string name="drop_server_auto_stopped">Universal Drop Server auto-stopped after 15 minutes of inactivity to save battery.</string>
+    <string name="drop_snippet_staged">Snippet staged. Start the Universal Drop Server so nearby devices can grab it.</string>
+    <string name="drop_items_added">Added %1$d item(s) to Universal Drop.</string>
     <string name="drop_section_radio">Local Radio Readiness</string>
     <string name="drop_section_modules">Modular Architecture Slots</string>
     <string name="drop_mode_send">Send Mode</string>
     <string name="drop_mode_receive">Receive Mode</string>
+
+    <!-- Fast P2P Redesign -->
+    <string name="p2p_send_title">Send</string>
+    <string name="p2p_send_subtitle">Apps, Photos, Files</string>
+    <string name="p2p_receive_title">Receive</string>
+    <string name="p2p_receive_subtitle">QR &amp; Fast Hotspot</string>
+    <string name="p2p_speed_badge">RAW TCP • 512 KB STREAM</string>
+    <string name="p2p_zero_internet">ZERO INTERNET</string>
+    <string name="p2p_recent_title">Recent</string>
+    <string name="p2p_recent_subtitle">1-tap to send</string>
+    <string name="p2p_recent_empty">Tap Send above to grant media access and pick apps, photos, videos, audio, or any file.</string>
+
+    <!-- Dynamic Battery Temperature Status -->
+    <string name="temp_status_label">THERMAL STATUS</string>
+    <string name="temp_status_very_cold">Very cold — avoid fast charging</string>
+    <string name="temp_status_cold">Cold — charging may be slow</string>
+    <string name="temp_status_optimal">Optimal — within the safe range</string>
+    <string name="temp_status_slightly_warm">Slightly warm — higher than usual</string>
+    <string name="temp_status_hot">Hot — reduce usage or unplug</string>
+    <string name="temp_status_overheating">Overheating! Unplug immediately</string>
+
+    <!-- SnapClean Custom Auto-Delete Timer -->
+    <string name="snapclean_timer_title">Custom Auto-Delete Timer</string>
+    <string name="snapclean_timer_quick_presets">QUICK PRESETS</string>
+    <string name="snapclean_timer_unit_minutes">Minutes</string>
+    <string name="snapclean_timer_unit_hours">Hours</string>
+    <string name="snapclean_timer_unit_days">Days</string>
+    <string name="snapclean_timer_delete_in">Delete in %1$s</string>
+    <string name="snapclean_timer_keep_forever">Keep Forever</string>
+    <string name="snapclean_timer_schedule">Schedule (%1$s)</string>
+    <string name="snapclean_timer_close">Close</string>
+    <string name="snapclean_timer_captured_fallback">Captured Screenshot</string>
+    <string name="snapclean_timer_preset_5m">5m</string>
+    <string name="snapclean_timer_preset_15m">15m</string>
+    <string name="snapclean_timer_preset_30m">30m</string>
+    <string name="snapclean_timer_preset_1h">1h</string>
+    <string name="snapclean_timer_preset_6h">6h</string>
+    <string name="snapclean_timer_preset_12h">12h</string>
+    <string name="snapclean_timer_preset_24h">24h</string>
+    <string name="snapclean_timer_preset_3d">3d</string>
+    <string name="snapclean_timer_preset_7d">7d</string>
+    <string name="snapclean_timer_unit_min_singular">%1$d Minute</string>
+    <string name="snapclean_timer_unit_min_plural">%1$d Minutes</string>
+    <string name="snapclean_timer_unit_hour_singular">%1$d Hour</string>
+    <string name="snapclean_timer_unit_hour_plural">%1$d Hours</string>
+    <string name="snapclean_timer_unit_day_singular">%1$d Day</string>
+    <string name="snapclean_timer_unit_day_plural">%1$d Days</string>
 
     <!-- Generic Module UI -->
     <string name="status_ready_to_wire">Ready to wire</string>

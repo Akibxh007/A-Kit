@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import com.example.ui.components.mouseDragToScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -176,10 +179,12 @@ fun DeskClockScreen(
             val isWideLayout = maxWidth >= 600.dp
             val contentMaxWidth = if (isWideLayout) 1080.dp else 640.dp
 
+            val deskScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .mouseDragToScroll(deskScrollState)
+                    .verticalScroll(deskScrollState)
                     .padding(horizontal = if (isWideLayout) 24.dp else 16.dp)
                     .padding(top = 8.dp, bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -224,9 +229,13 @@ fun DeskClockScreen(
                     }
 
                     // Mode Switcher Bar
+                    val modeRowState = rememberLazyListState()
                     LazyRow(
+                        state = modeRowState,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .mouseDragToScroll(modeRowState, Orientation.Horizontal),
                     ) {
                         items(
                             items = DeskClockMode.entries,
@@ -377,9 +386,13 @@ fun DeskClockScreen(
                                 }
                             }
 
+                            val themeStripState = rememberLazyListState()
                             LazyRow(
+                                state = themeStripState,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .mouseDragToScroll(themeStripState, Orientation.Horizontal),
                             ) {
                                 items(
                                     items = DeskClockTheme.liveThemes + DeskClockTheme.staticThemes,

@@ -18,14 +18,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ElectricBolt
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,15 +54,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.safeFinite
 import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlassModalContainerColor
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 import com.example.ui.theme.MontserratAlternatesFontFamily
@@ -154,10 +162,12 @@ fun PowerMetricDetailSheet(
         containerColor = liquidGlassModalContainerColor(),
         dragHandle = null,
     ) {
+        val sheetScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(sheetScrollState)
+                .verticalScroll(sheetScrollState)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 20.dp)
                 .testTag("power_metric_detail_sheet"),
@@ -316,6 +326,10 @@ fun PowerMetricDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            if (metricType == PowerMetricType.TEMPERATURE) {
+                TemperatureStatusBanner(tempCelsius = state.temperatureCelsius)
             }
 
             if (metricType == PowerMetricType.HEALTH || metricType == PowerMetricType.MAX_CAPACITY) {
@@ -934,3 +948,90 @@ private fun metricTechnicalExplanation(type: PowerMetricType): MetricExplanation
         body = "Design capacity is the factory-rated milliamp-hour specification of your cell, while Estimated Full Capacity tracks how many mAh your battery actually holds at 100% charge based on hardware fuel-gauge registers or calibrated charging current integration.",
     )
 }
+
+@Composable
+private fun TemperatureStatusBanner(tempCelsius: Float) {
+    val safeTemp = tempCelsius.takeIf { it.isFinite() } ?: 25f
+    val (statusRes, icon, tint) = when {
+        safeTemp < 15.0f -> Triple(
+            R.string.temp_status_very_cold,
+            Icons.Rounded.AcUnit,
+            Color(0xFF06B6D4),
+        )
+        safeTemp < 23.0f -> Triple(
+            R.string.temp_status_cold,
+            Icons.Rounded.Thermostat,
+            Color(0xFF60A5FA),
+        )
+        safeTemp < 35.0f -> Triple(
+            R.string.temp_status_optimal,
+            Icons.Rounded.CheckCircle,
+            Color(0xFF22C55E),
+        )
+        safeTemp < 40.0f -> Triple(
+            R.string.temp_status_slightly_warm,
+            Icons.Rounded.WarningAmber,
+            Color(0xFFF59E0B),
+        )
+        safeTemp < 45.0f -> Triple(
+            R.string.temp_status_hot,
+            Icons.Rounded.LocalFireDepartment,
+            Color(0xFFF97316),
+        )
+        else -> Triple(
+            R.string.temp_status_overheating,
+            Icons.Rounded.ErrorOutline,
+            MaterialTheme.colorScheme.error,
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = tint.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.38f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("temperature_status_banner"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = tint.copy(alpha = 0.2f),
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = stringResource(R.string.temp_status_label),
+                        tint = tint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.temp_status_label),
+                    style = MonoLabelStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    color = tint,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = stringResource(statusRes),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = tint,
+                )
+            }
+        }
+    }
+}
+

@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.mouseDragToScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -266,9 +269,12 @@ fun DesignScreen(
             }
         }
 
+        val designListState = rememberLazyListState()
         LazyColumn(
+            state = designListState,
             modifier = Modifier
                 .fillMaxSize()
+                .mouseDragToScroll(designListState)
                 .testTag("design_screen_list"),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -313,9 +319,12 @@ fun DesignScreen(
                             title = "App UI Style",
                             badgeText = "11 STYLES",
                         )
+                        val uiStyleWideRowState = rememberLazyListState()
                         LazyRow(
+                            state = uiStyleWideRowState,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .mouseDragToScroll(uiStyleWideRowState, Orientation.Horizontal)
                                 .testTag("design_ui_style_picker_row"),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -375,10 +384,13 @@ fun DesignScreen(
             }
 
             item(key = "design_app_ui_style_row") {
+                val uiStyleRowState = rememberLazyListState()
                 LazyRow(
+                    state = uiStyleRowState,
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
+                        .mouseDragToScroll(uiStyleRowState, Orientation.Horizontal)
                         .testTag("design_ui_style_picker_row"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -404,10 +416,13 @@ fun DesignScreen(
         }
 
         item(key = "design_aod_bg_row") {
+            val aodBgRowState = rememberLazyListState()
             LazyRow(
+                state = aodBgRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(aodBgRowState, Orientation.Horizontal)
                     .testTag("design_aod_bg_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -468,10 +483,13 @@ fun DesignScreen(
         }
 
         item(key = "design_clock_row") {
+            val clockStyleRowState = rememberLazyListState()
             LazyRow(
+                state = clockStyleRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(clockStyleRowState, Orientation.Horizontal)
                     .testTag("design_clock_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -504,10 +522,13 @@ fun DesignScreen(
         }
 
         item(key = "design_speed_meter_row") {
+            val speedMeterRowState = rememberLazyListState()
             LazyRow(
+                state = speedMeterRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(speedMeterRowState, Orientation.Horizontal)
                     .testTag("design_speed_meter_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -550,10 +571,13 @@ fun DesignScreen(
         }
 
         item(key = "design_gauge_row") {
+            val gaugeRowState = rememberLazyListState()
             LazyRow(
+                state = gaugeRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(gaugeRowState, Orientation.Horizontal)
                     .testTag("design_gauge_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -586,10 +610,13 @@ fun DesignScreen(
         }
 
         item(key = "design_details_style_row") {
+            val detailsStyleRowState = rememberLazyListState()
             LazyRow(
+                state = detailsStyleRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(detailsStyleRowState, Orientation.Horizontal)
                     .testTag("design_details_style_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -648,10 +675,14 @@ fun DesignScreen(
                         .padding(vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    val swatchesRowState = rememberLazyListState()
                     LazyRow(
+                        state = swatchesRowState,
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.testTag("design_swatches_row"),
+                        modifier = Modifier
+                            .mouseDragToScroll(swatchesRowState, Orientation.Horizontal)
+                            .testTag("design_swatches_row"),
                     ) {
                         items(AccentSwatch.entries, key = { it.storageKey }, contentType = { "accent_swatch" }) { swatch ->
                             val isSelected = preferences.accentSwatch == swatch
@@ -840,10 +871,13 @@ fun DesignScreen(
         }
 
         item(key = "design_pill_row") {
+            val pillRowState = rememberLazyListState()
             LazyRow(
+                state = pillRowState,
                 modifier = Modifier
                     .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
+                    .mouseDragToScroll(pillRowState, Orientation.Horizontal)
                     .testTag("design_pill_picker_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

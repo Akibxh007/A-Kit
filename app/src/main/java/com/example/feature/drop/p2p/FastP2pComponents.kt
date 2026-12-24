@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,10 +83,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -199,12 +204,15 @@ fun P2pRadarCanvas(
                     .padding(bottom = 8.dp),
             )
         } else {
+            val radarListState = rememberLazyListState()
             LazyRow(
+                state = radarListState,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp),
+                    .padding(bottom = 6.dp)
+                    .mouseDragToScroll(radarListState, Orientation.Horizontal),
             ) {
                 items(
                     items = peers,
@@ -470,8 +478,12 @@ fun FastP2pHomeView(
         }
 
         if (homeTab == P2pHomeTab.SHARE) {
+            val shareListState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = shareListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mouseDragToScroll(shareListState),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -523,13 +535,10 @@ fun FastP2pHomeView(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HeroActionTile(
-                            title = "Send",
-                            subtitle = "Apps, Photos, Files",
+                            title = stringResource(R.string.p2p_send_title),
+                            subtitle = stringResource(R.string.p2p_send_subtitle),
                             icon = Icons.Rounded.Send,
-                            gradientColors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.tertiary,
-                            ),
+                            accentColor = MaterialTheme.colorScheme.primary,
                             onClick = onSendClick,
                             modifier = Modifier
                                 .weight(1f)
@@ -537,13 +546,10 @@ fun FastP2pHomeView(
                                 .testTag("p2p_send_hero_button"),
                         )
                         HeroActionTile(
-                            title = "Receive",
-                            subtitle = "QR & Fast Hotspot",
+                            title = stringResource(R.string.p2p_receive_title),
+                            subtitle = stringResource(R.string.p2p_receive_subtitle),
                             icon = Icons.Rounded.CallReceived,
-                            gradientColors = listOf(
-                                MaterialTheme.colorScheme.secondary,
-                                MaterialTheme.colorScheme.primary,
-                            ),
+                            accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = onReceiveClick,
                             modifier = Modifier
                                 .weight(1f)
@@ -569,12 +575,12 @@ fun FastP2pHomeView(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "RAW TCP • 512 KB STREAM",
+                                text = stringResource(R.string.p2p_speed_badge),
                                 style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "ZERO INTERNET",
+                                text = stringResource(R.string.p2p_zero_internet),
                                 style = MonoLabelStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -590,12 +596,12 @@ fun FastP2pHomeView(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Recent",
+                            text = stringResource(R.string.p2p_recent_title),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "1-tap to send",
+                            text = stringResource(R.string.p2p_recent_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -606,7 +612,7 @@ fun FastP2pHomeView(
                     item(key = "recent_empty", contentType = "empty") {
                         LiquidGlassCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Tap Send above to grant media access and pick apps, photos, videos, audio, or any file.",
+                                text = stringResource(R.string.p2p_recent_empty),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(16.dp),
@@ -615,8 +621,11 @@ fun FastP2pHomeView(
                     }
                 } else {
                     item(key = "recent_row", contentType = "recent_strip") {
+                        val recentListState = rememberLazyListState()
                         LazyRow(
+                            state = recentListState,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.mouseDragToScroll(recentListState, Orientation.Horizontal),
                         ) {
                             items(
                                 items = recentItems,
@@ -661,8 +670,12 @@ fun FastP2pHomeView(
             }
         } else {
             // HISTORY SUB-TAB
+            val historyListState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = historyListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mouseDragToScroll(historyListState),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -928,47 +941,54 @@ private fun HeroActionTile(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    gradientColors: List<Color>,
+    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(26.dp),
-        color = Color.Transparent,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            width = 1.dp,
+            color = accentColor.copy(alpha = 0.28f),
+        ),
         modifier = modifier,
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(gradientColors))
                 .padding(18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.Start,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f))
-                    .align(Alignment.TopStart),
-                contentAlignment = Alignment.Center,
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = accentColor.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+                modifier = Modifier.size(48.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
-            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.88f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -343,6 +343,14 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.AKit.TranslucentDialog" />
 
+        <activity
+            android:name=".feature.snapclean.SnapCleanTimerOverlayActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".feature.drop.DropServerService"
             android:exported="false"

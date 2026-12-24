@@ -184,18 +184,24 @@ class SnapCleanViewModel(
         }
     }
 
-    fun scheduleCustomHours(id: String, hours: Int) {
+    fun scheduleCustomDurationMs(id: String, durationMs: Long, displayLabel: String) {
+        val safeDurationMs = durationMs.coerceAtLeast(60_000L)
         viewModelScope.launch {
-            repo.scheduleForDuration(id, hours)
+            repo.scheduleForDurationMs(id, safeDurationMs)
             SnapCleanNotifications.cancelScreenshotNotification(getApplication(), id)
             SnapCleanSweepWorker.ensureScheduled(getApplication())
             SnapCleanSweepWorker.scheduleNextSweepFor(
                 getApplication(),
-                System.currentTimeMillis() + hours.coerceAtLeast(1) * 3_600_000L,
+                System.currentTimeMillis() + safeDurationMs,
             )
-            val label = if (hours >= 24 && hours % 24 == 0) "${hours / 24}d" else "${hours}h"
-            statusBanner.value = "Updated timer — deletes in $label."
+            statusBanner.value = "Updated timer — deletes in $displayLabel."
         }
+    }
+
+    fun scheduleCustomHours(id: String, hours: Int) {
+        val safeHours = hours.coerceAtLeast(1)
+        val label = if (safeHours >= 24 && safeHours % 24 == 0) "${safeHours / 24}d" else "${safeHours}h"
+        scheduleCustomDurationMs(id, safeHours * 3_600_000L, label)
     }
 
     fun deleteNow(

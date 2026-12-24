@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlassModalContainerColor
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -81,10 +82,12 @@ fun PowerDiagnosticsSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("power_diagnostics_sheet"),
     ) {
+        val diagScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(diagScrollState)
+                .verticalScroll(diagScrollState)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -304,10 +307,12 @@ fun FloatingHudConfigSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("floating_hud_config_sheet"),
     ) {
+        val hudScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(hudScrollState)
+                .verticalScroll(hudScrollState)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -498,10 +503,12 @@ fun ChargingAodConfigSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("charging_aod_config_sheet"),
     ) {
+        val aodScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(aodScrollState)
+                .verticalScroll(aodScrollState)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -661,10 +668,12 @@ fun ProtectionAlarmsSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("protection_alarms_sheet"),
     ) {
+        val alarmsScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(alarmsScrollState)
+                .verticalScroll(alarmsScrollState)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),

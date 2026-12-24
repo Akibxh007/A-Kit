@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.components.mouseDragToScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -233,13 +235,16 @@ fun DeskClockThemeFontOverlay(
 
             if (activeTab == 0) {
                 // Dense full-bleed 2-Column 16:10 Theme Showcase Grid split into Live & Classic/Scenic
+                val themesGridState = rememberLazyGridState()
                 LazyVerticalGrid(
+                    state = themesGridState,
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
                     modifier = Modifier
                         .fillMaxSize()
+                        .mouseDragToScroll(themesGridState)
                         .testTag("desk_clock_themes_grid"),
                 ) {
                     item(
@@ -342,13 +347,16 @@ fun DeskClockThemeFontOverlay(
                 }
             } else {
                 // 2-Column Offline Font Showcase Grid with live current time
+                val fontsGridState = rememberLazyGridState()
                 LazyVerticalGrid(
+                    state = fontsGridState,
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
                     modifier = Modifier
                         .fillMaxSize()
+                        .mouseDragToScroll(fontsGridState)
                         .testTag("desk_clock_fonts_grid"),
                 ) {
                     items(
@@ -507,10 +515,12 @@ fun DeskClockSettingsOverlay(
                 }
             }
 
+            val stylePaneScroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .mouseDragToScroll(stylePaneScroll)
+                    .verticalScroll(stylePaneScroll)
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -810,10 +820,12 @@ fun DeskClockWidgetsOverlay(
                     }
                 }
 
+                val widgetPaneScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .mouseDragToScroll(widgetPaneScroll)
+                        .verticalScroll(widgetPaneScroll)
                         .padding(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {

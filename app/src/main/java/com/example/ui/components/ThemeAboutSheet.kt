@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -218,10 +220,12 @@ fun SettingsModalSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.testTag("settings_modal_sheet"),
     ) {
+        val settingsScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .mouseDragToScroll(settingsScrollState)
+                .verticalScroll(settingsScrollState)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -356,9 +360,12 @@ fun SettingsModalSheet(
                         }
                     }
 
+                    val sheetUiStyleState = rememberLazyListState()
                     LazyRow(
+                        state = sheetUiStyleState,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .mouseDragToScroll(sheetUiStyleState, Orientation.Horizontal)
                             .testTag("settings_ui_style_picker_row"),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -408,9 +415,12 @@ fun SettingsModalSheet(
                         }
                     }
 
+                    val sheetFontState = rememberLazyListState()
                     LazyRow(
+                        state = sheetFontState,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .mouseDragToScroll(sheetFontState, Orientation.Horizontal)
                             .testTag("settings_font_family_picker_row"),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -1300,9 +1310,11 @@ fun SettingsModalSheet(
                             .fillMaxWidth()
                             .heightIn(min = 96.dp, max = 300.dp),
                     ) {
+                        val crashScrollState = rememberScrollState()
                         Column(
                             modifier = Modifier
-                                .verticalScroll(rememberScrollState())
+                                .mouseDragToScroll(crashScrollState)
+                                .verticalScroll(crashScrollState)
                                 .padding(12.dp),
                         ) {
                             Text(

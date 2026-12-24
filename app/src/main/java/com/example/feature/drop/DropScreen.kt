@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -98,6 +99,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.mouseDragToScroll
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -177,7 +179,7 @@ fun DropScreen(
                 modifier = Modifier.testTag("drop_mode_fast_p2p"),
             ) {
                 Text(
-                    text = "Fast P2P",
+                    text = stringResource(R.string.drop_tab_fast_p2p),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     softWrap = false,
@@ -193,7 +195,7 @@ fun DropScreen(
                 modifier = Modifier.testTag("drop_mode_web_pc"),
             ) {
                 Text(
-                    text = "Web / PC Drop",
+                    text = stringResource(R.string.drop_tab_universal),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     softWrap = false,
@@ -347,9 +349,12 @@ private fun WebPcDropScreen(
         val isWideLayout = maxWidth >= 600.dp
         val contentMaxWidth = if (isWideLayout) 1040.dp else 640.dp
 
+        val dropListState = rememberLazyListState()
         LazyColumn(
+            state = dropListState,
             modifier = Modifier
                 .fillMaxSize()
+                .mouseDragToScroll(dropListState)
                 .testTag("drop_screen_list"),
             contentPadding = effectiveContentPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -459,7 +464,7 @@ private fun WebPcDropScreen(
             ModuleHeroCard(
                 moduleCode = stringResource(R.string.drop_module_code),
                 title = stringResource(R.string.drop_hero_title),
-                subtitle = "100% offline P2P Wi-Fi & Hotspot sharing. Scan QR in A-Kit for native speed, or open in any browser with zero app install.",
+                subtitle = stringResource(R.string.drop_hero_subtitle),
                 icon = Icons.Rounded.WifiTethering,
                 accentColor = MaterialTheme.colorScheme.tertiary,
                 accentContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -602,9 +607,9 @@ private fun WebPcDropScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (state.isServerRunning) {
-                                    "Stop Local Drop Server"
+                                    stringResource(R.string.drop_server_stop)
                                 } else {
-                                    "Start Local Drop Server"
+                                    stringResource(R.string.drop_server_start)
                                 },
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,

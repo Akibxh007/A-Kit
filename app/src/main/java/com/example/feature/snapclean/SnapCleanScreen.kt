@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -96,6 +97,7 @@ import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
 import com.example.ui.components.ModuleHeroCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -162,9 +164,12 @@ fun SnapCleanScreen(
             bottom = maxOf(contentPadding.calculateBottomPadding(), 112.dp),
         )
 
+        val snapListState = rememberLazyListState()
         LazyColumn(
+            state = snapListState,
             modifier = Modifier
                 .fillMaxSize()
+                .mouseDragToScroll(snapListState)
                 .testTag("snapclean_screen_list"),
             contentPadding = resolvedContentPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -812,8 +817,8 @@ fun SnapCleanScreen(
     if (timerItem != null) {
         CustomRetentionTimeSheet(
             screenshotName = timerItem.displayName,
-            onConfirmHours = { hours ->
-                viewModel.scheduleCustomHours(timerItem.id, hours)
+            onConfirmDurationMs = { durationMs, label ->
+                viewModel.scheduleCustomDurationMs(timerItem.id, durationMs, label)
                 customTimerTarget = null
             },
             onKeepForever = {

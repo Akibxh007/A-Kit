@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import com.example.ui.components.mouseDragToScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -188,10 +190,13 @@ fun WorldClockPane(
                     }
                 }
 
+                val wideCitiesState = rememberLazyListState()
                 LazyColumn(
+                    state = wideCitiesState,
                     modifier = Modifier
                         .weight(1.12f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .mouseDragToScroll(wideCitiesState),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
@@ -264,8 +269,12 @@ fun WorldClockPane(
                     }
                 }
 
+                val portraitCitiesState = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    state = portraitCitiesState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .mouseDragToScroll(portraitCitiesState),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 84.dp),
                 ) {
@@ -452,8 +461,12 @@ fun WorldCityPickerOverlay(
                     .testTag("world_city_search_field"),
             )
 
+            val pickerCitiesState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                state = pickerCitiesState,
+                modifier = Modifier
+                    .weight(1f)
+                    .mouseDragToScroll(pickerCitiesState),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 20.dp),
             ) {
@@ -562,10 +575,13 @@ fun WorldCityPickerSheet(
                     .testTag("world_city_search_field"),
             )
 
+            val sheetCitiesState = rememberLazyListState()
             LazyColumn(
+                state = sheetCitiesState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(380.dp),
+                    .height(380.dp)
+                    .mouseDragToScroll(sheetCitiesState),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filtered, key = { "${it.city}_${it.zoneId}" }, contentType = { "world_city_sheet_row" }) { city ->

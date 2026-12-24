@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A-Kit Universal Drop — {{DEVICE_NAME}}</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div class="brand">
+      <h1>A-Kit Universal Drop</h1>
+      <p>Connected to {{DEVICE_NAME}} • 100% Offline LAN</p>
+    </div>
+    <div class="header-actions">
+      <a id="openInAppBtn" class="btn-link btn-secondary btn-pill" href="#">Open in A-Kit App</a>
+      <div class="pill"><span class="dot"></span>LOCAL P2P</div>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-title">
+      <h2>Quick Text &amp; Code Snippet</h2>
+      <span class="badge">LIVE SYNC</span>
+    </div>
+    <textarea id="snippetInput" placeholder="Paste text, link, or code snippet to send instantly to {{DEVICE_NAME}}..."></textarea>
+    <div class="btn-row">
+      <button class="btn-primary" id="sendSnippetBtn">Send to Phone</button>
+    </div>
+    <div id="snippetsList" class="list"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <h2>Upload Media &amp; Files</h2>
+      <span class="badge">SAVES TO DOWNLOADS/A-KIT</span>
+    </div>
+    <input type="file" id="fileInput" multiple hidden />
+    <div class="dropzone" id="dropzone">
+      <p>Tap to Choose Files or Drag &amp; Drop Here</p>
+      <span>Images, screenshots, PDFs, or any file — full local Wi-Fi speed</span>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <span class="badge" id="progressLabel">Uploading...</span>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <h2>Shared Media &amp; Files</h2>
+      <span class="badge" id="filesCountBadge">0 FILES</span>
+    </div>
+    <div id="filesList" class="list"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

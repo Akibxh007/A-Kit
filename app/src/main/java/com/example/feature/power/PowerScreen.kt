@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +74,7 @@ import com.example.feature.aod.resolveChargingSpeedBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.LocalAKitDesign
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Locale
@@ -517,9 +519,12 @@ fun PowerScreen(
             }
         }
 
+        val powerListState = rememberLazyListState()
         LazyColumn(
+            state = powerListState,
             modifier = Modifier
                 .fillMaxSize()
+                .mouseDragToScroll(powerListState)
                 .testTag("power_screen_list"),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(14.dp),

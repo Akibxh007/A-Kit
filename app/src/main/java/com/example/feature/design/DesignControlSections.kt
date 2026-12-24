@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -92,6 +94,7 @@ import com.example.feature.aod.AodNotificationBridgeService
 import com.example.feature.aod.formatScheduleMinutes
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Date
 import java.util.Locale
@@ -717,8 +720,11 @@ fun FormatControlsCard(
                     )
                 }
 
+                val dateFormatRowState = rememberLazyListState()
                 LazyRow(
+                    state = dateFormatRowState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.mouseDragToScroll(dateFormatRowState, Orientation.Horizontal),
                 ) {
                     items(AodDateFormatOption.entries, key = { it.storageKey }, contentType = { "date_format_chip" }) { option ->
                         val selected = preferences.dateFormatOption == option

@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import com.example.ui.components.mouseDragToScroll
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -631,9 +632,12 @@ private fun ReceiverConnectView(
         }
     }
 
+    val receiverListState = rememberLazyListState()
     LazyColumn(
+        state = receiverListState,
         modifier = Modifier
             .fillMaxSize()
+            .mouseDragToScroll(receiverListState)
             .navigationBarsPadding(),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -1015,7 +1019,9 @@ private fun TransferProgressView(
         // Scrollable cumulative per-item transfer list (newest batches prepended at top)
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .mouseDragToScroll(listState),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(

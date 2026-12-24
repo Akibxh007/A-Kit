@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.mouseDragToScroll
 import com.example.BuildConfig
 import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.theme.MonoLabelStyle
@@ -183,11 +184,13 @@ fun UpdateModalSheet(
                         style = MonoLabelStyle,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                    val notesScrollState = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 190.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .mouseDragToScroll(notesScrollState)
+                            .verticalScroll(notesScrollState),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         formattedNotes.forEach { line ->

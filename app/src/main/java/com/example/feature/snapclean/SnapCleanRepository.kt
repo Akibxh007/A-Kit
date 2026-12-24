@@ -125,15 +125,23 @@ class SnapCleanRepository(private val context: Context) {
         }
     }
 
-    suspend fun scheduleForDuration(id: String, hoursFromNow: Int) {
+    suspend fun scheduleForDurationMs(id: String, durationMs: Long) {
         val now = System.currentTimeMillis()
-        val expiresAt = now + hoursFromNow.coerceAtLeast(1) * 3_600_000L
+        val expiresAt = now + durationMs.coerceAtLeast(60_000L)
         updateItem(id) { existing ->
             existing.copy(
                 status = ScreenshotStatus.PENDING_DELETE,
                 expiresAtMs = expiresAt,
             )
         }
+    }
+
+    suspend fun scheduleForMinutes(id: String, minutesFromNow: Int) {
+        scheduleForDurationMs(id, minutesFromNow.coerceAtLeast(1) * 60_000L)
+    }
+
+    suspend fun scheduleForDuration(id: String, hoursFromNow: Int) {
+        scheduleForDurationMs(id, hoursFromNow.coerceAtLeast(1) * 3_600_000L)
     }
 
     suspend fun markKeptForever(id: String) {

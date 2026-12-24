@@ -3,6 +3,7 @@ package com.example.feature.drop.p2p
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.mouseDragToScroll
 import com.example.ui.theme.MonoLabelStyle
 import java.util.Locale
 
@@ -254,9 +258,12 @@ fun FastP2pPickerView(
                 }
             }
             P2pCategory.FILES -> {
+                val fileFiltersListState = rememberLazyListState()
                 LazyRow(
+                    state = fileFiltersListState,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.mouseDragToScroll(fileFiltersListState, Orientation.Horizontal),
                 ) {
                     items(
                         items = P2pFilesSubFilter.entries,
@@ -295,10 +302,14 @@ fun FastP2pPickerView(
             } else {
                 when (activeCategory) {
                     P2pCategory.APPS -> {
+                        val appsListState = rememberLazyListState()
                         LazyColumn(
+                            state = appsListState,
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .mouseDragToScroll(appsListState),
                         ) {
                             items(
                                 items = filteredApps,
@@ -315,10 +326,14 @@ fun FastP2pPickerView(
                     }
                     P2pCategory.PHOTOS -> {
                         if (photosSubTab == P2pPhotosSubTab.ALBUMS && selectedAlbum == null) {
+                            val albumsListState = rememberLazyListState()
                             LazyColumn(
+                                state = albumsListState,
                                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .mouseDragToScroll(albumsListState),
                             ) {
                                 items(
                                     items = photoAlbums,
@@ -363,12 +378,16 @@ fun FastP2pPickerView(
                                 }
                             }
                         } else {
+                            val photosGridState = rememberLazyGridState()
                             LazyVerticalGrid(
+                                state = photosGridState,
                                 columns = GridCells.Adaptive(minSize = 108.dp),
                                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .mouseDragToScroll(photosGridState),
                             ) {
                                 items(
                                     items = filteredPhotos,
@@ -386,12 +405,16 @@ fun FastP2pPickerView(
                         }
                     }
                     P2pCategory.VIDEOS -> {
+                        val videosGridState = rememberLazyGridState()
                         LazyVerticalGrid(
+                            state = videosGridState,
                             columns = GridCells.Adaptive(minSize = 136.dp),
                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .mouseDragToScroll(videosGridState),
                         ) {
                             items(
                                 items = filteredVideos,
@@ -408,10 +431,14 @@ fun FastP2pPickerView(
                         }
                     }
                     P2pCategory.AUDIO -> {
+                        val audioListState = rememberLazyListState()
                         LazyColumn(
+                            state = audioListState,
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .mouseDragToScroll(audioListState),
                         ) {
                             items(
                                 items = filteredAudio,
@@ -427,10 +454,14 @@ fun FastP2pPickerView(
                         }
                     }
                     P2pCategory.FILES -> {
+                        val filesListState = rememberLazyListState()
                         LazyColumn(
+                            state = filesListState,
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .mouseDragToScroll(filesListState),
                         ) {
                             items(
                                 items = filteredFiles,
