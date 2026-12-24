@@ -89,16 +89,7 @@ class P2pTransferService : Service() {
     }
 
     private fun ensureChannel() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Fast P2P File Transfers",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "Keeps high-speed offline P2P transfers alive while the screen is off."
-            setShowBadge(false)
-        }
-        nm.createNotificationChannel(channel)
+        ensureChannel(this)
     }
 
     private fun buildNotification(title: String, text: String, progressPercent: Int): Notification {
@@ -145,6 +136,19 @@ class P2pTransferService : Service() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_PROGRESS = "progress"
+
+        fun ensureChannel(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Fast P2P File Transfers",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Keeps high-speed offline P2P transfers alive while the screen is off."
+                setShowBadge(false)
+            }
+            runCatching { nm.createNotificationChannel(channel) }
+        }
 
         fun start(context: Context, title: String = "A-Kit Fast P2P Active", text: String = "Preparing direct Wi-Fi session…") {
             val app = context.applicationContext

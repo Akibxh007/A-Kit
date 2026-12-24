@@ -567,16 +567,7 @@ class DropServerService : Service() {
     }
 
     private fun ensureChannel() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Drop Local Wi-Fi Server",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "Keeps the local offline HTTP Drop server active over Wi-Fi or Hotspot."
-            setShowBadge(false)
-        }
-        nm.createNotificationChannel(channel)
+        ensureChannel(this)
     }
 
     private fun buildNotification(ip: String?, port: Int, peers: Int): Notification {
@@ -786,6 +777,19 @@ class DropServerService : Service() {
 
         private const val ACTION_START = "com.example.feature.drop.START_SERVER"
         private const val ACTION_STOP = "com.example.feature.drop.STOP_SERVER"
+
+        fun ensureChannel(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Drop Local Wi-Fi Server",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Keeps the local offline HTTP Drop server active over Wi-Fi or Hotspot."
+                setShowBadge(false)
+            }
+            runCatching { nm.createNotificationChannel(channel) }
+        }
 
         fun start(context: Context) {
             val app = context.applicationContext

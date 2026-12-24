@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -13,8 +15,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +39,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CallReceived
@@ -48,6 +56,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PermMedia
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -74,11 +83,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -532,34 +543,48 @@ fun FastP2pHomeView(
                     }
                 }
 
-                // Hero Send & Receive Tactile Cards
+                // Hero Send & Receive Tactile Cards (full-width responsive, no maxWidth caps)
                 item(key = "hero_actions", contentType = "hero") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HeroActionTile(
-                            title = stringResource(R.string.p2p_send_title),
-                            subtitle = stringResource(R.string.p2p_send_subtitle),
-                            icon = Icons.Rounded.Send,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = onSendClick,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(152.dp)
-                                .testTag("p2p_send_hero_button"),
-                        )
-                        HeroActionTile(
-                            title = stringResource(R.string.p2p_receive_title),
-                            subtitle = stringResource(R.string.p2p_receive_subtitle),
-                            icon = Icons.Rounded.CallReceived,
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = onReceiveClick,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(152.dp)
-                                .testTag("p2p_receive_hero_button"),
-                        )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val isWide = maxWidth >= 560.dp
+                        val cardHeight = if (isWide) 196.dp else 176.dp
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HeroActionTile(
+                                title = stringResource(R.string.p2p_send_title),
+                                subtitle = stringResource(R.string.p2p_send_subtitle),
+                                actionPill = stringResource(R.string.p2p_send_action_pill),
+                                icon = Icons.AutoMirrored.Rounded.Send,
+                                watermarkIcon = Icons.AutoMirrored.Rounded.Send,
+                                isReceiveRadar = false,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                onAccentColor = MaterialTheme.colorScheme.onPrimary,
+                                isWide = isWide,
+                                onClick = onSendClick,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(cardHeight)
+                                    .testTag("p2p_send_hero_button"),
+                            )
+                            HeroActionTile(
+                                title = stringResource(R.string.p2p_receive_title),
+                                subtitle = stringResource(R.string.p2p_receive_subtitle),
+                                actionPill = stringResource(R.string.p2p_receive_action_pill),
+                                icon = Icons.Rounded.CallReceived,
+                                watermarkIcon = Icons.Rounded.QrCodeScanner,
+                                isReceiveRadar = true,
+                                accentColor = MaterialTheme.colorScheme.tertiary,
+                                onAccentColor = MaterialTheme.colorScheme.onTertiary,
+                                isWide = isWide,
+                                onClick = onReceiveClick,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(cardHeight)
+                                    .testTag("p2p_receive_hero_button"),
+                            )
+                        }
                     }
                 }
 
@@ -944,59 +969,196 @@ fun FastP2pHomeView(
 private fun HeroActionTile(
     title: String,
     subtitle: String,
+    actionPill: String,
     icon: ImageVector,
+    watermarkIcon: ImageVector,
+    isReceiveRadar: Boolean,
     accentColor: Color,
+    onAccentColor: Color,
+    isWide: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+        label = "hero_tile_scale",
+    )
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             width = 1.dp,
-            color = accentColor.copy(alpha = 0.28f),
+            color = accentColor.copy(alpha = if (isPressed) 0.68f else 0.36f),
         ),
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = accentColor.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = accentColor,
-                        modifier = Modifier.size(24.dp),
+                .drawBehind {
+                    val glowCenter = Offset(x = size.width * 0.86f, y = size.height * 0.24f)
+                    val glowRadius = maxOf(size.width, size.height) * 0.92f
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = if (isPressed) 0.20f else 0.13f),
+                                accentColor.copy(alpha = 0.04f),
+                                Color.Transparent,
+                            ),
+                            center = glowCenter,
+                            radius = glowRadius,
+                        ),
                     )
+                    // Subtle ambient concentric rings for Receive radar or diagonal signal arcs for Send
+                    val ringCenter = if (isReceiveRadar) {
+                        Offset(x = size.width * 0.90f, y = size.height * 0.56f)
+                    } else {
+                        Offset(x = size.width * 0.84f, y = size.height * 0.48f)
+                    }
+                    val baseR = minOf(size.width, size.height) * 0.36f
+                    val strokeW = 1.2.dp.toPx()
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.09f),
+                        radius = baseR,
+                        center = ringCenter,
+                        style = Stroke(width = strokeW),
+                    )
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.06f),
+                        radius = baseR * 1.48f,
+                        center = ringCenter,
+                        style = Stroke(width = strokeW),
+                    )
+                    if (isWide) {
+                        drawCircle(
+                            color = accentColor.copy(alpha = 0.035f),
+                            radius = baseR * 1.96f,
+                            center = ringCenter,
+                            style = Stroke(width = strokeW),
+                        )
+                    }
+                },
+        ) {
+            // Decorative large low-opacity watermark icon anchored right
+            Icon(
+                imageVector = watermarkIcon,
+                contentDescription = null,
+                tint = accentColor.copy(alpha = 0.10f),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = if (isWide) (-12).dp else 10.dp, y = 4.dp)
+                    .size(if (isWide) 136.dp else 108.dp)
+                    .graphicsLayer {
+                        rotationZ = if (isReceiveRadar) -6f else -18f
+                    },
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = if (isWide) 24.dp else 16.dp, vertical = if (isWide) 22.dp else 16.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = accentColor,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.size(if (isWide) 54.dp else 48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = title,
+                                tint = onAccentColor,
+                                modifier = Modifier.size(if (isWide) 26.dp else 23.dp),
+                            )
+                        }
+                    }
+
+                    if (isWide) {
+                        HeroActionPill(
+                            label = actionPill,
+                            accentColor = accentColor,
+                        )
+                    }
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = title,
+                        style = (if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall)
+                            .copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!isWide) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        HeroActionPill(
+                            label = actionPill,
+                            accentColor = accentColor,
+                        )
+                    }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun HeroActionPill(
+    label: String,
+    accentColor: Color,
+) {
+    Surface(
+        shape = CircleShape,
+        color = accentColor.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = accentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(13.dp),
+            )
         }
     }
 }

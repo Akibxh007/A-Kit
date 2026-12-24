@@ -242,6 +242,13 @@
     <string name="snapclean_auto_watch_title">スクリーンショットを自動監視</string>
     <string name="snapclean_auto_watch_on">ContentObserver + WorkManager 稼働中（FGSなし）</string>
     <string name="snapclean_auto_watch_off">有効にすると撮影時に3アクション通知を即時表示</string>
+    <string name="snapclean_status_live">稼働中</string>
+    <string name="snapclean_status_off">オフ</string>
+    <string name="snapclean_status_inactive">停止中</string>
+    <string name="snapclean_status_perm_needed">権限必要</string>
+    <string name="snapclean_watcher_inactive_hint">監視が停止しています — タップして再開</string>
+    <string name="snapclean_watcher_missing_perms">一時停止中 — メディアと通知の権限を許可してください</string>
+    <string name="snapclean_watcher_restart_btn">監視を再起動</string>
     <string name="snapclean_btn_test_detection">検出テスト</string>
     <string name="snapclean_btn_scan_folder">フォルダスキャン</string>
     <string name="snapclean_btn_sweep">一括整理</string>
@@ -299,6 +306,8 @@
     <string name="p2p_radar_scanning">付近のWi-Fi・Direct端末をスキャン中…</string>
     <string name="p2p_tap_to_connect">タップして接続</string>
     <string name="p2p_wifi_direct">Wi-Fi Direct</string>
+    <string name="p2p_send_action_pill">タップして選択</string>
+    <string name="p2p_receive_action_pill">スキャン準備完了</string>
 
     <!-- Dynamic Battery Temperature Status -->
     <string name="temp_status_label">温度ステータス</string>

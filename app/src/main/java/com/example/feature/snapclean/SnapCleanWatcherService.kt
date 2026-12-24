@@ -66,38 +66,59 @@ class SnapCleanWatcherService : Service() {
                 return
             }
 
+            // Ensure SnapClean notification channels exist before any capture fires
+            SnapCleanNotifications.ensureChannels(app)
+
             // 1. Always arm resilient background WorkManager ContentUriTrigger + 15-min periodic sweep
             SnapCleanContentUriWorker.ensureScheduled(app)
             SnapCleanSweepWorker.ensureScheduled(app)
 
             // 2. Register live in-process ContentObserver for instant detection while process is alive
-            synchronized(observerLock) {
+            val observerActive = synchronized(observerLock) {
                 if (registeredObserver != null) {
-                    SnapCleanCoordinator.setWatcherRunning(true)
-                    return
-                }
-                val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean, uri: Uri?) {
-                        super.onChange(selfChange, uri)
-                        scheduleDebouncedCheck(app)
-                    }
-                }
-                val ok = runCatching {
-                    app.contentResolver.registerContentObserver(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        true,
-                        observer,
-                    )
                     true
-                }.getOrDefault(false)
+                } else {
+                    val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean, uri: Uri?) {
+                            super.onChange(selfChange, uri)
+                            scheduleDebouncedCheck(app)
+                        }
+                    }
+                    val ok = runCatching {
+                        app.contentResolver.registerContentObserver(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            true,
+                            observer,
+                        )
+                        true
+                    }.getOrDefault(false)
 
-                if (ok) {
-                    registeredObserver = observer
-                    registeredAppContext = app
+                    if (ok) {
+                        registeredObserver = observer
+                        registeredAppContext = app
+                    }
+                    ok
                 }
             }
 
-            SnapCleanCoordinator.setWatcherRunning(true)
+            SnapCleanCoordinator.setWatcherRunning(observerActive)
+        }
+
+        /**
+         * Forces a clean unregister + re-register cycle (used after JSON backup restore or manual restart).
+         */
+        fun restart(context: Context) {
+            val app = context.applicationContext
+            synchronized(observerLock) {
+                val obs = registeredObserver
+                val ctx = registeredAppContext ?: app
+                if (obs != null) {
+                    runCatching { ctx.contentResolver.unregisterContentObserver(obs) }
+                }
+                registeredObserver = null
+                registeredAppContext = null
+            }
+            start(app)
         }
 
         fun stop(context: Context) {
@@ -122,15 +143,23 @@ class SnapCleanWatcherService : Service() {
         private fun scheduleDebouncedCheck(app: Context) {
             debounceJob?.cancel()
             debounceJob = observerScope.launch {
-                // ~1.2s debounce lets Android SystemUI finish transitioning IS_PENDING 1 -> 0
-                delay(1_200L)
-                val found = runCatching {
+                // 750ms debounce catches rapid captures and lets SystemUI transition IS_PENDING 1 -> 0
+                delay(750L)
+                var found = runCatching {
                     SnapCleanCoordinator.processNewlyDetectedScreenshots(context = app)
                 }.getOrDefault(0)
 
-                // Secondary pass catches slower OEM MediaStore writes (HyperOS / OneUI / ColorOS)
+                // Retry once at +1s if nothing finalized yet (common on tablets / HyperOS / OneUI)
                 if (found == 0) {
-                    delay(1_400L)
+                    delay(1_000L)
+                    found = runCatching {
+                        SnapCleanCoordinator.processNewlyDetectedScreenshots(context = app)
+                    }.getOrDefault(0)
+                }
+
+                // Final pass if a recent screenshot row is still flagged IS_PENDING = 1
+                if (found == 0 && runCatching { SnapCleanCoordinator.hasPendingScreenshotCandidate(app) }.getOrDefault(false)) {
+                    delay(1_800L)
                     runCatching {
                         SnapCleanCoordinator.processNewlyDetectedScreenshots(context = app)
                     }

@@ -7,7 +7,7 @@
     <a href="https://github.com/Akibxh007/A-Kit/releases/latest">
       <img src="https://img.shields.io/github/v/release/Akibxh007/A-Kit?style=for-the-badge&logo=android&color=00E5FF" alt="Latest Release" />
     </a>
-    <img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
     <img src="https://img.shields.io/badge/Offline--First-Zero%20Ads-00C853?style=for-the-badge" alt="100% Offline" />
   </p>
@@ -41,7 +41,7 @@
 ## 📥 Installation
 
 1. Go to the [**Releases**](https://github.com/Akibxh007/A-Kit/releases/latest) page.
-2. Download the latest **`A-Kit-v1.9.3.apk`** file directly.
+2. Download the latest **`A-Kit-v1.9.4.apk`** file directly.
 3. Open the APK on your Android device and allow **Install from Unknown Sources** if prompted.
 
 ---

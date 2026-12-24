@@ -242,6 +242,13 @@
     <string name="snapclean_auto_watch_title">Auto-Watch Screenshots</string>
     <string name="snapclean_auto_watch_on">ContentObserver + WorkManager active (Zero FGS)</string>
     <string name="snapclean_auto_watch_off">Enable for instant 3-action capture notifications</string>
+    <string name="snapclean_status_live">LIVE</string>
+    <string name="snapclean_status_off">OFF</string>
+    <string name="snapclean_status_inactive">INACTIVE</string>
+    <string name="snapclean_status_perm_needed">PERMISSION</string>
+    <string name="snapclean_watcher_inactive_hint">Watcher inactive — tap to restart</string>
+    <string name="snapclean_watcher_missing_perms">Watcher paused — grant Media &amp; Notification access</string>
+    <string name="snapclean_watcher_restart_btn">Restart Watcher</string>
     <string name="snapclean_btn_test_detection">Test Detection</string>
     <string name="snapclean_btn_scan_folder">Scan Folder</string>
     <string name="snapclean_btn_sweep">SWEEP</string>
@@ -299,6 +306,8 @@
     <string name="p2p_radar_scanning">Scanning nearby Wi-Fi &amp; Direct peers…</string>
     <string name="p2p_tap_to_connect">Tap to connect</string>
     <string name="p2p_wifi_direct">Wi-Fi Direct</string>
+    <string name="p2p_send_action_pill">Tap to pick</string>
+    <string name="p2p_receive_action_pill">Ready to scan</string>
 
     <!-- Dynamic Battery Temperature Status -->
     <string name="temp_status_label">THERMAL STATUS</string>

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Security
@@ -246,6 +247,36 @@ fun SnapCleanScreen(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        val watcherMissingPerms = state.settings.autoWatchEnabled &&
+                            (!state.mediaPermissionGranted || !state.notificationPermissionGranted)
+                        val watcherInactive = state.settings.autoWatchEnabled &&
+                            state.mediaPermissionGranted && !state.isWatcherServiceRunning
+                        val watcherActive = state.settings.autoWatchEnabled &&
+                            state.mediaPermissionGranted && state.isWatcherServiceRunning
+
+                        val statusBadgeLabel = when {
+                            watcherMissingPerms -> stringResource(R.string.snapclean_status_perm_needed)
+                            watcherInactive -> stringResource(R.string.snapclean_status_inactive)
+                            watcherActive -> stringResource(R.string.snapclean_status_live)
+                            else -> stringResource(R.string.snapclean_status_off)
+                        }
+                        val statusBadgeBg = when {
+                            watcherMissingPerms || watcherInactive -> MaterialTheme.colorScheme.errorContainer
+                            watcherActive -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        }
+                        val statusBadgeFg = when {
+                            watcherMissingPerms || watcherInactive -> MaterialTheme.colorScheme.onErrorContainer
+                            watcherActive -> MaterialTheme.colorScheme.onSecondaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val statusDescription = when {
+                            watcherMissingPerms -> stringResource(R.string.snapclean_watcher_missing_perms)
+                            watcherInactive -> stringResource(R.string.snapclean_watcher_inactive_hint)
+                            watcherActive -> stringResource(R.string.snapclean_auto_watch_on)
+                            else -> stringResource(R.string.snapclean_auto_watch_off)
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -266,34 +297,39 @@ fun SnapCleanScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (state.isWatcherServiceRunning) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHighest
-                                        },
+                                        color = statusBadgeBg,
                                     ) {
-                                        Text(
-                                            text = if (state.isWatcherServiceRunning) "LIVE" else "OFF",
-                                            style = MonoLabelStyle,
-                                            color = if (state.isWatcherServiceRunning) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            maxLines = 1,
-                                            softWrap = false,
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                        )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (watcherActive) MaterialTheme.colorScheme.secondary else statusBadgeFg,
+                                                    ),
+                                            )
+                                            Text(
+                                                text = statusBadgeLabel,
+                                                style = MonoLabelStyle,
+                                                color = statusBadgeFg,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
                                     }
                                 }
                                 Text(
-                                    text = if (state.isWatcherServiceRunning) {
-                                        stringResource(R.string.snapclean_auto_watch_on)
-                                    } else {
-                                        stringResource(R.string.snapclean_auto_watch_off)
-                                    },
+                                    text = statusDescription,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (watcherMissingPerms || watcherInactive) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
 
@@ -303,6 +339,28 @@ fun SnapCleanScreen(
                                 onCheckedChange = viewModel::setAutoWatchEnabled,
                                 modifier = Modifier.testTag("snapclean_auto_watch_switch"),
                             )
+                        }
+
+                        if (watcherInactive) {
+                            OutlinedButton(
+                                onClick = viewModel::restartWatcher,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("snapclean_restart_watcher_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.snapclean_watcher_restart_btn),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
                         }
 
                         // Compact Telemetry Summary + Test Detection Action

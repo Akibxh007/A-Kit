@@ -33,15 +33,22 @@ class SnapCleanContentUriWorker(
 
         try {
             if (BootReceiver.hasMediaPermission(app)) {
-                // Brief settle wait so Android SystemUI transitions IS_PENDING 1 -> 0 before scan
-                delay(1_200L)
-                val firstPass = SnapCleanCoordinator.processNewlyDetectedScreenshots(
+                // Short settle wait so Android SystemUI transitions IS_PENDING 1 -> 0 before scan
+                delay(800L)
+                var found = SnapCleanCoordinator.processNewlyDetectedScreenshots(
                     context = app,
                     settings = settings,
                 )
-                // Second short pass catches slower OEM screenshot flush (e.g. HyperOS / OneUI)
-                if (firstPass == 0) {
-                    delay(1_400L)
+                // Retry once for slower tablet / OEM MediaStore flushes
+                if (found == 0) {
+                    delay(1_000L)
+                    found = SnapCleanCoordinator.processNewlyDetectedScreenshots(
+                        context = app,
+                        settings = settings,
+                    )
+                }
+                if (found == 0 && SnapCleanCoordinator.hasPendingScreenshotCandidate(app)) {
+                    delay(1_800L)
                     SnapCleanCoordinator.processNewlyDetectedScreenshots(
                         context = app,
                         settings = settings,

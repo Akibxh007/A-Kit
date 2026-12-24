@@ -717,7 +717,7 @@ class PowerMonitorService : Service() {
         const val ACTION_STOP = "com.example.feature.power.ACTION_STOP"
         const val ACTION_DISMISS_HUD = "com.example.feature.power.ACTION_DISMISS_HUD"
 
-        private fun ensureChannelsStatic(context: Context) {
+        internal fun ensureChannelsStatic(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
             val monitorChannel = NotificationChannel(

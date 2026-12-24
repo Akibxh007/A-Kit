@@ -242,6 +242,13 @@
     <string name="snapclean_auto_watch_title">مراقبة لقطات الشاشة تلقائيًا</string>
     <string name="snapclean_auto_watch_on">ContentObserver + WorkManager نشطان (بلا خدمة أمامية)</string>
     <string name="snapclean_auto_watch_off">فعّلها للحصول على إشعارات فورية بـ 3 إجراءات</string>
+    <string name="snapclean_status_live">نشط</string>
+    <string name="snapclean_status_off">متوقف</string>
+    <string name="snapclean_status_inactive">غير نشط</string>
+    <string name="snapclean_status_perm_needed">الإذن مطلوب</string>
+    <string name="snapclean_watcher_inactive_hint">المراقب غير نشط — اضغط لإعادة التشغيل</string>
+    <string name="snapclean_watcher_missing_perms">المراقب متوقف — امنح إذن الوسائط والإشعارات</string>
+    <string name="snapclean_watcher_restart_btn">إعادة تشغيل المراقب</string>
     <string name="snapclean_btn_test_detection">اختبار الاكتشاف</string>
     <string name="snapclean_btn_scan_folder">فحص المجلد</string>
     <string name="snapclean_btn_sweep">تنظيف</string>
@@ -299,6 +306,8 @@
     <string name="p2p_radar_scanning">جارٍ البحث عن أجهزة Wi-Fi وDirect القريبة…</string>
     <string name="p2p_tap_to_connect">اضغط للاتصال</string>
     <string name="p2p_wifi_direct">Wi-Fi Direct</string>
+    <string name="p2p_send_action_pill">اضغط للاختيار</string>
+    <string name="p2p_receive_action_pill">جاهز للمسح</string>
 
     <!-- Dynamic Battery Temperature Status -->
     <string name="temp_status_label">الحالة الحرارية</string>

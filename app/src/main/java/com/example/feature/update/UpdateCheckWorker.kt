@@ -78,6 +78,19 @@ class UpdateCheckWorker(
             )
         }
 
+        fun ensureChannel(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channel = NotificationChannel(
+                CHANNEL_UPDATE_ID,
+                "App Updates",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Notifies once when a new A-Kit GitHub release is available."
+                setShowBadge(true)
+            }
+            runCatching { nm.createNotificationChannel(channel) }
+        }
+
         private fun postMinimalUpdateNotification(context: Context, versionTag: String): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
@@ -90,15 +103,7 @@ class UpdateCheckWorker(
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return false
 
-            val channel = NotificationChannel(
-                CHANNEL_UPDATE_ID,
-                "App Updates",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = "Notifies once when a new A-Kit GitHub release is available."
-                setShowBadge(true)
-            }
-            nm.createNotificationChannel(channel)
+            ensureChannel(context)
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

@@ -397,6 +397,87 @@ object SnapCleanCoordinator {
         return notifiedCount
     }
 
+    /**
+     * Checks whether any recent screenshot MediaStore row is still flagged `IS_PENDING = 1`
+     * so callers know to re-poll briefly once the tablet/OEM finishes flushing the file.
+     */
+    fun hasPendingScreenshotCandidate(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.RELATIVE_PATH,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.IS_PENDING,
+            @Suppress("DEPRECATION")
+            MediaStore.Images.Media.DATA,
+        )
+        val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        val cutoffSec = (System.currentTimeMillis() / 1000L) - 30L
+        return runCatching {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                sortOrder,
+            )?.use { cursor ->
+                val nameCol = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                val relCol = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
+                val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                val dateCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
+                val pendingCol = cursor.getColumnIndex(MediaStore.Images.Media.IS_PENDING)
+                @Suppress("DEPRECATION")
+                val dataCol = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
+                var inspected = 0
+                while (cursor.moveToNext() && inspected < 40) {
+                    inspected++
+                    if (dateCol >= 0 && cursor.getLong(dateCol) < cutoffSec) break
+                    if (pendingCol < 0 || cursor.getInt(pendingCol) != 1) continue
+                    val name = if (nameCol >= 0) cursor.getString(nameCol).orEmpty() else ""
+                    val rel = if (relCol >= 0) cursor.getString(relCol).orEmpty() else ""
+                    val abs = if (dataCol >= 0) cursor.getString(dataCol).orEmpty() else ""
+                    val bucket = if (bucketCol >= 0) cursor.getString(bucketCol).orEmpty() else ""
+                    if (isScreenshotCandidate(name, rel, abs, bucket)) {
+                        return@use true
+                    }
+                }
+                false
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    private fun isScreenshotCandidate(
+        displayName: String,
+        relativePath: String,
+        absDataPath: String,
+        bucketName: String,
+    ): Boolean {
+        val lowerName = displayName.lowercase(Locale.US)
+        val lowerRel = relativePath.lowercase(Locale.US)
+        val lowerAbs = absDataPath.lowercase(Locale.US)
+        val lowerBucket = bucketName.lowercase(Locale.US)
+
+        val hasScreenshotName = lowerName.startsWith("screenshot") ||
+            lowerName.startsWith("screen_") ||
+            lowerName.startsWith("scr_")
+        val isScreenshotPath = lowerRel.contains("screenshots") ||
+            lowerAbs.contains("screenshots") ||
+            lowerRel.contains("pictures/screenshots") ||
+            lowerRel.contains("dcim/screenshots") ||
+            lowerAbs.contains("pictures/screenshots") ||
+            lowerAbs.contains("dcim/screenshots") ||
+            lowerBucket.contains("screenshots")
+        val isNormalCameraPhoto = (
+            lowerRel.contains("dcim/camera") ||
+                lowerAbs.contains("dcim/camera") ||
+                lowerBucket == "camera"
+            ) && !hasScreenshotName
+
+        return !isNormalCameraPhoto && (isScreenshotPath || hasScreenshotName)
+    }
+
     fun setWatcherRunning(running: Boolean) {
         _isWatcherRunning.value = running
     }
@@ -596,6 +677,7 @@ object SnapCleanCoordinator {
             add(MediaStore.Images.Media.DISPLAY_NAME)
             add(MediaStore.Images.Media.SIZE)
             add(MediaStore.Images.Media.DATE_ADDED)
+            add(MediaStore.Images.Media.DATE_MODIFIED)
             add(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             @Suppress("DEPRECATION")
             add(MediaStore.Images.Media.DATA)
@@ -618,6 +700,7 @@ object SnapCleanCoordinator {
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
                 val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+                val modifiedCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
                 val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
                 val relPathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
@@ -633,34 +716,28 @@ object SnapCleanCoordinator {
                 val dataCol = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
 
                 var inspected = 0
-                while (cursor.moveToNext() && results.size < limit && inspected < 100) {
+                while (cursor.moveToNext() && results.size < limit && inspected < 200) {
                     inspected++
+                    // Skip rows still being flushed; caller debounces/retries once IS_PENDING flips 1 -> 0
                     if (pendingCol >= 0 && cursor.getInt(pendingCol) == 1) continue
 
                     val dateAddedSec = cursor.getLong(dateCol)
-                    if (minDateAddedSec > 0L && dateAddedSec < minDateAddedSec) break
+                    val dateModifiedSec = if (modifiedCol >= 0) cursor.getLong(modifiedCol) else 0L
+                    val effectiveSec = maxOf(dateAddedSec, dateModifiedSec)
+                    if (minDateAddedSec > 0L) {
+                        if (effectiveSec < minDateAddedSec) {
+                            // Keep a short safety margin before breaking in case DATE_MODIFIED updated after IS_PENDING
+                            if (dateAddedSec < minDateAddedSec - 600L) break
+                            continue
+                        }
+                    }
 
                     val name = cursor.getString(nameCol).orEmpty()
                     val bucket = if (bucketCol >= 0) cursor.getString(bucketCol).orEmpty() else ""
                     val absDataPath = if (dataCol >= 0) cursor.getString(dataCol).orEmpty() else ""
                     val relPath = if (relPathCol >= 0) cursor.getString(relPathCol).orEmpty() else ""
-                    val checkPath = relPath.ifBlank { absDataPath }
 
-                    val lowerName = name.lowercase(Locale.US)
-                    val lowerPath = checkPath.lowercase(Locale.US)
-                    val lowerBucket = bucket.lowercase(Locale.US)
-
-                    val hasScreenshotName = lowerName.startsWith("screenshot") ||
-                        lowerName.startsWith("screen_") ||
-                        lowerName.startsWith("scr_")
-                    val isScreenshotPath = lowerPath.contains("screenshots") ||
-                        lowerPath.contains("dcim/screenshots") ||
-                        lowerPath.contains("pictures/screenshots") ||
-                        lowerBucket.contains("screenshots")
-                    val isNormalCameraPhoto = (lowerPath.contains("dcim/camera") || lowerBucket == "camera") &&
-                        !hasScreenshotName
-
-                    if (isNormalCameraPhoto || (!isScreenshotPath && !hasScreenshotName)) continue
+                    if (!isScreenshotCandidate(name, relPath, absDataPath, bucket)) continue
 
                     val mediaId = cursor.getLong(idCol)
                     val uri = ContentUris.withAppendedId(
@@ -668,7 +745,10 @@ object SnapCleanCoordinator {
                         mediaId,
                     )
                     val safeName = name.ifBlank { "Screenshot_$mediaId.png" }
-                    val safeRelPath = relPath.ifBlank { "Pictures/Screenshots/" }
+                    val safeRelPath = relPath.ifBlank {
+                        val lowerAbs = absDataPath.lowercase(Locale.US)
+                        if (lowerAbs.contains("dcim/screenshots")) "DCIM/Screenshots/" else "Pictures/Screenshots/"
+                    }
                     val finalFilePath = absDataPath.ifBlank {
                         val root = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
                         if (root != null) {
@@ -685,7 +765,7 @@ object SnapCleanCoordinator {
                             displayName = safeName,
                             relativePath = safeRelPath,
                             sizeBytes = cursor.getLong(sizeCol).coerceAtLeast(0L),
-                            capturedAtMs = if (dateAddedSec > 0L) dateAddedSec * 1000L else System.currentTimeMillis(),
+                            capturedAtMs = if (effectiveSec > 0L) effectiveSec * 1000L else System.currentTimeMillis(),
                             filePath = finalFilePath,
                         ),
                     )

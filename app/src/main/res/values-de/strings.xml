@@ -242,6 +242,13 @@
     <string name="snapclean_auto_watch_title">Screenshots automatisch überwachen</string>
     <string name="snapclean_auto_watch_on">ContentObserver + WorkManager aktiv (ohne FGS)</string>
     <string name="snapclean_auto_watch_off">Aktivieren für sofortige 3-Aktionen-Benachrichtigungen</string>
+    <string name="snapclean_status_live">LIVE</string>
+    <string name="snapclean_status_off">AUS</string>
+    <string name="snapclean_status_inactive">INAKTIV</string>
+    <string name="snapclean_status_perm_needed">RECHT FEHLT</string>
+    <string name="snapclean_watcher_inactive_hint">Überwachung inaktiv — zum Neustart tippen</string>
+    <string name="snapclean_watcher_missing_perms">Pausiert — Medien- &amp; Benachrichtigungszugriff erteilen</string>
+    <string name="snapclean_watcher_restart_btn">Überwachung neu starten</string>
     <string name="snapclean_btn_test_detection">Erkennung testen</string>
     <string name="snapclean_btn_scan_folder">Ordner scannen</string>
     <string name="snapclean_btn_sweep">BEREINIGEN</string>
@@ -299,6 +306,8 @@
     <string name="p2p_radar_scanning">Suche nach WLAN- &amp; Direct-Geräten in der Nähe…</string>
     <string name="p2p_tap_to_connect">Tippen zum Verbinden</string>
     <string name="p2p_wifi_direct">Wi-Fi Direct</string>
+    <string name="p2p_send_action_pill">Auswählen</string>
+    <string name="p2p_receive_action_pill">Bereit zum Scan</string>
 
     <!-- Dynamic Battery Temperature Status -->
     <string name="temp_status_label">TEMPERATURSTATUS</string>

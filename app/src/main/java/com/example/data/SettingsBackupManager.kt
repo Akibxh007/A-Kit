@@ -13,14 +13,21 @@ import com.example.feature.deskclock.DeskClockStyle
 import com.example.feature.deskclock.DeskClockTheme
 import com.example.feature.deskclock.WorldCityCatalog
 import com.example.feature.deskclock.widgets.TransparentTypoClockWidgetProvider
+import com.example.feature.drop.DropServerService
+import com.example.feature.drop.p2p.P2pTransferService
 import com.example.feature.power.AodVisualStyle
 import com.example.feature.power.PowerAccentPreset
+import com.example.feature.power.PowerMonitorService
 import com.example.feature.power.PowerPreferencesStore
 import com.example.feature.power.PowerSettings
 import com.example.feature.power.PowerTelemetryEngine
 import com.example.feature.power.TempUnit
+import com.example.feature.snapclean.SnapCleanNotifications
 import com.example.feature.snapclean.SnapCleanRepository
 import com.example.feature.snapclean.SnapCleanSettings
+import com.example.feature.snapclean.SnapCleanSweepWorker
+import com.example.feature.snapclean.SnapCleanWatcherService
+import com.example.feature.update.UpdateCheckWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -180,10 +187,7 @@ object SettingsBackupManager {
             snapRepo.setDefaultRetentionHours(restoredSnap.defaultRetentionHours)
             clockRepo.update { restoredClock }
 
-            PowerTelemetryEngine.updateDesignPreferences(restoredAppPrefs)
-            PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(restoredAppPrefs.autoLaunchAodOnPlugIn, syncService = false)
-            DeskClockRepository.refreshAllDeskClockWidgets(appCtx)
-            TransparentTypoClockWidgetProvider.refreshAll(appCtx)
+            rehydrateAfterImport(appCtx, restoredAppPrefs, restoredSnap)
         }
 
         if (applyResult.isFailure) {
@@ -191,6 +195,40 @@ object SettingsBackupManager {
         }
 
         ImportResult.Success(restoredLanguageTag = restoredLanguageTag)
+    }
+
+    /**
+     * Recreates all notification channels and restarts background watchers/workers immediately
+     * after restoring a JSON backup (e.g. after Clear Data or on a fresh device).
+     */
+    suspend fun rehydrateAfterImport(
+        context: Context,
+        restoredAppPrefs: AppPreferences,
+        restoredSnap: SnapCleanSettings,
+    ) {
+        val appCtx = context.applicationContext
+        createNotificationChannels(appCtx)
+
+        PowerTelemetryEngine.updateDesignPreferences(restoredAppPrefs)
+        PowerTelemetryEngine.setAutoLaunchAodOnPlugIn(restoredAppPrefs.autoLaunchAodOnPlugIn, syncService = false)
+        DeskClockRepository.refreshAllDeskClockWidgets(appCtx)
+        TransparentTypoClockWidgetProvider.refreshAll(appCtx)
+
+        if (restoredSnap.autoWatchEnabled) {
+            runCatching { SnapCleanWatcherService.restart(appCtx) }
+        } else {
+            runCatching { SnapCleanWatcherService.stop(appCtx) }
+        }
+        runCatching { SnapCleanSweepWorker.reschedulePendingSweeps(appCtx) }
+    }
+
+    fun createNotificationChannels(context: Context) {
+        val appCtx = context.applicationContext
+        runCatching { PowerMonitorService.ensureChannelsStatic(appCtx) }
+        runCatching { SnapCleanNotifications.ensureChannels(appCtx) }
+        runCatching { UpdateCheckWorker.ensureChannel(appCtx) }
+        runCatching { DropServerService.ensureChannel(appCtx) }
+        runCatching { P2pTransferService.ensureChannel(appCtx) }
     }
 
     private fun encodeAllSettings(

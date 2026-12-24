@@ -82,8 +82,12 @@ class SnapCleanViewModel(
 
     fun refreshPermissions() {
         permissionTick.value += 1
-        if (SnapCleanCoordinator.hasAllFilesAccess()) {
-            viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = repo.getSettingsOnce()
+            if (settings.autoWatchEnabled && isMediaPermissionGranted() && !SnapCleanCoordinator.isWatcherRunning.value) {
+                SnapCleanWatcherService.restart(getApplication())
+            }
+            if (SnapCleanCoordinator.hasAllFilesAccess()) {
                 val items = repo.getTrackedScreenshotsOnce()
                 val now = System.currentTimeMillis()
                 val hasSilentTargets = items.any {
@@ -94,6 +98,19 @@ class SnapCleanViewModel(
                     SnapCleanSweepWorker.runImmediateSweep(getApplication())
                 }
             }
+        }
+    }
+
+    fun restartWatcher() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!isMediaPermissionGranted()) {
+                statusBanner.value = "Grant media access first so Auto-Watch can monitor Screenshots."
+                return@launch
+            }
+            SnapCleanNotifications.ensureChannels(getApplication())
+            SnapCleanWatcherService.restart(getApplication())
+            SnapCleanSweepWorker.reschedulePendingSweeps(getApplication())
+            statusBanner.value = "Live screenshot watcher restarted."
         }
     }
 
@@ -109,9 +126,10 @@ class SnapCleanViewModel(
             }
             repo.setAutoWatchEnabled(enabled)
             if (enabled) {
+                SnapCleanNotifications.ensureChannels(getApplication())
                 SnapCleanWatcherService.start(getApplication())
                 SnapCleanSweepWorker.ensureScheduled(getApplication())
-                statusBanner.value = "Auto-Watch active — monitoring Pictures/Screenshots locally."
+                statusBanner.value = "Auto-Watch active — monitoring Screenshots locally."
             } else {
                 SnapCleanWatcherService.stop(getApplication())
                 statusBanner.value = "Auto-Watch paused."

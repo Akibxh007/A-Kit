@@ -242,6 +242,13 @@
     <string name="snapclean_auto_watch_title">自动监测截图</string>
     <string name="snapclean_auto_watch_on">ContentObserver + WorkManager 运行中（零前台服务）</string>
     <string name="snapclean_auto_watch_off">开启即可获得即时 3 项操作截图通知</string>
+    <string name="snapclean_status_live">运行中</string>
+    <string name="snapclean_status_off">关闭</string>
+    <string name="snapclean_status_inactive">未运行</string>
+    <string name="snapclean_status_perm_needed">需权限</string>
+    <string name="snapclean_watcher_inactive_hint">监听未运行 — 点击重启</string>
+    <string name="snapclean_watcher_missing_perms">已暂停 — 请授予媒体与通知权限</string>
+    <string name="snapclean_watcher_restart_btn">重启监听</string>
     <string name="snapclean_btn_test_detection">测试检测</string>
     <string name="snapclean_btn_scan_folder">扫描文件夹</string>
     <string name="snapclean_btn_sweep">立即清理</string>
@@ -299,6 +306,8 @@
     <string name="p2p_radar_scanning">正在扫描附近的 Wi-Fi 与直连设备…</string>
     <string name="p2p_tap_to_connect">点击连接</string>
     <string name="p2p_wifi_direct">Wi-Fi 直连</string>
+    <string name="p2p_send_action_pill">点击选择</string>
+    <string name="p2p_receive_action_pill">准备扫码</string>
 
     <!-- Dynamic Battery Temperature Status -->
     <string name="temp_status_label">温度状态</string>

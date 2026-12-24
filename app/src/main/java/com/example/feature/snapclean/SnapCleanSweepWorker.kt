@@ -126,5 +126,19 @@ class SnapCleanSweepWorker(
                 request,
             )
         }
+
+        suspend fun reschedulePendingSweeps(context: Context) {
+            val app = context.applicationContext
+            ensureScheduled(app)
+            val now = System.currentTimeMillis()
+            val nextExpiryMs = runCatching {
+                SnapCleanCoordinator.repository(app).getTrackedScreenshotsOnce()
+                    .filter { it.status == ScreenshotStatus.PENDING_DELETE && it.expiresAtMs > 0L }
+                    .minOfOrNull { it.expiresAtMs }
+            }.getOrNull()
+            if (nextExpiryMs != null) {
+                scheduleNextSweepFor(app, maxOf(nextExpiryMs, now + 15_000L))
+            }
+        }
     }
 }
