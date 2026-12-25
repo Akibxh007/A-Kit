@@ -106,6 +106,7 @@ object PowerTelemetryEngine {
     private var activeSessionStartMs: Long = 0L
     private var activeSessionStartPercent: Int = 0
     private var activeSessionMaxTempC: Float = 0f
+    private var activeSessionPeakWatts: Float = 0f
     private var activeSessionWattSum: Float = 0f
     private var activeSessionSampleCount: Int = 0
     private var wasChargingSession: Boolean = false
@@ -131,6 +132,9 @@ object PowerTelemetryEngine {
                     if (ctx != null) {
                         PowerMonitorService.launchChargingAodImmediately(ctx)
                     }
+                }
+                if (prevCharging == true && !nowCharging) {
+                    appContext?.let { BatteryAlarmEngine.onPowerDisconnected(it) }
                 }
             }
         }
@@ -359,7 +363,7 @@ object PowerTelemetryEngine {
         }
     }
 
-    fun saveCurrentSessionSnapshot() {
+    fun saveCurrentSessionSnapshot(notifyIfEnabled: Boolean = false) {
         val snapshot = _state.value
         val store = preferencesStore ?: return
         if (!snapshot.hasLiveReading) return
@@ -373,8 +377,8 @@ object PowerTelemetryEngine {
         } else {
             snapshot.wattage
         }
-        val peakW = max(snapshot.peakSessionWatts, snapshot.wattage)
-        val maxTemp = max(activeSessionMaxTempC, snapshot.temperatureCelsius)
+        val peakW = max(activeSessionPeakWatts, snapshot.wattage).safeFinite(0f)
+        val maxTemp = max(activeSessionMaxTempC, snapshot.temperatureCelsius).safeFinite(25f)
 
         val record = ChargingSessionRecord(
             id = "sess_$now",
@@ -383,12 +387,21 @@ object PowerTelemetryEngine {
             startPercent = startPct,
             endPercent = snapshot.levelPercent,
             peakWatts = peakW,
-            avgWatts = avgW,
+            avgWatts = avgW.safeFinite(0f),
             maxTempCelsius = maxTemp,
             isDualCell = snapshot.effectiveDualCellActive,
         )
         scope.launch {
             store.saveSession(record)
+        }
+        if (notifyIfEnabled && snapshot.settings.chargingSummaryNotificationEnabled) {
+            appContext?.let { ctx ->
+                PowerMonitorService.postChargingSessionSummaryNotification(
+                    context = ctx,
+                    record = record,
+                    tempUnit = snapshot.settings.tempUnit,
+                )
+            }
         }
     }
 
@@ -397,6 +410,7 @@ object PowerTelemetryEngine {
         activeSessionStartMs = System.currentTimeMillis()
         activeSessionStartPercent = _state.value.levelPercent
         activeSessionMaxTempC = _state.value.temperatureCelsius
+        activeSessionPeakWatts = _state.value.wattage
         activeSessionWattSum = 0f
         activeSessionSampleCount = 0
         _state.update {
@@ -574,27 +588,41 @@ object PowerTelemetryEngine {
             effectiveFullMah = effectiveFullMah,
         )
 
-        // Track automatic session start/end transitions
+        // Track automatic session start/end transitions (valid if >= 1 min OR >= 1% gained)
         if (recordSample) {
             if (isCharging && !wasChargingSession) {
                 activeSessionStartMs = now
                 activeSessionStartPercent = percent
                 activeSessionMaxTempC = tempC
+                activeSessionPeakWatts = watts
                 activeSessionWattSum = 0f
                 activeSessionSampleCount = 0
                 wasChargingSession = true
             } else if (!isCharging && wasChargingSession) {
-                if (activeSessionSampleCount >= 3) {
-                    saveCurrentSessionSnapshot()
+                val durationMs = (now - activeSessionStartMs).coerceAtLeast(0L)
+                val gainedPct = percent - activeSessionStartPercent
+                val isValidSession = durationMs >= 60_000L || gainedPct >= 1
+                if (isValidSession && activeSessionStartMs > 0L) {
+                    saveCurrentSessionSnapshot(notifyIfEnabled = true)
                 }
                 wasChargingSession = false
+                activeSessionStartMs = now
+                activeSessionStartPercent = percent
+                activeSessionMaxTempC = tempC
+                activeSessionPeakWatts = 0f
+                activeSessionWattSum = 0f
+                activeSessionSampleCount = 0
             }
 
             if (activeSessionStartMs == 0L) {
                 activeSessionStartMs = now
                 activeSessionStartPercent = percent
+                activeSessionPeakWatts = watts
             }
             activeSessionMaxTempC = max(activeSessionMaxTempC.safeFinite(tempC), tempC).safeFinite(25f)
+            if (isCharging || watts > 0.1f) {
+                activeSessionPeakWatts = max(activeSessionPeakWatts.safeFinite(0f), watts.safeFinite(0f)).safeFinite(0f)
+            }
             activeSessionWattSum = (activeSessionWattSum.safeFinite(0f) + watts.safeFinite(0f)).safeFinite(0f)
             activeSessionSampleCount = (activeSessionSampleCount + 1).coerceAtLeast(1)
         }

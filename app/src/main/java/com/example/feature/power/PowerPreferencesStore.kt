@@ -47,6 +47,8 @@ class PowerPreferencesStore(private val context: Context) {
         val LOW_ALARM_THRESHOLD = intPreferencesKey("low_alarm_threshold")
         val OVERHEAT_ALARM_ENABLED = booleanPreferencesKey("overheat_alarm_enabled")
         val OVERHEAT_ALARM_THRESHOLD = intPreferencesKey("overheat_alarm_threshold")
+        val ALARM_SOUND_ENABLED = booleanPreferencesKey("alarm_sound_enabled")
+        val CHARGING_SUMMARY_NOTIF_ENABLED = booleanPreferencesKey("charging_summary_notif_enabled")
         val SESSION_HISTORY_RAW = stringPreferencesKey("session_history_raw")
         val BRACKET_STATS_RAW = stringPreferencesKey("bracket_stats_raw")
     }
@@ -71,6 +73,8 @@ class PowerPreferencesStore(private val context: Context) {
             lowBatteryThreshold = p.safeGet(Keys.LOW_ALARM_THRESHOLD, 20).coerceIn(5, 45),
             overheatAlarmEnabled = p.safeGet(Keys.OVERHEAT_ALARM_ENABLED, false),
             overheatThresholdC = p.safeGet(Keys.OVERHEAT_ALARM_THRESHOLD, 42).coerceIn(35, 52),
+            alarmSoundEnabled = p.safeGet(Keys.ALARM_SOUND_ENABLED, true),
+            chargingSummaryNotificationEnabled = p.safeGet(Keys.CHARGING_SUMMARY_NOTIF_ENABLED, true),
         )
     }
 
@@ -166,6 +170,8 @@ class PowerPreferencesStore(private val context: Context) {
                 p[Keys.LOW_ALARM_THRESHOLD] = updated.lowBatteryThreshold.coerceIn(5, 45)
                 p[Keys.OVERHEAT_ALARM_ENABLED] = updated.overheatAlarmEnabled
                 p[Keys.OVERHEAT_ALARM_THRESHOLD] = updated.overheatThresholdC.coerceIn(35, 52)
+                p[Keys.ALARM_SOUND_ENABLED] = updated.alarmSoundEnabled
+                p[Keys.CHARGING_SUMMARY_NOTIF_ENABLED] = updated.chargingSummaryNotificationEnabled
             }
         }
     }

@@ -66,6 +66,8 @@ data class PowerSettings(
     val lowBatteryThreshold: Int = 20,
     val overheatAlarmEnabled: Boolean = false,
     val overheatThresholdC: Int = 42,
+    val alarmSoundEnabled: Boolean = true,
+    val chargingSummaryNotificationEnabled: Boolean = true,
 ) {
     val activeAlarmCount: Int
         get() = listOf(highChargeAlarmEnabled, lowBatteryAlarmEnabled, overheatAlarmEnabled).count { it }

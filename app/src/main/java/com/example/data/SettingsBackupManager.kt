@@ -294,6 +294,8 @@ object SettingsBackupManager {
             put("lowBatteryThreshold", power.lowBatteryThreshold)
             put("overheatAlarmEnabled", power.overheatAlarmEnabled)
             put("overheatThresholdC", power.overheatThresholdC)
+            put("alarmSoundEnabled", power.alarmSoundEnabled)
+            put("chargingSummaryNotificationEnabled", power.chargingSummaryNotificationEnabled)
         })
 
         put("snapclean", JSONObject().apply {
@@ -396,6 +398,11 @@ object SettingsBackupManager {
             lowBatteryThreshold = obj.safeInt("lowBatteryThreshold", fallback.lowBatteryThreshold).coerceIn(5, 45),
             overheatAlarmEnabled = obj.safeBool("overheatAlarmEnabled", fallback.overheatAlarmEnabled),
             overheatThresholdC = obj.safeInt("overheatThresholdC", fallback.overheatThresholdC).coerceIn(35, 52),
+            alarmSoundEnabled = obj.safeBool("alarmSoundEnabled", fallback.alarmSoundEnabled),
+            chargingSummaryNotificationEnabled = obj.safeBool(
+                "chargingSummaryNotificationEnabled",
+                fallback.chargingSummaryNotificationEnabled,
+            ),
         )
     }
 

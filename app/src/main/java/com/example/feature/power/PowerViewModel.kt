@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 class PowerViewModel(application: Application) : AndroidViewModel(application) {
 
     val uiState: StateFlow<PowerTelemetryState> = PowerTelemetryEngine.state
+    val isAlarmPlaying: StateFlow<Boolean> = BatteryAlarmEngine.isPlaying
+    val isAlarmTestMode: StateFlow<Boolean> = BatteryAlarmEngine.isTestMode
 
     init {
         // Defer BatteryManager IPC, DataStore reads, and Foreground Service sync off the main thread
@@ -153,6 +155,14 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
         PowerTelemetryEngine.updateSettings { it.copy(overheatThresholdC = celsius.coerceIn(35, 52)) }
     }
 
+    fun setAlarmSoundEnabled(enabled: Boolean) {
+        PowerTelemetryEngine.updateSettings { it.copy(alarmSoundEnabled = enabled) }
+    }
+
+    fun setChargingSummaryNotificationEnabled(enabled: Boolean) {
+        PowerTelemetryEngine.updateSettings { it.copy(chargingSummaryNotificationEnabled = enabled) }
+    }
+
     fun saveSessionSnapshot() {
         PowerTelemetryEngine.saveCurrentSessionSnapshot()
     }
@@ -162,11 +172,22 @@ class PowerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissActiveAlert() {
+        BatteryAlarmEngine.stopAlarm(getApplication(), cancelNotification = true)
         PowerTelemetryEngine.setActiveAlert(null)
     }
 
     fun testAlarmSoundAndVibration() {
-        PowerMonitorService.triggerAlarmSoundAndVibration(getApplication())
+        val app = getApplication<Application>()
+        if (BatteryAlarmEngine.isPlaying.value) {
+            BatteryAlarmEngine.stopAlarm(app, cancelNotification = true)
+        } else {
+            val playSound = PowerTelemetryEngine.state.value.settings.alarmSoundEnabled
+            BatteryAlarmEngine.startTestAlert(
+                context = app,
+                playSound = playSound,
+                durationMs = BatteryAlarmEngine.DEFAULT_TEST_DURATION_MS,
+            )
+        }
     }
 
     fun buildOverlayPermissionIntent(): Intent = Intent(

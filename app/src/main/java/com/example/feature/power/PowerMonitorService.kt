@@ -43,6 +43,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.R
 import com.example.core.AKitCoroutineGuards
 import com.example.core.CrashLoopBreaker
 import com.example.data.AccentSwatch
@@ -111,6 +112,7 @@ class PowerMonitorService : Service() {
                 Intent.ACTION_POWER_DISCONNECTED -> {
                     screenOffRetriggerJob?.cancel()
                     dismissChargingAodImmediately(applicationContext)
+                    BatteryAlarmEngine.onPowerDisconnected(applicationContext)
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     // AmpereFlow-style re-trigger: whenever the user locks/turns off the screen
@@ -624,8 +626,10 @@ class PowerMonitorService : Service() {
                     highAlarmLatched = true
                     fireProtectionAlert(
                         notificationId = ALERT_HIGH_ID,
-                        title = "Charge Limit Reached (${state.levelPercent}%)",
-                        message = "Battery reached your ${settings.highChargeThreshold}% limit. Unplug to preserve cell longevity.",
+                        title = getString(R.string.power_alarm_high_title, state.levelPercent),
+                        message = getString(R.string.power_alarm_high_message, settings.highChargeThreshold),
+                        playSound = settings.alarmSoundEnabled,
+                        stopOnUnplug = true,
                     )
                 }
             } else if (state.levelPercent <= settings.highChargeThreshold - 2 || !state.isCharging) {
@@ -642,8 +646,10 @@ class PowerMonitorService : Service() {
                     lowAlarmLatched = true
                     fireProtectionAlert(
                         notificationId = ALERT_LOW_ID,
-                        title = "Low Battery Warning (${state.levelPercent}%)",
-                        message = "Charge dropped to your ${settings.lowBatteryThreshold}% threshold. Connect charger soon.",
+                        title = getString(R.string.power_alarm_low_title, state.levelPercent),
+                        message = getString(R.string.power_alarm_low_message, settings.lowBatteryThreshold),
+                        playSound = settings.alarmSoundEnabled,
+                        stopOnUnplug = false,
                     )
                 }
             } else if (state.levelPercent >= settings.lowBatteryThreshold + 3 || state.isCharging) {
@@ -662,8 +668,10 @@ class PowerMonitorService : Service() {
                     val limitStr = settings.tempUnit.format(settings.overheatThresholdC.toFloat())
                     fireProtectionAlert(
                         notificationId = ALERT_OVERHEAT_ID,
-                        title = "Thermal Guard Alert ($tempStr)",
-                        message = "Battery temperature exceeded $limitStr. Pause heavy load or fast charging.",
+                        title = getString(R.string.power_alarm_overheat_title, tempStr),
+                        message = getString(R.string.power_alarm_overheat_message, limitStr),
+                        playSound = settings.alarmSoundEnabled,
+                        stopOnUnplug = false,
                     )
                 }
             } else if (state.temperatureCelsius <= settings.overheatThresholdC - 2f) {
@@ -674,9 +682,20 @@ class PowerMonitorService : Service() {
         }
     }
 
-    private fun fireProtectionAlert(notificationId: Int, title: String, message: String) {
+    private fun fireProtectionAlert(
+        notificationId: Int,
+        title: String,
+        message: String,
+        playSound: Boolean,
+        stopOnUnplug: Boolean,
+    ) {
         PowerTelemetryEngine.setActiveAlert("$title — $message")
-        triggerAlarmSoundAndVibration(applicationContext)
+        BatteryAlarmEngine.startAlarm(
+            context = applicationContext,
+            playSound = playSound,
+            notificationId = notificationId,
+            autoStopOnUnplug = stopOnUnplug,
+        )
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val openIntent = PendingIntent.getActivity(
@@ -685,16 +704,34 @@ class PowerMonitorService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ALERTS_ID)
+        val stopIntent = PendingIntent.getBroadcast(
+            this,
+            notificationId + 50,
+            Intent(this, BatteryAlarmStopReceiver::class.java).apply {
+                action = BatteryAlarmStopReceiver.ACTION_STOP_ALARM
+                putExtra(BatteryAlarmStopReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ALARM_RING_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setContentIntent(openIntent)
+            .setDeleteIntent(stopIntent)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                getString(R.string.power_alarm_stop_action),
+                stopIntent,
+            )
             .build()
-        nm.notify(notificationId, notification)
+        runCatching { nm.notify(notificationId, notification) }
     }
 
     private fun createNotificationChannels() {
@@ -705,11 +742,14 @@ class PowerMonitorService : Service() {
         private const val TAG = "PowerMonitorService"
         private const val CHANNEL_MONITOR_ID = "akit_power_monitor_channel"
         private const val CHANNEL_ALERTS_ID = "akit_power_alerts_channel"
+        private const val CHANNEL_ALARM_RING_ID = "akit_power_alarm_ring_v2_channel"
+        private const val CHANNEL_SESSION_SUMMARY_ID = "akit_charging_summary_channel"
         private const val CHANNEL_AOD_LAUNCH_ID = "akit_aod_lockscreen_launch_channel"
         private const val ONGOING_NOTIFICATION_ID = 4101
         private const val ALERT_HIGH_ID = 4102
         private const val ALERT_LOW_ID = 4103
         private const val ALERT_OVERHEAT_ID = 4104
+        private const val SESSION_SUMMARY_NOTIFICATION_ID = 4108
         const val AOD_LAUNCH_NOTIFICATION_ID = 4109
         private const val RESTART_REQUEST_CODE = 4190
 
@@ -748,6 +788,32 @@ class PowerMonitorService : Service() {
                 )
             }
 
+            // Dedicated v2 high-importance alarm channel (DND bypass + lockscreen visibility).
+            // Audio/vibration is driven directly by BatteryAlarmEngine on USAGE_ALARM so it rings
+            // even on Silent/Vibrate without double-playing a notification ping.
+            val alarmRingChannel = NotificationChannel(
+                CHANNEL_ALARM_RING_ID,
+                context.getString(R.string.power_alarm_channel_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.power_alarm_channel_desc)
+                enableVibration(true)
+                setBypassDnd(true)
+                setSound(null, null)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+
+            val sessionSummaryChannel = NotificationChannel(
+                CHANNEL_SESSION_SUMMARY_ID,
+                context.getString(R.string.power_session_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.power_session_channel_desc)
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+
             val aodLaunchChannel = NotificationChannel(
                 CHANNEL_AOD_LAUNCH_ID,
                 "Charging AOD Lockscreen Trigger",
@@ -762,7 +828,54 @@ class PowerMonitorService : Service() {
 
             runCatching { nm.createNotificationChannel(monitorChannel) }
             runCatching { nm.createNotificationChannel(alertChannel) }
+            runCatching { nm.createNotificationChannel(alarmRingChannel) }
+            runCatching { nm.createNotificationChannel(sessionSummaryChannel) }
             runCatching { nm.createNotificationChannel(aodLaunchChannel) }
+        }
+
+        fun postChargingSessionSummaryNotification(
+            context: Context,
+            record: ChargingSessionRecord,
+            tempUnit: TempUnit,
+        ) {
+            val app = context.applicationContext
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    app,
+                    android.Manifest.permission.POST_NOTIFICATIONS,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+            ensureChannelsStatic(app)
+            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val gained = (record.endPercent - record.startPercent).coerceAtLeast(0)
+            val durationMin = ((record.endedAtMs - record.startedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
+            val durationText = formatSessionDuration(durationMin)
+            val title = app.getString(R.string.power_session_notif_title, gained, durationText)
+            val body = app.getString(
+                R.string.power_session_notif_body,
+                record.startPercent,
+                record.endPercent,
+                String.format(Locale.US, "%.1f W", record.avgWatts),
+                String.format(Locale.US, "%.1f W", record.peakWatts),
+                tempUnit.format(record.maxTempCelsius),
+            )
+            val openIntent = PendingIntent.getActivity(
+                app,
+                SESSION_SUMMARY_NOTIFICATION_ID,
+                Intent(app, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(app, CHANNEL_SESSION_SUMMARY_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(openIntent)
+                .build()
+            runCatching { nm.notify(SESSION_SUMMARY_NOTIFICATION_ID, notification) }
         }
 
         /**
@@ -1028,22 +1141,22 @@ class PowerMonitorService : Service() {
         }
 
         fun triggerAlarmSoundAndVibration(context: Context) {
-            runCatching {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val ringtone = RingtoneManager.getRingtone(context, uri)
-                ringtone?.play()
-            }
-            runCatching {
-                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                    vm?.defaultVibrator
-                } else {
-                    @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                }
-                val pattern = longArrayOf(0, 180, 110, 220)
-                vibrator?.vibrate(VibrationEffect.createWaveform(pattern, -1))
-            }
+            BatteryAlarmEngine.startTestAlert(
+                context = context,
+                playSound = PowerTelemetryEngine.state.value.settings.alarmSoundEnabled,
+                durationMs = BatteryAlarmEngine.DEFAULT_TEST_DURATION_MS,
+            )
         }
+    }
+}
+
+fun formatSessionDuration(totalMinutes: Int): String {
+    val safe = totalMinutes.coerceAtLeast(0)
+    val h = safe / 60
+    val m = safe % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "${m}m"
     }
 }

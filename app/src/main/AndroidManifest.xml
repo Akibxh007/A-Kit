@@ -316,6 +316,32 @@
             android:exported="false" />
 
         <receiver
+            android:name=".feature.power.BatteryAlarmStopReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".feature.power.ChargingAodTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_charging_aod"
+            android:label="@string/qs_tile_charging_aod_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".feature.snapclean.SnapCleanTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_snapclean"
+            android:label="@string/qs_tile_snapclean_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
             android:name=".core.BootReceiver"
             android:enabled="true"
             android:exported="true">

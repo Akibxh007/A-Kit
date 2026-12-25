@@ -26,12 +26,15 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -50,9 +53,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlassModalContainerColor
 import com.example.ui.components.mouseDragToScroll
@@ -655,6 +660,9 @@ fun ProtectionAlarmsSheet(
     onChangeLowThreshold: (Int) -> Unit,
     onToggleOverheat: (Boolean) -> Unit,
     onChangeOverheatThreshold: (Int) -> Unit,
+    onToggleAlarmSound: (Boolean) -> Unit,
+    onToggleSummaryNotification: (Boolean) -> Unit,
+    isAlarmPlaying: Boolean,
     onTestAlert: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -760,7 +768,99 @@ fun ProtectionAlarmsSheet(
                 switchTag = "alarm_overheat_switch",
             )
 
-            // Foreground Service Status & Sound Test
+            // 4. Alarm Audio Toggle (USAGE_ALARM — rings on Silent/Vibrate)
+            LiquidGlassCard(
+                shape = RoundedCornerShape(22.dp),
+                selected = settings.alarmSoundEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = if (settings.alarmSoundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.power_alarm_sound_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.power_alarm_sound_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = settings.alarmSoundEnabled,
+                        onCheckedChange = onToggleAlarmSound,
+                        modifier = Modifier.testTag("alarm_sound_toggle"),
+                    )
+                }
+            }
+
+            // 5. Charging Session Summary Notification Toggle
+            LiquidGlassCard(
+                shape = RoundedCornerShape(22.dp),
+                selected = settings.chargingSummaryNotificationEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = null,
+                            tint = if (settings.chargingSummaryNotificationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.power_session_notif_toggle_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.power_session_notif_toggle_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = settings.chargingSummaryNotificationEnabled,
+                        onCheckedChange = onToggleSummaryNotification,
+                        modifier = Modifier.testTag("charging_summary_notif_toggle"),
+                    )
+                }
+            }
+
+            // Foreground Service Status & Test / Stop Test Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -772,7 +872,7 @@ fun ProtectionAlarmsSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -788,12 +888,14 @@ fun ProtectionAlarmsSheet(
                         )
                         Text(
                             text = if (state.isGuardServiceRunning) {
-                                "Guard Service Active"
+                                stringResource(R.string.power_guard_service_active)
                             } else {
-                                "Guard Service Idle"
+                                stringResource(R.string.power_guard_service_idle)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -801,17 +903,31 @@ fun ProtectionAlarmsSheet(
                 FilledTonalButton(
                     onClick = onTestAlert,
                     shape = RoundedCornerShape(16.dp),
+                    colors = if (isAlarmPlaying) {
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    } else {
+                        ButtonDefaults.filledTonalButtonColors()
+                    },
                     modifier = Modifier
-                        .height(46.dp)
+                        .height(48.dp)
                         .testTag("test_alarm_sound_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.VolumeUp,
+                        imageVector = if (isAlarmPlaying) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Test Alert")
+                    Text(
+                        text = if (isAlarmPlaying) {
+                            stringResource(R.string.power_alarm_stop_test)
+                        } else {
+                            stringResource(R.string.power_alarm_test_alert)
+                        },
+                    )
                 }
             }
         }

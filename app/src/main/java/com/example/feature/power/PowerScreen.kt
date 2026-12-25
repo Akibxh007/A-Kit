@@ -98,6 +98,7 @@ fun PowerScreen(
     entranceVisible: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isAlarmPlaying by viewModel.isAlarmPlaying.collectAsStateWithLifecycle()
     val settings = state.settings
     val design = LocalAKitDesign.current
     val context = LocalContext.current
@@ -832,6 +833,60 @@ fun PowerScreen(
             }
         }
 
+        // 4b. Last Charging Session Summary & Live Telemetry Graph (W / °C)
+        if (isWideLayout) {
+            item(key = "power_wide_session_and_live_graph") {
+                StaggeredEntranceItem(index = 7, visible = entranceVisible) {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = contentMaxWidth)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        LastChargingSessionCard(
+                            record = state.sessionHistory.firstOrNull(),
+                            tempUnit = settings.tempUnit,
+                            summaryNotificationEnabled = settings.chargingSummaryNotificationEnabled,
+                            onToggleSummaryNotification = viewModel::setChargingSummaryNotificationEnabled,
+                            modifier = Modifier.weight(0.92f),
+                        )
+                        LiveTelemetryGraphCard(
+                            samples = state.sessionSamples,
+                            currentWatts = state.wattage,
+                            currentTempC = state.temperatureCelsius,
+                            tempUnit = settings.tempUnit,
+                            modifier = Modifier.weight(1.08f),
+                        )
+                    }
+                }
+            }
+        } else {
+            item(key = "power_last_charging_session") {
+                StaggeredEntranceItem(index = 7, visible = entranceVisible) {
+                    LastChargingSessionCard(
+                        record = state.sessionHistory.firstOrNull(),
+                        tempUnit = settings.tempUnit,
+                        summaryNotificationEnabled = settings.chargingSummaryNotificationEnabled,
+                        onToggleSummaryNotification = viewModel::setChargingSummaryNotificationEnabled,
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+            }
+
+            item(key = "power_live_telemetry_graph") {
+                StaggeredEntranceItem(index = 8, visible = entranceVisible) {
+                    LiveTelemetryGraphCard(
+                        samples = state.sessionSamples,
+                        currentWatts = state.wattage,
+                        currentTempC = state.temperatureCelsius,
+                        tempUnit = settings.tempUnit,
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+            }
+        }
+
         // 5. Unlocked Pro Charts Section
         item(key = "power_charts_header") {
             Spacer(modifier = Modifier.height(2.dp))
@@ -949,6 +1004,9 @@ fun PowerScreen(
                 onChangeLowThreshold = viewModel::setLowBatteryThreshold,
                 onToggleOverheat = viewModel::setOverheatAlarm,
                 onChangeOverheatThreshold = viewModel::setOverheatThreshold,
+                onToggleAlarmSound = viewModel::setAlarmSoundEnabled,
+                onToggleSummaryNotification = viewModel::setChargingSummaryNotificationEnabled,
+                isAlarmPlaying = isAlarmPlaying,
                 onTestAlert = viewModel::testAlarmSoundAndVibration,
                 onDismiss = { activeSheet = PowerActiveSheet.NONE },
             )
