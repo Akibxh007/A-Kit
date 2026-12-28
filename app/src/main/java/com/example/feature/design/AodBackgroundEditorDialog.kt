@@ -3,7 +3,6 @@ package com.example.feature.design
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
-import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,7 +50,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -65,10 +63,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,10 +74,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.example.R
 import com.example.data.AppPreferences
 import com.example.feature.aod.AodBatteryDetailsRow
@@ -94,10 +88,28 @@ private const val DEFAULT_DIM_VALUE = 0.45f
 private const val DEFAULT_BLUR_VALUE = 0.20f
 
 /**
- * Full-screen responsive `Scaffold`-based modal editor for Custom Charging AOD background photos.
+ * Snapshot passed from [DesignScreen] up to the root [com.example.AKitApp] overlay host so the
+ * Live AOD Background Editor renders inside the Activity's own window hierarchy rather than a
+ * separate Compose `Dialog` window (preventing HyperOS / OEM inset misalignment).
+ */
+data class AodBackgroundEditorRequest(
+    val bitmap: Bitmap,
+    val preferences: AppPreferences,
+    val powerState: PowerTelemetryState,
+    val accentColor: Color,
+    val timeText: String,
+    val dateText: String,
+    val metrics: List<ResolvedAodMetric>,
+)
+
+/**
+ * Full-screen root `Box` overlay editor for Custom Charging AOD background photos.
  *
- * - Uses `contentWindowInsets = WindowInsets(0)` and applies insets explicitly per bar/container
- *   to avoid double padding or clipping on phones, tablets, cutouts, and 3-button navigation bars.
+ * Rendered directly inside the Activity's Compose hierarchy above the main `Scaffold` and bottom
+ * navigation bar (no separate `Dialog` window) so edge-to-edge system bar insets stay accurate on
+ * HyperOS, One UI, tablets, and compact phones alike.
+ *
+ * - Uses `Scaffold(contentWindowInsets = WindowInsets(0))` with explicit per-bar insets.
  * - Top bar stays pinned with Close (`X`), title/subtitle, and a quick compact Apply pill button.
  * - Portrait mode pins Reset and Apply in `Scaffold.bottomBar` above the system navigation bar and
  *   sizes the preview via an outer `BoxWithConstraints` wrapping a vertically scrollable column.
@@ -105,25 +117,23 @@ private const val DEFAULT_BLUR_VALUE = 0.20f
  *   sliders scroll independently above pinned Reset/Apply controls on the right.
  */
 @Composable
-fun AodBackgroundEditorDialog(
-    bitmap: Bitmap,
-    preferences: AppPreferences,
-    powerState: PowerTelemetryState,
-    accentColor: Color,
-    timeText: String,
-    dateText: String,
-    metrics: List<ResolvedAodMetric>,
+fun AodBackgroundEditorOverlay(
+    request: AodBackgroundEditorRequest,
     onApply: (dim: Float, blur: Float) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    var draftDim by remember(preferences.aodCustomBgDim, preferences.aodCustomBgVersion) {
+    val preferences = request.preferences
+    val accentColor = request.accentColor
+
+    var draftDim by remember(preferences.aodCustomBgDim, preferences.aodCustomBgVersion, request.bitmap) {
         mutableFloatStateOf(preferences.aodCustomBgDim.coerceIn(0f, 0.90f))
     }
-    var draftBlur by remember(preferences.aodCustomBgBlur, preferences.aodCustomBgVersion) {
+    var draftBlur by remember(preferences.aodCustomBgBlur, preferences.aodCustomBgVersion, request.bitmap) {
         mutableFloatStateOf(preferences.aodCustomBgBlur.coerceIn(0f, 1f))
     }
     val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -143,130 +153,41 @@ fun AodBackgroundEditorDialog(
         onApply(draftDim, draftBlur)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        val view = LocalView.current
-        SideEffect {
-            runCatching {
-                val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-                window.setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                )
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
-                }
-            }
-        }
-
-        Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("aod_bg_editor_dialog"),
-            containerColor = Color(0xFF05070B),
-            contentColor = Color.White,
-            contentWindowInsets = WindowInsets(0),
-            topBar = {
-                AodEditorTopBar(
-                    accentColor = accentColor,
-                    darkTextOnAccent = darkTextOnAccent,
-                    onDismiss = onClose,
-                    onApply = onConfirmApply,
-                )
-            },
-            bottomBar = {
-                if (!isLandscape) {
-                    Surface(
-                        color = Color(0xFF0A0F18),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = Color.White.copy(alpha = 0.08f),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .windowInsetsPadding(
-                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                            ) {
-                                AodEditorActionBar(
-                                    accentColor = accentColor,
-                                    darkTextOnAccent = darkTextOnAccent,
-                                    onReset = onReset,
-                                    onApply = onConfirmApply,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-        ) { innerPadding ->
-            if (isLandscape) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .navigationBarsPadding()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {}
+            .testTag("aod_bg_editor_overlay"),
+        containerColor = Color(0xFF05070B),
+        contentColor = Color.White,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            AodEditorTopBar(
+                accentColor = accentColor,
+                darkTextOnAccent = darkTextOnAccent,
+                onDismiss = onClose,
+                onApply = onConfirmApply,
+            )
+        },
+        bottomBar = {
+            if (!isLandscape) {
+                Surface(
+                    color = Color(0xFF0A0F18),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AodLivePreviewCard(
-                        bitmap = bitmap,
-                        preferences = preferences,
-                        powerState = powerState,
-                        accentColor = accentColor,
-                        timeText = timeText,
-                        dateText = dateText,
-                        metrics = metrics,
-                        draftDim = draftDim,
-                        draftBlur = draftBlur,
-                        blurSupported = blurSupported,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            AodEditorSlidersCard(
-                                draftDim = draftDim,
-                                draftBlur = draftBlur,
-                                blurSupported = blurSupported,
-                                accentColor = accentColor,
-                                onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
-                                onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
-                            )
-                        }
-
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = Color.White.copy(alpha = 0.08f),
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 12.dp),
+                                .navigationBarsPadding()
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             AodEditorActionBar(
                                 accentColor = accentColor,
@@ -277,41 +198,49 @@ fun AodBackgroundEditorDialog(
                         }
                     }
                 }
-            } else {
-                // BoxWithConstraints stays OUTSIDE verticalScroll so maxHeight is always finite.
-                BoxWithConstraints(
+            }
+        },
+    ) { innerPadding ->
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .navigationBarsPadding()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                AodLivePreviewCard(
+                    bitmap = request.bitmap,
+                    preferences = preferences,
+                    powerState = request.powerState,
+                    accentColor = accentColor,
+                    timeText = request.timeText,
+                    dateText = request.dateText,
+                    metrics = request.metrics,
+                    draftDim = draftDim,
+                    draftBlur = draftBlur,
+                    blurSupported = blurSupported,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                        ),
-                ) {
-                    val previewHeight = (maxHeight * 0.56f).coerceIn(220.dp, 540.dp)
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
 
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        AodLivePreviewCard(
-                            bitmap = bitmap,
-                            preferences = preferences,
-                            powerState = powerState,
-                            accentColor = accentColor,
-                            timeText = timeText,
-                            dateText = dateText,
-                            metrics = metrics,
-                            draftDim = draftDim,
-                            draftBlur = draftBlur,
-                            blurSupported = blurSupported,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(previewHeight),
-                        )
-
                         AodEditorSlidersCard(
                             draftDim = draftDim,
                             draftBlur = draftBlur,
@@ -321,6 +250,64 @@ fun AodBackgroundEditorDialog(
                             onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
                         )
                     }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    ) {
+                        AodEditorActionBar(
+                            accentColor = accentColor,
+                            darkTextOnAccent = darkTextOnAccent,
+                            onReset = onReset,
+                            onApply = onConfirmApply,
+                        )
+                    }
+                }
+            }
+        } else {
+            // BoxWithConstraints stays OUTSIDE verticalScroll so maxHeight is always finite.
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    ),
+            ) {
+                val previewHeight = (maxHeight * 0.56f).coerceIn(220.dp, 540.dp)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AodLivePreviewCard(
+                        bitmap = request.bitmap,
+                        preferences = preferences,
+                        powerState = request.powerState,
+                        accentColor = accentColor,
+                        timeText = request.timeText,
+                        dateText = request.dateText,
+                        metrics = request.metrics,
+                        draftDim = draftDim,
+                        draftBlur = draftBlur,
+                        blurSupported = blurSupported,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(previewHeight),
+                    )
+
+                    AodEditorSlidersCard(
+                        draftDim = draftDim,
+                        draftBlur = draftBlur,
+                        blurSupported = blurSupported,
+                        accentColor = accentColor,
+                        onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
+                        onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
+                    )
                 }
             }
         }

@@ -145,6 +145,7 @@ fun DesignScreen(
     onToggleAutoLaunchCharging: (Boolean) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onOpenAodBgEditor: (AodBackgroundEditorRequest) -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -155,14 +156,17 @@ fun DesignScreen(
     val design = LocalAKitDesign.current
 
     var showCustomColorPicker by remember { mutableStateOf(false) }
-    var showAodBgEditor by remember { mutableStateOf(false) }
+    var pendingEditorForVersion by remember { mutableStateOf<Int?>(null) }
+    var loadedBgVersion by remember { mutableStateOf(-1) }
     var customBgBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(preferences.aodCustomBgEnabled, preferences.aodCustomBgVersion) {
-        customBgBitmap = if (preferences.aodCustomBgEnabled) {
-            AodBackgroundImageStore.loadBitmap(context, maxSidePx = 1080)
+        if (preferences.aodCustomBgEnabled) {
+            customBgBitmap = AodBackgroundImageStore.loadBitmap(context, maxSidePx = 1080)
+            loadedBgVersion = preferences.aodCustomBgVersion
         } else {
-            null
+            customBgBitmap = null
+            loadedBgVersion = -1
         }
     }
 
@@ -173,13 +177,14 @@ fun DesignScreen(
             scope.launch {
                 val saved = AodBackgroundImageStore.saveFromUri(context, uri)
                 if (saved) {
+                    val nextVersion = preferences.aodCustomBgVersion + 1
+                    pendingEditorForVersion = nextVersion
                     onUpdatePreferences {
                         it.copy(
                             aodCustomBgEnabled = true,
-                            aodCustomBgVersion = it.aodCustomBgVersion + 1,
+                            aodCustomBgVersion = nextVersion,
                         )
                     }
-                    showAodBgEditor = true
                 }
             }
         }
@@ -211,6 +216,29 @@ fun DesignScreen(
     }
     val resolvedMetrics = remember(preferences.aodSelectedMetrics, powerState) {
         resolveAodMetrics(preferences.aodSelectedMetrics, powerState)
+    }
+
+    val openEditorForBitmap: (Bitmap) -> Unit = { bmp ->
+        onOpenAodBgEditor(
+            AodBackgroundEditorRequest(
+                bitmap = bmp,
+                preferences = preferences,
+                powerState = powerState,
+                accentColor = previewAccent,
+                timeText = previewTimeText,
+                dateText = previewDateText,
+                metrics = resolvedMetrics,
+            ),
+        )
+    }
+
+    LaunchedEffect(pendingEditorForVersion, loadedBgVersion, customBgBitmap) {
+        val target = pendingEditorForVersion
+        val loaded = customBgBitmap
+        if (target != null && loadedBgVersion == target && loaded != null) {
+            pendingEditorForVersion = null
+            openEditorForBitmap(loaded)
+        }
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -652,7 +680,7 @@ fun DesignScreen(
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    showAodBgEditor = true
+                                    openEditorForBitmap(activeBitmap)
                                 }
                                 .padding(10.dp)
                                 .testTag("design_aod_bg_summary_row"),
@@ -717,7 +745,7 @@ fun DesignScreen(
                             OutlinedButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    showAodBgEditor = true
+                                    openEditorForBitmap(activeBitmap)
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -1240,29 +1268,6 @@ fun DesignScreen(
             )
         }
         }
-    }
-
-    if (showAodBgEditor && customBgBitmap != null) {
-        AodBackgroundEditorDialog(
-            bitmap = customBgBitmap!!,
-            preferences = preferences,
-            powerState = powerState,
-            accentColor = previewAccent,
-            timeText = previewTimeText,
-            dateText = previewDateText,
-            metrics = resolvedMetrics,
-            onApply = { dim, blur ->
-                showAodBgEditor = false
-                onUpdatePreferences {
-                    it.copy(
-                        aodCustomBgEnabled = true,
-                        aodCustomBgDim = dim.coerceIn(0f, 0.90f),
-                        aodCustomBgBlur = blur.coerceIn(0f, 1f),
-                    )
-                }
-            },
-            onDismiss = { showAodBgEditor = false },
-        )
     }
 }
 

@@ -12,7 +12,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,6 +64,8 @@ import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferencesRepository
+import com.example.feature.design.AodBackgroundEditorOverlay
+import com.example.feature.design.AodBackgroundEditorRequest
 import com.example.feature.design.DesignScreen
 import com.example.feature.deskclock.DeskClockOverlayType
 import com.example.feature.deskclock.DeskClockScreen
@@ -400,6 +404,8 @@ fun AKitApp(
     var onboardingCheckDone by rememberSaveable { mutableStateOf(false) }
     val appScope = rememberCoroutineScope()
     var deskClockOverlay by remember { mutableStateOf(DeskClockOverlayType.NONE) }
+    var aodBgEditorRequest by remember { mutableStateOf<AodBackgroundEditorRequest?>(null) }
+    var lastAodBgEditorRequest by remember { mutableStateOf<AodBackgroundEditorRequest?>(null) }
     var hideBottomNavForP2p by remember { mutableStateOf(false) }
     var showSplashOverlay by rememberSaveable {
         mutableStateOf(
@@ -518,6 +524,21 @@ fun AKitApp(
         currentDestination = AKitDestination.POWER
     }
 
+    // Dismiss root Live AOD Background Editor overlay on system Back before tab navigation
+    BackHandler(enabled = aodBgEditorRequest != null) {
+        aodBgEditorRequest = null
+    }
+
+    // Release retained Bitmap reference after exit animation completes
+    LaunchedEffect(aodBgEditorRequest) {
+        if (aodBgEditorRequest == null && lastAodBgEditorRequest != null) {
+            delay(260L)
+            if (aodBgEditorRequest == null) {
+                lastAodBgEditorRequest = null
+            }
+        }
+    }
+
     AKitTheme(
         themeMode = preferences.themeMode,
         dynamicColor = preferences.dynamicColor,
@@ -604,6 +625,10 @@ fun AKitApp(
                                 onUpdatePreferences = appViewModel::updatePreferences,
                                 onToggleAutoLaunchCharging = appViewModel::setAutoLaunchAodOnPlugIn,
                                 contentPadding = listContentPadding,
+                                onOpenAodBgEditor = { request ->
+                                    lastAodBgEditorRequest = request
+                                    aodBgEditorRequest = request
+                                },
                             )
                             AKitDestination.SNAPCLEAN -> SnapCleanScreen(
                                 viewModel = snapCleanViewModel,
@@ -728,6 +753,31 @@ fun AKitApp(
                     },
                     onDismiss = { deskClockOverlay = DeskClockOverlayType.NONE },
                 )
+            }
+
+            // Root-level fullscreen Live AOD Background Editor overlay (no separate Dialog window)
+            AnimatedVisibility(
+                visible = aodBgEditorRequest != null,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 12 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 12 },
+            ) {
+                val activeRequest = aodBgEditorRequest ?: lastAodBgEditorRequest
+                if (activeRequest != null) {
+                    AodBackgroundEditorOverlay(
+                        request = activeRequest,
+                        onApply = { dim, blur ->
+                            appViewModel.updatePreferences {
+                                it.copy(
+                                    aodCustomBgEnabled = true,
+                                    aodCustomBgDim = dim.coerceIn(0f, 0.90f),
+                                    aodCustomBgBlur = blur.coerceIn(0f, 1f),
+                                )
+                            }
+                            aodBgEditorRequest = null
+                        },
+                        onDismiss = { aodBgEditorRequest = null },
+                    )
+                }
             }
 
             // Branded AMOLED spring splash overlay (650ms total -> smooth cross-fade to dashboard)
