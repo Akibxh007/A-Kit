@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">Background Dim</string>
     <string name="design_custom_bg_blur">Soft Blur</string>
     <string name="design_custom_bg_blur_fallback">Hardware blur requires Android 12+. Dimming remains active.</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">Live AOD Background Editor</string>
+    <string name="design_bg_editor_subtitle">Adjust dim and blur with instant full-screen preview</string>
+    <string name="design_bg_editor_reset">Reset</string>
+    <string name="design_bg_editor_apply">Apply</string>
+    <string name="design_bg_editor_adjust">Adjust</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">Custom Photo Active</string>
+    <string name="design_bg_editor_summary_values">Dim %1$d%% • Blur %2$s</string>
 </resources>

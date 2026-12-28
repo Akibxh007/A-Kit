@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.blur
@@ -154,6 +155,7 @@ fun DesignScreen(
     val design = LocalAKitDesign.current
 
     var showCustomColorPicker by remember { mutableStateOf(false) }
+    var showAodBgEditor by remember { mutableStateOf(false) }
     var customBgBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(preferences.aodCustomBgEnabled, preferences.aodCustomBgVersion) {
@@ -177,6 +179,7 @@ fun DesignScreen(
                             aodCustomBgVersion = it.aodCustomBgVersion + 1,
                         )
                     }
+                    showAodBgEditor = true
                 }
             }
         }
@@ -641,67 +644,98 @@ fun DesignScreen(
                     }
 
                     if (preferences.aodCustomBgEnabled && customBgBitmap != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                        val activeBitmap = customBgBitmap!!
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showAodBgEditor = true
+                                }
+                                .padding(10.dp)
+                                .testTag("design_aod_bg_summary_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.Black),
                             ) {
-                                Text(
-                                    text = stringResource(com.example.R.string.design_custom_bg_dim),
-                                    style = MaterialTheme.typography.labelMedium,
+                                Image(
+                                    bitmap = activeBitmap.asImageBitmap(),
+                                    contentDescription = stringResource(com.example.R.string.design_custom_bg_title),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && preferences.aodCustomBgBlur > 0.01f) {
+                                                Modifier.blur((preferences.aodCustomBgBlur * 14f).dp)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 )
-                                Text(
-                                    text = "${(preferences.aodCustomBgDim * 100f).roundToInt()}%",
-                                    style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
-                                    color = previewAccent,
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = preferences.aodCustomBgDim.coerceIn(0f, 0.90f))),
                                 )
                             }
-                            Slider(
-                                value = preferences.aodCustomBgDim,
-                                onValueChange = { dim ->
-                                    onUpdatePreferences { it.copy(aodCustomBgDim = dim.coerceIn(0f, 0.90f)) }
-                                },
-                                valueRange = 0f..0.90f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = previewAccent,
-                                    activeTrackColor = previewAccent,
-                                ),
-                                modifier = Modifier.testTag("design_aod_bg_dim_slider"),
-                            )
-                        }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = stringResource(com.example.R.string.design_custom_bg_blur),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = stringResource(com.example.R.string.design_bg_editor_summary_title),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
+                                val blurReadout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    "${(preferences.aodCustomBgBlur * 100f).roundToInt()}%"
+                                } else {
+                                    stringResource(com.example.R.string.design_bg_editor_blur_na)
+                                }
                                 Text(
-                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        "${(preferences.aodCustomBgBlur * 100f).roundToInt()}%"
-                                    } else {
-                                        stringResource(com.example.R.string.design_custom_bg_blur_fallback)
-                                    },
-                                    style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                    text = stringResource(
+                                        com.example.R.string.design_bg_editor_summary_values,
+                                        (preferences.aodCustomBgDim * 100f).roundToInt(),
+                                        blurReadout,
+                                    ),
+                                    style = MonoLabelStyle.copy(fontSize = 11.sp),
                                     color = previewAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Slider(
-                                value = preferences.aodCustomBgBlur,
-                                onValueChange = { blur ->
-                                    onUpdatePreferences { it.copy(aodCustomBgBlur = blur.coerceIn(0f, 1f)) }
+
+                            OutlinedButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showAodBgEditor = true
                                 },
-                                valueRange = 0f..1f,
-                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = previewAccent,
-                                    activeTrackColor = previewAccent,
-                                ),
-                                modifier = Modifier.testTag("design_aod_bg_blur_slider"),
-                            )
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("design_edit_aod_bg_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(com.example.R.string.design_bg_editor_adjust),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -1206,6 +1240,29 @@ fun DesignScreen(
             )
         }
         }
+    }
+
+    if (showAodBgEditor && customBgBitmap != null) {
+        AodBackgroundEditorDialog(
+            bitmap = customBgBitmap!!,
+            preferences = preferences,
+            powerState = powerState,
+            accentColor = previewAccent,
+            timeText = previewTimeText,
+            dateText = previewDateText,
+            metrics = resolvedMetrics,
+            onApply = { dim, blur ->
+                showAodBgEditor = false
+                onUpdatePreferences {
+                    it.copy(
+                        aodCustomBgEnabled = true,
+                        aodCustomBgDim = dim.coerceIn(0f, 0.90f),
+                        aodCustomBgBlur = blur.coerceIn(0f, 1f),
+                    )
+                }
+            },
+            onDismiss = { showAodBgEditor = false },
+        )
     }
 }
 

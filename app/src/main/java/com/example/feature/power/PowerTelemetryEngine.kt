@@ -434,53 +434,18 @@ object PowerTelemetryEngine {
     }
 
     private fun processReadingInternal(intent: Intent, recordSample: Boolean) {
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-        val percent = if (level >= 0) ((level * 100) / scale).coerceIn(0, 100) else 0
-
-        val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
-        val tempC = (tempTenths / 10f).safeFinite(25f).coerceIn(-40f, 120f)
-
-        val rawVoltageExtra = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
-        val normalizedVoltageMv = when {
-            rawVoltageExtra in 1..20 -> rawVoltageExtra * 1000
-            rawVoltageExtra > 100_000 -> rawVoltageExtra / 1000 // microvolts on rare kernels
-            else -> rawVoltageExtra
-        }
-
-        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-        val health = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
-        val tech = intent.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)
-            ?.takeIf { it.isNotBlank() } ?: "Li-ion"
-
-        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL ||
-            plugged != 0
-
-        val statusLabel = when (status) {
-            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-            BatteryManager.BATTERY_STATUS_FULL -> "Full"
-            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Idle"
-            else -> "Standby"
-        }
-
-        val pluggedLabel = when (plugged) {
-            BatteryManager.BATTERY_PLUGGED_AC -> "AC Fast"
-            BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-            else -> "Battery"
-        }
-
-        val healthLabel = when (health) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Degraded"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Volt"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> "Normal"
-        }
+        val parsed = BatteryHardwareParser.parseBatteryIntent(intent)
+        val percent = parsed.percent
+        val tempC = parsed.temperatureCelsius
+        val normalizedVoltageMv = parsed.voltageMv
+        val status = parsed.statusCode
+        val plugged = parsed.pluggedCode
+        val health = parsed.healthCode
+        val tech = parsed.technology
+        val isCharging = parsed.isCharging
+        val statusLabel = parsed.statusLabel
+        val pluggedLabel = parsed.pluggedLabel
+        val healthLabel = parsed.healthLabel
 
         // Read hardware current with floating-point precision (normalize µA vs mA across OEMs)
         val bm = batteryManager
@@ -490,10 +455,7 @@ object PowerTelemetryEngine {
             ?.takeIf { it != Int.MIN_VALUE && it != 0 }
         val rawCurrent = rawCurrentNow ?: rawCurrentAvg ?: 0
 
-        val absMaFloat = when {
-            abs(rawCurrent) >= 10_000 -> abs(rawCurrent) / 1000f
-            else -> abs(rawCurrent).toFloat()
-        }
+        val absMaFloat = BatteryHardwareParser.normalizeCurrentAbsMa(rawCurrent)
 
         val currentSettings = _state.value.settings
         val designMah = currentSettings.designCapacityMah.coerceAtLeast(1000)
@@ -502,30 +464,23 @@ object PowerTelemetryEngine {
         val chargeCounterUah = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
             ?.takeIf { it != Int.MIN_VALUE && it > 0 }
 
-        val rawCounterFullHintMah = if (chargeCounterUah != null && percent >= 5) {
-            val currentChargeMah = if (chargeCounterUah >= 50_000) {
-                chargeCounterUah / 1000.0
-            } else {
-                chargeCounterUah.toDouble()
-            }
-            (currentChargeMah / (percent / 100.0)).roundToInt().takeIf { it in 800..16000 }
-        } else {
-            null
-        }
+        val rawCounterFullHintMah = BatteryHardwareParser.computeChargeCounterFullHintMah(
+            chargeCounterUah,
+            percent,
+        )
 
         // 1S vs 2S Dual-Cell calibration:
         // Never auto-multiply wattage on standard 1S single-cell phones (e.g. 6W–18W chargers).
         // Apply the 2x charge-pump / dual-cell multiplier ONLY when the user explicitly turns ON Dual-Cell (2S) mode.
         val kernelReportsSingleCellVoltage = normalizedVoltageMv in 3000..5400
-        val rawSingleCellWatts = (normalizedVoltageMv / 1000f) * (absMaFloat / 1000f)
-        val halfCapacitySignature = rawCounterFullHintMah != null &&
-            rawCounterFullHintMah < (designMah * 0.62f).roundToInt()
-        val fastChargePumpSignature = isCharging &&
-            plugged == BatteryManager.BATTERY_PLUGGED_AC &&
-            rawSingleCellWatts > 22f
-
-        val autoDualCellDetected = kernelReportsSingleCellVoltage &&
-            (halfCapacitySignature || fastChargePumpSignature)
+        val autoDualCellDetected = BatteryHardwareParser.detectDualCellSignature(
+            normalizedVoltageMv,
+            absMaFloat,
+            isCharging,
+            plugged,
+            designMah,
+            rawCounterFullHintMah,
+        )
 
         val effectiveDualCell = currentSettings.dualCellMode && kernelReportsSingleCellVoltage
 
@@ -538,9 +493,7 @@ object PowerTelemetryEngine {
         val signedMa = if (isCharging) calibratedAbsMaInt else -calibratedAbsMaInt
 
         // Accurate real-time wattage: Single-Cell Voltage (V) * Calibrated Current (A)
-        val watts = ((effectiveVoltageMv / 1000f) * (calibratedAbsMaFloat / 1000f))
-            .safeFinite(0f)
-            .coerceIn(0f, 300f)
+        val watts = BatteryHardwareParser.computeWattage(effectiveVoltageMv, calibratedAbsMaFloat)
 
         val now = System.currentTimeMillis()
 

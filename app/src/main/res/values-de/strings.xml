@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">Hintergrund dimmen</string>
     <string name="design_custom_bg_blur">Sanfte Unschärfe</string>
     <string name="design_custom_bg_blur_fallback">Hardware-Unschärfe erfordert Android 12+. Dimmen bleibt aktiv.</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">Live-AOD-Hintergrundeditor</string>
+    <string name="design_bg_editor_subtitle">Dimmen und Unschärfe mit direkter Vollbildvorschau anpassen</string>
+    <string name="design_bg_editor_reset">Zurücksetzen</string>
+    <string name="design_bg_editor_apply">Anwenden</string>
+    <string name="design_bg_editor_adjust">Anpassen</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">Eigenes Foto aktiv</string>
+    <string name="design_bg_editor_summary_values">Dimmung %1$d%% • Unschärfe %2$s</string>
 </resources>

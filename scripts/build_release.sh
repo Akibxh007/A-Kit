@@ -7,6 +7,9 @@ cd "$ROOT_DIR"
 echo "==> Checking Android string translations (strict)..."
 python3 scripts/check_translations.py --strict "$@"
 
+echo "==> Printing source language distribution..."
+python3 scripts/apk_size_audit.py --lang-stats
+
 echo "==> Building optimized signed release APK..."
 ./gradlew assembleRelease
 

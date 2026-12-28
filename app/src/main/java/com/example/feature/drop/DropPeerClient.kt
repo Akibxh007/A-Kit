@@ -5,10 +5,11 @@ import android.net.Network
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import com.example.feature.drop.http.DropPeerHttpClient
+import com.example.feature.drop.http.MimeTypeResolver
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.net.HttpURLConnection
-import java.net.Proxy
 import java.net.URL
 import java.net.URLEncoder
 
@@ -20,29 +21,17 @@ data class PeerStatePayload(
 /**
  * 100% offline LAN HTTP client allowing an A-Kit device to connect natively to another
  * A-Kit Drop server via QR scan, offline hotspot auto-connect, or `akit://drop` deep link.
- *
- * Uses direct 64KB disk-to-socket streaming, `setFixedLengthStreamingMode(fileSize)` /
- * `setChunkedStreamingMode(65536)`, `Proxy.NO_PROXY` over the bound `WifiNetworkSpecifier`
- * [Network], `connectTimeout = 15000`, and `readTimeout = 0` (infinite during active stream) so
- * 300MB–2GB+ transfers run at full Wi-Fi speed without OOM or socket timeouts.
+ * Delegates low-level connection, proxy bypass, and UTF-8 transport to [DropPeerHttpClient].
  */
 object DropPeerClient {
 
-    private const val STREAM_BUFFER_SIZE = 65_536
-    private const val PING_TIMEOUT_MS = 2_500
-    private const val TRANSFER_CONNECT_TIMEOUT_MS = 15_000
-    private const val STATE_READ_TIMEOUT_MS = 12_000
+    private const val STREAM_BUFFER_SIZE = DropPeerHttpClient.STREAM_BUFFER_SIZE
+    private const val PING_TIMEOUT_MS = DropPeerHttpClient.PING_TIMEOUT_MS
+    private const val TRANSFER_CONNECT_TIMEOUT_MS = DropPeerHttpClient.TRANSFER_CONNECT_TIMEOUT_MS
+    private const val STATE_READ_TIMEOUT_MS = DropPeerHttpClient.STATE_READ_TIMEOUT_MS
 
-    private fun openConnection(url: URL, boundNetwork: Network?): HttpURLConnection {
-        val raw = if (boundNetwork != null) {
-            boundNetwork.openConnection(url, Proxy.NO_PROXY)
-        } else {
-            url.openConnection(Proxy.NO_PROXY)
-        }
-        return (raw as HttpURLConnection).apply {
-            setRequestProperty("Connection", "close")
-        }
-    }
+    private fun openConnection(url: URL, boundNetwork: Network?): HttpURLConnection =
+        DropPeerHttpClient.openDirectConnection(url, boundNetwork)
 
     /**
      * Verifies live reachability against the sender's `GET /api/ping` endpoint over the
@@ -52,88 +41,71 @@ object DropPeerClient {
         baseUrl: String,
         boundNetwork: Network? = null,
     ): Result<String> = runCatching {
-        val cleanBase = baseUrl.trimEnd('/')
-        val conn = openConnection(URL("$cleanBase/api/ping"), boundNetwork).apply {
-            requestMethod = "GET"
-            connectTimeout = PING_TIMEOUT_MS
-            readTimeout = PING_TIMEOUT_MS
-            useCaches = false
+        val cleanBase = DropPeerHttpClient.trimTrailingSlash(baseUrl)
+        val body = DropPeerHttpClient.getUtf8(
+            "$cleanBase/api/ping",
+            boundNetwork,
+            PING_TIMEOUT_MS,
+            PING_TIMEOUT_MS,
+        )
+        val json = JSONObject(body)
+        if (json.optString("status") != "ok") {
+            error("Unexpected ping status")
         }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                error("Ping failed with HTTP $code")
-            }
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(body)
-            if (json.optString("status") != "ok") {
-                error("Unexpected ping status")
-            }
-            json.optString("device").ifBlank { "A-Kit Peer" }
-        } finally {
-            conn.disconnect()
-        }
+        json.optString("device").ifBlank { "A-Kit Peer" }
     }
 
     fun fetchState(
         baseUrl: String,
         boundNetwork: Network? = null,
     ): Result<PeerStatePayload> = runCatching {
-        val cleanBase = baseUrl.trimEnd('/')
-        val conn = openConnection(URL("$cleanBase/api/state"), boundNetwork).apply {
-            requestMethod = "GET"
-            connectTimeout = TRANSFER_CONNECT_TIMEOUT_MS
-            readTimeout = STATE_READ_TIMEOUT_MS
-            useCaches = false
-        }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                error("Peer responded with HTTP $code")
-            }
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(body)
+        val cleanBase = DropPeerHttpClient.trimTrailingSlash(baseUrl)
+        val body = DropPeerHttpClient.getUtf8(
+            "$cleanBase/api/state",
+            boundNetwork,
+            TRANSFER_CONNECT_TIMEOUT_MS,
+            STATE_READ_TIMEOUT_MS,
+        )
+        val json = JSONObject(body)
 
-            val snippetsJson = json.optJSONArray("snippets")
-            val snippets = buildList {
-                if (snippetsJson != null) {
-                    for (i in 0 until snippetsJson.length()) {
-                        val obj = snippetsJson.optJSONObject(i) ?: continue
-                        add(
-                            DropSnippet(
-                                id = obj.optString("id", "peer_snip_$i"),
-                                text = obj.optString("text", ""),
-                                senderLabel = obj.optString("sender", "Peer Host"),
-                                direction = DropDirection.FROM_BROWSER,
-                                timestampMs = System.currentTimeMillis() - i * 1_000L,
-                            ),
-                        )
-                    }
+        val snippetsJson = json.optJSONArray("snippets")
+        val snippets = buildList {
+            if (snippetsJson != null) {
+                for (i in 0 until snippetsJson.length()) {
+                    val obj = snippetsJson.optJSONObject(i) ?: continue
+                    add(
+                        DropSnippet(
+                            id = obj.optString("id", "peer_snip_$i"),
+                            text = obj.optString("text", ""),
+                            senderLabel = obj.optString("sender", "Peer Host"),
+                            direction = DropDirection.FROM_BROWSER,
+                            timestampMs = System.currentTimeMillis() - i * 1_000L,
+                        ),
+                    )
                 }
             }
+        }
 
-            val filesJson = json.optJSONArray("files")
-            val files = buildList {
-                if (filesJson != null) {
-                    for (i in 0 until filesJson.length()) {
-                        val obj = filesJson.optJSONObject(i) ?: continue
-                        add(
-                            PeerFileItem(
-                                id = obj.optString("id", "peer_file_$i"),
-                                fileName = obj.optString("fileName", "File"),
-                                mimeType = obj.optString("mimeType", "application/octet-stream"),
-                                sizeLabel = obj.optString("sizeLabel", "—"),
-                                sourceLabel = obj.optString("sourceLabel", "Peer Host"),
-                                isImage = obj.optBoolean("isImage", false),
-                            ),
-                        )
-                    }
+        val filesJson = json.optJSONArray("files")
+        val files = buildList {
+            if (filesJson != null) {
+                for (i in 0 until filesJson.length()) {
+                    val obj = filesJson.optJSONObject(i) ?: continue
+                    val fName = obj.optString("fileName", "File")
+                    add(
+                        PeerFileItem(
+                            id = obj.optString("id", "peer_file_$i"),
+                            fileName = fName,
+                            mimeType = MimeTypeResolver.resolve(fName, obj.optString("mimeType", "")),
+                            sizeLabel = obj.optString("sizeLabel", "—"),
+                            sourceLabel = obj.optString("sourceLabel", "Peer Host"),
+                            isImage = obj.optBoolean("isImage", false),
+                        ),
+                    )
                 }
             }
-            PeerStatePayload(snippets = snippets, files = files)
-        } finally {
-            conn.disconnect()
         }
+        PeerStatePayload(snippets = snippets, files = files)
     }
 
     fun sendSnippet(
@@ -141,25 +113,17 @@ object DropPeerClient {
         text: String,
         boundNetwork: Network? = null,
     ): Result<Unit> = runCatching {
-        val cleanBase = baseUrl.trimEnd('/')
-        val payload = text.trim().toByteArray(Charsets.UTF_8)
-        val conn = openConnection(URL("$cleanBase/api/snippets"), boundNetwork).apply {
-            requestMethod = "POST"
-            connectTimeout = TRANSFER_CONNECT_TIMEOUT_MS
-            readTimeout = STATE_READ_TIMEOUT_MS
-            doOutput = true
-            useCaches = false
-            setFixedLengthStreamingMode(payload.size.toLong())
-            setRequestProperty("Content-Type", "text/plain; charset=utf-8")
-        }
-        try {
-            conn.outputStream.use { it.write(payload) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                error("Failed to send snippet (HTTP $code)")
-            }
-        } finally {
-            conn.disconnect()
+        val cleanBase = DropPeerHttpClient.trimTrailingSlash(baseUrl)
+        val code = DropPeerHttpClient.postUtf8(
+            "$cleanBase/api/snippets",
+            text.trim(),
+            "text/plain; charset=utf-8",
+            boundNetwork,
+            TRANSFER_CONNECT_TIMEOUT_MS,
+            STATE_READ_TIMEOUT_MS,
+        )
+        if (code !in 200..299) {
+            error("Failed to send snippet (HTTP $code)")
         }
     }
 

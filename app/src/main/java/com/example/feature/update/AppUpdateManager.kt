@@ -786,18 +786,8 @@ object AppUpdateManager {
         return raw.trim().removePrefix("v").removePrefix("V").substringBefore("-")
     }
 
-    fun isRemoteVersionNewer(remoteVersion: String, localVersion: String): Boolean {
-        val remoteParts = normalizeVersion(remoteVersion).split(".").map { it.toIntOrNull() ?: 0 }
-        val localParts = normalizeVersion(localVersion).split(".").map { it.toIntOrNull() ?: 0 }
-        val maxLen = maxOf(remoteParts.size, localParts.size)
-        for (i in 0 until maxLen) {
-            val r = remoteParts.getOrElse(i) { 0 }
-            val l = localParts.getOrElse(i) { 0 }
-            if (r > l) return true
-            if (r < l) return false
-        }
-        return false
-    }
+    fun isRemoteVersionNewer(remoteVersion: String, localVersion: String): Boolean =
+        SemanticVersionComparator.isRemoteNewer(remoteVersion, localVersion)
 
     fun formatBytes(bytes: Long): String {
         if (bytes <= 0L) return "APK"

@@ -503,38 +503,8 @@ object DropHubCoordinator {
         }.getOrDefault(-1L)
     }
 
-    fun resolveProperMimeType(fileName: String, rawMime: String?): String {
-        val trimmed = rawMime?.trim().orEmpty()
-        if (trimmed.isNotBlank() && !trimmed.equals("application/octet-stream", ignoreCase = true)) {
-            return trimmed
-        }
-        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.US)
-        return when (ext) {
-            "apk" -> "application/vnd.android.package-archive"
-            "pdf" -> "application/pdf"
-            "jpg", "jpeg" -> "image/jpeg"
-            "png" -> "image/png"
-            "webp" -> "image/webp"
-            "gif" -> "image/gif"
-            "mp4", "m4v" -> "video/mp4"
-            "mkv" -> "video/x-matroska"
-            "mov" -> "video/quicktime"
-            "mp3" -> "audio/mpeg"
-            "wav" -> "audio/wav"
-            "m4a" -> "audio/mp4"
-            "zip" -> "application/zip"
-            "txt", "log", "md" -> "text/plain"
-            "json" -> "application/json"
-            else -> {
-                if (ext.isNotBlank()) {
-                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                        ?: "application/octet-stream"
-                } else {
-                    "application/octet-stream"
-                }
-            }
-        }
-    }
+    fun resolveProperMimeType(fileName: String, rawMime: String?): String =
+        com.example.feature.drop.http.MimeTypeResolver.resolve(fileName, rawMime)
 
     fun serializePortalStateJson(): String {
         val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())

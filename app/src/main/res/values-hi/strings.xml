@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">बैकग्राउंड डिम</string>
     <string name="design_custom_bg_blur">हल्का ब्लर</string>
     <string name="design_custom_bg_blur_fallback">हार्डवेयर ब्लर के लिए Android 12+ आवश्यक है। डिम सक्रिय रहेगा।</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">लाइव AOD बैकग्राउंड एडिटर</string>
+    <string name="design_bg_editor_subtitle">तुरंत फ़ुल-स्क्रीन प्रीव्यू के साथ डिम और ब्लर समायोजित करें</string>
+    <string name="design_bg_editor_reset">रीसेट</string>
+    <string name="design_bg_editor_apply">लागू करें</string>
+    <string name="design_bg_editor_adjust">समायोजित</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">कस्टम फ़ोटो सक्रिय</string>
+    <string name="design_bg_editor_summary_values">डिम %1$d%% • ब्लर %2$s</string>
 </resources>

@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">Redupkan Latar</string>
     <string name="design_custom_bg_blur">Blur Lembut</string>
     <string name="design_custom_bg_blur_fallback">Blur perangkat keras memerlukan Android 12+. Peredupan tetap aktif.</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">Editor Latar AOD Langsung</string>
+    <string name="design_bg_editor_subtitle">Atur redup dan blur dengan pratinjau layar penuh instan</string>
+    <string name="design_bg_editor_reset">Atur Ulang</string>
+    <string name="design_bg_editor_apply">Terapkan</string>
+    <string name="design_bg_editor_adjust">Sesuaikan</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">Foto Kustom Aktif</string>
+    <string name="design_bg_editor_summary_values">Redup %1$d%% • Blur %2$s</string>
 </resources>

@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">Atenuación del fondo</string>
     <string name="design_custom_bg_blur">Desenfoque suave</string>
     <string name="design_custom_bg_blur_fallback">El desenfoque por hardware requiere Android 12+. La atenuación sigue activa.</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">Editor en vivo de fondo AOD</string>
+    <string name="design_bg_editor_subtitle">Ajusta atenuación y desenfoque con vista previa instantánea</string>
+    <string name="design_bg_editor_reset">Restablecer</string>
+    <string name="design_bg_editor_apply">Aplicar</string>
+    <string name="design_bg_editor_adjust">Ajustar</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">Foto personalizada activa</string>
+    <string name="design_bg_editor_summary_values">Atenuación %1$d%% • Desenfoque %2$s</string>
 </resources>

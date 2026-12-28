@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">背景压暗</string>
     <string name="design_custom_bg_blur">柔和模糊</string>
     <string name="design_custom_bg_blur_fallback">硬件模糊需要 Android 12+，背景压暗仍可生效。</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">实时 AOD 背景编辑器</string>
+    <string name="design_bg_editor_subtitle">实时全屏预览，轻松调节压暗与模糊</string>
+    <string name="design_bg_editor_reset">重置</string>
+    <string name="design_bg_editor_apply">应用</string>
+    <string name="design_bg_editor_adjust">调节</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">已启用自定义照片</string>
+    <string name="design_bg_editor_summary_values">压暗 %1$d%% • 模糊 %2$s</string>
 </resources>

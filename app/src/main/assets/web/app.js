@@ -13,6 +13,9 @@
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('fileInput');
   const uploadQueueEl = document.getElementById('uploadQueue');
+  const queueHeader = document.getElementById('queueHeader');
+  const queueSummaryText = document.getElementById('queueSummaryText');
+  const clearDoneBtn = document.getElementById('clearDoneBtn');
   const uploadPolicyChip = document.getElementById('uploadPolicyChip');
   const memberUploadBlocked = document.getElementById('memberUploadBlocked');
 
@@ -390,9 +393,32 @@
     });
   }
 
+  function refreshQueueSummary() {
+    if (!queueHeader || !queueSummaryText) return;
+    const total = uploadQueueEl.children.length;
+    const completed = uploadQueueEl.querySelectorAll('.queue-item[data-state="done"]').length;
+    queueHeader.classList.toggle('hidden', total === 0);
+    if (clearDoneBtn) clearDoneBtn.classList.toggle('hidden', completed === 0);
+    if (total === 0) return;
+    const active = uploadQueueEl.querySelectorAll('.queue-item[data-state="active"]').length;
+    if (active > 0) {
+      queueSummaryText.textContent = active + ' uploading • ' + completed + '/' + total + ' done';
+    } else {
+      queueSummaryText.textContent = completed + '/' + total + ' completed';
+    }
+  }
+
+  if (clearDoneBtn) {
+    clearDoneBtn.addEventListener('click', () => {
+      uploadQueueEl.querySelectorAll('.queue-item[data-state="done"]').forEach((el) => el.remove());
+      refreshQueueSummary();
+    });
+  }
+
   function createQueueItem(file) {
     const wrap = document.createElement('div');
     wrap.className = 'queue-item';
+    wrap.dataset.state = 'active';
 
     const row = document.createElement('div');
     row.className = 'queue-row';
@@ -443,6 +469,7 @@
     wrap.appendChild(row);
     wrap.appendChild(track);
     uploadQueueEl.prepend(wrap);
+    refreshQueueSummary();
 
     return { wrap, metaEl, fill, actionBtn };
   }
@@ -476,22 +503,33 @@
     };
 
     const handleFailure = (label) => {
+      ui.wrap.dataset.state = 'error';
       ui.fill.className = 'progress-fill error';
       ui.metaEl.textContent = label;
       ui.actionBtn.className = 'btn btn-secondary btn-sm';
       ui.actionBtn.textContent = 'Retry';
-      ui.actionBtn.onclick = () => uploadSingleFile(file, ui);
+      ui.actionBtn.onclick = () => {
+        ui.wrap.dataset.state = 'active';
+        refreshQueueSummary();
+        uploadSingleFile(file, ui);
+      };
+      refreshQueueSummary();
     };
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
+        ui.wrap.dataset.state = 'done';
         ui.fill.className = 'progress-fill done';
         ui.fill.style.width = '100%';
         const elapsedSec = Math.max(0.05, (performance.now() - startTs) / 1000);
         ui.metaEl.textContent = 'Completed • ' + formatSpeed(file.size / elapsedSec);
         ui.actionBtn.className = 'btn btn-ghost btn-sm';
         ui.actionBtn.textContent = 'Done';
-        ui.actionBtn.onclick = () => ui.wrap.remove();
+        ui.actionBtn.onclick = () => {
+          ui.wrap.remove();
+          refreshQueueSummary();
+        };
+        refreshQueueSummary();
         showToast('Uploaded ' + file.name);
         fetchState();
       } else {

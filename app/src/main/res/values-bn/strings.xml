@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">ব্যাকগ্রাউন্ড ডিম</string>
     <string name="design_custom_bg_blur">হালকা ব্লার</string>
     <string name="design_custom_bg_blur_fallback">হার্ডওয়্যার ব্লারের জন্য Android 12+ প্রয়োজন। ডিম সক্রিয় থাকবে।</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">লাইভ AOD ব্যাকগ্রাউন্ড এডিটর</string>
+    <string name="design_bg_editor_subtitle">তাৎক্ষণিক ফুল-স্ক্রিন প্রিভিউসহ ডিম ও ব্লার ঠিক করুন</string>
+    <string name="design_bg_editor_reset">রিসেট</string>
+    <string name="design_bg_editor_apply">প্রয়োগ করুন</string>
+    <string name="design_bg_editor_adjust">সমন্বয়</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">কাস্টম ছবি সক্রিয়</string>
+    <string name="design_bg_editor_summary_values">ডিম %1$d%% • ব্লার %2$s</string>
 </resources>

@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">背景の暗さ</string>
     <string name="design_custom_bg_blur">ソフトぼかし</string>
     <string name="design_custom_bg_blur_fallback">ハードウェアぼかしはAndroid 12以降が必要です。暗さ調整は有効です。</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">ライブAOD背景エディター</string>
+    <string name="design_bg_editor_subtitle">全画面プレビューで暗さとぼかしを即座に調整</string>
+    <string name="design_bg_editor_reset">リセット</string>
+    <string name="design_bg_editor_apply">適用</string>
+    <string name="design_bg_editor_adjust">調整</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">カスタム写真を使用中</string>
+    <string name="design_bg_editor_summary_values">暗さ %1$d%% • ぼかし %2$s</string>
 </resources>

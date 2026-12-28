@@ -246,29 +246,21 @@ class BatteryHealthEstimator(context: Context) {
     ): Double? {
         if (nowElapsedMs - lastSysfsProbeElapsedMs >= SYSFS_PROBE_INTERVAL_MS) {
             lastSysfsProbeElapsedMs = nowElapsedMs
-            cachedSysfsChargeFullMah = readFirstValidSysfsMah(SYSFS_CHARGE_FULL_PATHS)
-            cachedSysfsDesignMah = readFirstValidSysfsMah(SYSFS_CHARGE_FULL_DESIGN_PATHS)
+            cachedSysfsChargeFullMah = BatteryHealthMath.readFirstValidSysfsMah(
+                BatteryHealthMath.SYSFS_CHARGE_FULL_PATHS,
+            )
+            cachedSysfsDesignMah = BatteryHealthMath.readFirstValidSysfsMah(
+                BatteryHealthMath.SYSFS_CHARGE_FULL_DESIGN_PATHS,
+            )
         }
-
-        val rawFull = cachedSysfsChargeFullMah ?: return null
-        val rawDesign = cachedSysfsDesignMah
-
-        // If kernel exposes both charge_full and charge_full_design, use their exact ratio
-        // mapped onto safeDesignMah (avoids 1S/2S scaling ambiguity completely).
-        if (rawDesign != null && rawDesign >= 500.0) {
-            val ratio = rawFull / rawDesign
-            if (ratio in MIN_VALID_RATIO..MAX_VALID_RATIO) {
-                return safeDesignMah * ratio
-            }
-        }
-
-        val adjustedFull = if (effectiveDualCell && rawFull < safeDesignMah * 0.62) {
-            rawFull * 2.0
-        } else {
-            rawFull
-        }
-
-        return adjustedFull.takeIf { it in minValidMah..maxValidMah }
+        return BatteryHealthMath.normalizeSysfsFullCapacity(
+            cachedSysfsChargeFullMah,
+            cachedSysfsDesignMah,
+            safeDesignMah,
+            effectiveDualCell,
+            minValidMah,
+            maxValidMah,
+        )
     }
 
     private fun readValidatedChargeCounterFullMah(
@@ -315,18 +307,12 @@ class BatteryHealthEstimator(context: Context) {
         freshMah: Double,
         minValidMah: Double,
         maxValidMah: Double,
-    ): Double {
-        val safeFresh = freshMah.safeFinite(minValidMah)
-        val previous = persistedHardwareFullMah
-        if (!previous.isFinite() || previous <= 0.0 || previous !in minValidMah..maxValidMah) {
-            return safeFresh
-        }
-        // Smooth gently so ±1% integer OS level rounding never causes SoH to jump
-        // as charge moves from 20% -> 59% -> 83%.
-        val deltaRatio = (abs(safeFresh - previous) / previous).safeFinite(0.0)
-        val alpha = if (deltaRatio > 0.06) 0.05 else 0.12
-        return ((previous * (1.0 - alpha)) + (safeFresh * alpha)).safeFinite(safeFresh)
-    }
+    ): Double = BatteryHealthMath.stabilizeHardwareCounterEma(
+        persistedHardwareFullMah,
+        freshMah,
+        minValidMah,
+        maxValidMah,
+    )
 
     private fun updateCoulombIntegrationCalibration(
         osLevelPercent: Int,
@@ -364,8 +350,7 @@ class BatteryHealthEstimator(context: Context) {
             }
 
             if (calibratedAbsMaFloat >= MIN_VALID_CHARGING_MA && dtMs > 0L) {
-                val stepMah = calibratedAbsMaFloat.toDouble() * (dtMs.toDouble() / 3_600_000.0)
-                accumulatedMah += stepMah
+                accumulatedMah += BatteryHealthMath.integrateStepMah(calibratedAbsMaFloat, dtMs)
             }
 
             if (osLevelPercent > lastObservedChargingPercent) {
@@ -480,10 +465,7 @@ class BatteryHealthEstimator(context: Context) {
     ): BatteryHealthSnapshot {
         val safeDesign = designMah.coerceAtLeast(1000)
         val clampedEstMah = estimatedFullMah.coerceAtLeast(500)
-        val healthPct = ((clampedEstMah.toDouble() / safeDesign.toDouble()) * 100.0)
-            .safeFinite(100.0)
-            .roundToInt()
-            .coerceIn(40, 100)
+        val healthPct = BatteryHealthMath.computeHealthPercent(clampedEstMah, safeDesign)
         val activeDeltaPct = if (chargingSessionActive && anchorPercent >= 0) {
             (lastObservedChargingPercent - anchorPercent).coerceAtLeast(0)
         } else {
@@ -522,40 +504,7 @@ class BatteryHealthEstimator(context: Context) {
         private const val MIN_UNPLUG_CALIBRATION_DELTA_PCT = 5
         private const val CALIBRATION_CHECKPOINT_STEP_PCT = 5
 
-        private val SYSFS_CHARGE_FULL_PATHS = listOf(
-            "/sys/class/power_supply/battery/charge_full",
-            "/sys/class/power_supply/bms/charge_full",
-            "/sys/class/power_supply/maxfg/charge_full",
-            "/sys/class/power_supply/battery/batt_full_capacity",
-        )
-
-        private val SYSFS_CHARGE_FULL_DESIGN_PATHS = listOf(
-            "/sys/class/power_supply/battery/charge_full_design",
-            "/sys/class/power_supply/bms/charge_full_design",
-            "/sys/class/power_supply/maxfg/charge_full_design",
-        )
-
-        fun readHardwareDesignCapacityFromSysfs(): Int? {
-            val mah = readFirstValidSysfsMah(SYSFS_CHARGE_FULL_DESIGN_PATHS)?.roundToInt() ?: return null
-            return mah.takeIf { it in 1500..15000 }
-        }
-
-        private fun readFirstValidSysfsMah(paths: List<String>): Double? {
-            for (path in paths) {
-                val file = File(path)
-                if (!file.exists() || !file.canRead()) continue
-                val parsed = runCatching {
-                    file.readText().trim().toLongOrNull()
-                }.getOrNull() ?: continue
-                if (parsed <= 0L) continue
-                val normalizedMah = when {
-                    parsed >= 50_000L -> parsed / 1000.0 // µAh -> mAh
-                    parsed in 500L..25_000L -> parsed.toDouble() // already mAh
-                    else -> null
-                }
-                if (normalizedMah != null) return normalizedMah
-            }
-            return null
-        }
+        fun readHardwareDesignCapacityFromSysfs(): Int? =
+            BatteryHealthMath.readHardwareDesignCapacityMah()
     }
 }

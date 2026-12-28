@@ -90,8 +90,36 @@ def audit_apk(apk_path: Path, max_mb: float, top_n: int) -> int:
     return 0
 
 
+def print_lang_stats(repo_root: Path) -> int:
+    tracked = {".kt", ".java", ".html", ".css", ".js", ".py", ".sh"}
+    skip_dirs = {".git", ".gradle", "build", ".idea", "__pycache__", ".kotlin"}
+    totals: Dict[str, int] = defaultdict(int)
+    file_counts: Dict[str, int] = defaultdict(int)
+
+    for path in repo_root.rglob("*"):
+        if not path.is_file():
+            continue
+        if any(part in skip_dirs for part in path.parts):
+            continue
+        ext = path.suffix.lower()
+        if ext in tracked:
+            totals[ext] += path.stat().st_size
+            file_counts[ext] += 1
+
+    grand_total = sum(totals.values()) or 1
+    print("=== A-Kit Source Language Distribution ===")
+    print(f"{'Ext':<8} {'Files':>6} {'Bytes':>12} {'Share':>8}")
+    print("-" * 38)
+    for ext, size in sorted(totals.items(), key=lambda kv: kv[1], reverse=True):
+        pct = (size / grand_total) * 100.0
+        print(f"{ext:<8} {file_counts[ext]:>6} {size:>12,} {pct:>7.2f}%")
+    print("-" * 38)
+    print(f"{'TOTAL':<8} {sum(file_counts.values()):>6} {grand_total:>12,} {'100.00%':>8}")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit A-Kit release APK size.")
+    parser = argparse.ArgumentParser(description="Audit A-Kit release APK size and language stats.")
     parser.add_argument(
         "apk",
         nargs="?",
@@ -111,7 +139,14 @@ def main() -> int:
         default=10,
         help="Number of largest ZIP entries to display (default: 10)",
     )
+    parser.add_argument(
+        "--lang-stats",
+        action="store_true",
+        help="Print source codebase language distribution (no APK required).",
+    )
     args = parser.parse_args()
+    if args.lang_stats:
+        return print_lang_stats(Path("."))
     return audit_apk(args.apk, args.max_mb, args.top)
 
 

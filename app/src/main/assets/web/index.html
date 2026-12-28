@@ -3,18 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#070a0f" />
+  <meta name="theme-color" content="#05080f" />
   <title>A-Kit Share — {{DEVICE_NAME}}</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
+  <div class="ambient" aria-hidden="true">
+    <div class="aurora aurora-a"></div>
+    <div class="aurora aurora-b"></div>
+    <div class="aurora aurora-c"></div>
+    <div class="ambient-grid"></div>
+  </div>
 
   <div class="shell">
     <header class="topbar glass">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12" />
             <path d="m7 8 5-5 5 5" />
             <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" />
@@ -27,27 +32,44 @@
       </div>
 
       <div class="topbar-meta">
-        <span class="status-pill" id="modeBadge"><span class="dot"></span><span id="modeBadgeText">UNIVERSAL DROP</span></span>
-        <span class="status-pill subtle hidden" id="roomCodePill">CODE <strong id="roomCodeText">------</strong></span>
-        <span class="status-pill subtle hidden" id="deviceCountPill"><strong id="deviceCountText">1</strong>&nbsp;ONLINE</span>
-        <a id="openInAppBtn" class="btn btn-ghost btn-sm" href="#">Open App</a>
+        <span class="status-pill" id="modeBadge">
+          <span class="dot"></span>
+          <span id="modeBadgeText">UNIVERSAL DROP</span>
+        </span>
+        <span class="status-pill subtle hidden" id="roomCodePill">
+          CODE <strong id="roomCodeText">------</strong>
+        </span>
+        <span class="status-pill subtle hidden" id="deviceCountPill">
+          <strong id="deviceCountText">1</strong>&nbsp;ONLINE
+        </span>
+        <a id="openInAppBtn" class="btn btn-ghost btn-sm" href="#">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+          <span>Open App</span>
+        </a>
       </div>
     </header>
 
     <main class="grid-layout">
-      <!-- Left column: Upload & Clipboard Sync -->
+      <!-- Left column: Upload Queue & Clipboard Quick-Sync -->
       <div class="col-stack">
         <section class="card glass" id="uploadCard">
           <div class="card-head">
-            <div>
+            <div class="card-head-copy">
               <h2>Send Files</h2>
               <p class="card-sub" id="uploadSubtitle">Zero cloud • Full local Wi-Fi transfer speed</p>
             </div>
-            <span class="chip" id="uploadPolicyChip">OPEN</span>
+            <div class="head-actions">
+              <span class="chip accent" id="uploadPolicyChip">OPEN</span>
+            </div>
           </div>
 
           <input type="file" id="fileInput" multiple hidden />
           <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop files to upload">
+            <div class="dropzone-halo" aria-hidden="true"></div>
             <div class="dropzone-icon" aria-hidden="true">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -57,55 +79,77 @@
             </div>
             <strong>Drop files here or tap to browse</strong>
             <span>Photos, videos, PDFs, APKs, or archives — streamed directly over Wi-Fi</span>
+            <span class="dropzone-pill">Select multiple files</span>
           </div>
 
           <div id="memberUploadBlocked" class="notice hidden">
             The room host temporarily paused member uploads. You can still download all shared files in real time.
           </div>
 
+          <div class="queue-header hidden" id="queueHeader">
+            <span class="queue-title" id="queueSummaryText">0 transfers</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearDoneBtn">Clear Done</button>
+          </div>
           <div class="queue-list" id="uploadQueue" aria-live="polite"></div>
         </section>
 
         <section class="card glass">
           <div class="card-head">
-            <div>
+            <div class="card-head-copy">
               <h2>Clipboard Quick-Sync</h2>
               <p class="card-sub">Push links, notes, or snippets instantly</p>
             </div>
-            <span class="chip accent">LIVE SYNC</span>
+            <div class="head-actions">
+              <span class="chip accent">LIVE SYNC</span>
+            </div>
           </div>
 
           <textarea id="snippetInput" rows="3" placeholder="Paste text, link, or code snippet to send to {{DEVICE_NAME}}..."></textarea>
           <div class="action-row">
             <span class="hint-mono" id="snippetHint">Ctrl/Cmd + Enter to send</span>
-            <button class="btn btn-primary" id="sendSnippetBtn" type="button">Send Snippet</button>
+            <button class="btn btn-primary" id="sendSnippetBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+              <span>Send Snippet</span>
+            </button>
           </div>
           <div class="list" id="snippetsList"></div>
         </section>
       </div>
 
-      <!-- Right column: Shared Files Feed & Room Roster -->
+      <!-- Right column: Room Roster & Shared Files Feed -->
       <div class="col-stack">
         <section class="card glass hidden" id="roomMembersCard">
           <div class="card-head">
-            <div>
+            <div class="card-head-copy">
               <h2 id="roomCardTitle">Group Room</h2>
               <p class="card-sub" id="roomCardSub">Temporary offline hub • Zero trace when closed</p>
             </div>
-            <span class="chip accent" id="liveTransportChip">LIVE</span>
+            <div class="head-actions">
+              <span class="chip accent" id="liveTransportChip">LIVE</span>
+            </div>
           </div>
           <div class="members-wrap" id="membersList"></div>
         </section>
 
         <section class="card glass">
           <div class="card-head">
-            <div>
+            <div class="card-head-copy">
               <h2>Shared Files</h2>
               <p class="card-sub" id="filesSubtitle">Ready to download over LAN</p>
             </div>
             <div class="head-actions">
               <span class="chip" id="filesCountBadge">0 FILES</span>
-              <button class="btn btn-secondary btn-sm hidden" id="downloadAllBtn" type="button">Download All</button>
+              <button class="btn btn-secondary btn-sm hidden" id="downloadAllBtn" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Download All</span>
+              </button>
             </div>
           </div>
 
@@ -130,7 +174,8 @@
       </div>
     </main>
 
-    <footer class="footer">
+    <footer class="footer glass-subtle">
+      <span class="footer-dot" aria-hidden="true"></span>
       <span>A-Kit Offline Share • Zero Internet • Zero Trackers • Temporary LAN Session</span>
     </footer>
   </div>

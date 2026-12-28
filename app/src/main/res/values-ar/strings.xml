@@ -425,4 +425,13 @@
     <string name="design_custom_bg_dim">تعتيم الخلفية</string>
     <string name="design_custom_bg_blur">تمويه ناعم</string>
     <string name="design_custom_bg_blur_fallback">التمويه العتادي يتطلب Android 12+. يبقى التعتيم فعالاً.</string>
+    <!-- v2.0.1 Live AOD Background Editor -->
+    <string name="design_bg_editor_title">محرر خلفية AOD المباشر</string>
+    <string name="design_bg_editor_subtitle">اضبط التعتيم والتمويه مع معاينة فورية بملء الشاشة</string>
+    <string name="design_bg_editor_reset">إعادة ضبط</string>
+    <string name="design_bg_editor_apply">تطبيق</string>
+    <string name="design_bg_editor_adjust">تعديل</string>
+    <string name="design_bg_editor_blur_na">Android 12+</string>
+    <string name="design_bg_editor_summary_title">الصورة المخصصة مفعّلة</string>
+    <string name="design_bg_editor_summary_values">تعتيم %1$d%% • تمويه %2$s</string>
 </resources>
