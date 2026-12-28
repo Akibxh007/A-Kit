@@ -1,5 +1,6 @@
 package com.example.feature.design
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.WindowManager
@@ -14,17 +15,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,10 +44,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +66,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -87,15 +94,15 @@ private const val DEFAULT_DIM_VALUE = 0.45f
 private const val DEFAULT_BLUR_VALUE = 0.20f
 
 /**
- * Full-screen adaptive live modal editor for Custom Charging AOD background photos.
+ * Full-screen responsive `Scaffold`-based modal editor for Custom Charging AOD background photos.
  *
- * - Properly handles edge-to-edge dialog window insets (`statusBarsPadding`, `navigationBarsPadding`,
- *   and `displayCutoutPadding`) so buttons never sit behind or get clipped by system bars.
- * - Portrait: fixed header, scrollable middle area (live preview + Dim/Blur sliders), and fixed
- *   bottom Reset/Apply action bar that is always visible and tappable across all screen sizes and
- *   font scales.
- * - Landscape: clean 2-column layout with live preview on the left and scrollable sliders + pinned
- *   Reset/Apply controls on the right.
+ * - Uses `contentWindowInsets = WindowInsets(0)` and applies insets explicitly per bar/container
+ *   to avoid double padding or clipping on phones, tablets, cutouts, and 3-button navigation bars.
+ * - Top bar stays pinned with Close (`X`), title/subtitle, and a quick compact Apply pill button.
+ * - Portrait mode pins Reset and Apply in `Scaffold.bottomBar` above the system navigation bar and
+ *   sizes the preview via an outer `BoxWithConstraints` wrapping a vertically scrollable column.
+ * - Landscape mode leaves `bottomBar` empty so the preview uses full height on the left while
+ *   sliders scroll independently above pinned Reset/Apply controls on the right.
  */
 @Composable
 fun AodBackgroundEditorDialog(
@@ -110,6 +117,9 @@ fun AodBackgroundEditorDialog(
     onDismiss: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     var draftDim by remember(preferences.aodCustomBgDim, preferences.aodCustomBgVersion) {
         mutableFloatStateOf(preferences.aodCustomBgDim.coerceIn(0f, 0.90f))
     }
@@ -118,7 +128,20 @@ fun AodBackgroundEditorDialog(
     }
     val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val darkTextOnAccent = accentColor.luminance() > 0.42f
-    val fontScale = LocalDensity.current.fontScale
+
+    val onClose = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onDismiss()
+    }
+    val onReset = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        draftDim = DEFAULT_DIM_VALUE
+        draftBlur = DEFAULT_BLUR_VALUE
+    }
+    val onConfirmApply = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onApply(draftDim, draftBlur)
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -143,87 +166,41 @@ fun AodBackgroundEditorDialog(
             }
         }
 
-        Box(
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF05070B))
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .displayCutoutPadding()
                 .testTag("aod_bg_editor_dialog"),
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val isLandscape = maxWidth > maxHeight && maxWidth >= 520.dp
-
-                val onClose = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onDismiss()
-                }
-                val onReset = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    draftDim = DEFAULT_DIM_VALUE
-                    draftBlur = DEFAULT_BLUR_VALUE
-                }
-                val onConfirmApply = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onApply(draftDim, draftBlur)
-                }
-
-                if (isLandscape) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+            containerColor = Color(0xFF05070B),
+            contentColor = Color.White,
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                AodEditorTopBar(
+                    accentColor = accentColor,
+                    darkTextOnAccent = darkTextOnAccent,
+                    onDismiss = onClose,
+                    onApply = onConfirmApply,
+                )
+            },
+            bottomBar = {
+                if (!isLandscape) {
+                    Surface(
+                        color = Color(0xFF0A0F18),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        AodEditorHeader(onDismiss = onClose)
-
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            AodLivePreviewCard(
-                                bitmap = bitmap,
-                                preferences = preferences,
-                                powerState = powerState,
-                                accentColor = accentColor,
-                                timeText = timeText,
-                                dateText = dateText,
-                                metrics = metrics,
-                                draftDim = draftDim,
-                                draftBlur = draftBlur,
-                                blurSupported = blurSupported,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = Color.White.copy(alpha = 0.08f),
                             )
-
-                            Column(
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState()),
-                                ) {
-                                    AodEditorSlidersCard(
-                                        draftDim = draftDim,
-                                        draftBlur = draftBlur,
-                                        blurSupported = blurSupported,
-                                        accentColor = accentColor,
-                                        onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
-                                        onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                                     )
-                                }
-
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
                                 AodEditorActionBar(
                                     accentColor = accentColor,
                                     darkTextOnAccent = darkTextOnAccent,
@@ -233,73 +210,63 @@ fun AodBackgroundEditorDialog(
                             }
                         }
                     }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
-                        ) {
-                            AodEditorHeader(onDismiss = onClose)
-                        }
+                }
+            },
+        ) { innerPadding ->
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .navigationBarsPadding()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    AodLivePreviewCard(
+                        bitmap = bitmap,
+                        preferences = preferences,
+                        powerState = powerState,
+                        accentColor = accentColor,
+                        timeText = timeText,
+                        dateText = dateText,
+                        metrics = metrics,
+                        draftDim = draftDim,
+                        draftBlur = draftBlur,
+                        blurSupported = blurSupported,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
 
-                        BoxWithConstraints(
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            val estimatedSlidersAndGapDp = if (blurSupported) 220.dp else 258.dp
-                            val previewHeight = if (maxHeight >= 540.dp && fontScale <= 1.2f) {
-                                (maxHeight - estimatedSlidersAndGapDp).coerceIn(240.dp, 480.dp)
-                            } else {
-                                (maxHeight * 0.56f).coerceIn(220.dp, 380.dp)
-                            }
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                AodLivePreviewCard(
-                                    bitmap = bitmap,
-                                    preferences = preferences,
-                                    powerState = powerState,
-                                    accentColor = accentColor,
-                                    timeText = timeText,
-                                    dateText = dateText,
-                                    metrics = metrics,
-                                    draftDim = draftDim,
-                                    draftBlur = draftBlur,
-                                    blurSupported = blurSupported,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(previewHeight),
-                                )
-
-                                AodEditorSlidersCard(
-                                    draftDim = draftDim,
-                                    draftBlur = draftBlur,
-                                    blurSupported = blurSupported,
-                                    accentColor = accentColor,
-                                    onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
-                                    onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
-                                )
-                            }
+                            AodEditorSlidersCard(
+                                draftDim = draftDim,
+                                draftBlur = draftBlur,
+                                blurSupported = blurSupported,
+                                accentColor = accentColor,
+                                onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
+                                onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
+                            )
                         }
 
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = Color.White.copy(alpha = 0.08f),
-                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF0A0F18))
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(top = 12.dp),
                         ) {
                             AodEditorActionBar(
                                 accentColor = accentColor,
@@ -310,48 +277,141 @@ fun AodBackgroundEditorDialog(
                         }
                     }
                 }
+            } else {
+                // BoxWithConstraints stays OUTSIDE verticalScroll so maxHeight is always finite.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        ),
+                ) {
+                    val previewHeight = (maxHeight * 0.56f).coerceIn(220.dp, 540.dp)
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AodLivePreviewCard(
+                            bitmap = bitmap,
+                            preferences = preferences,
+                            powerState = powerState,
+                            accentColor = accentColor,
+                            timeText = timeText,
+                            dateText = dateText,
+                            metrics = metrics,
+                            draftDim = draftDim,
+                            draftBlur = draftBlur,
+                            blurSupported = blurSupported,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(previewHeight),
+                        )
+
+                        AodEditorSlidersCard(
+                            draftDim = draftDim,
+                            draftBlur = draftBlur,
+                            blurSupported = blurSupported,
+                            accentColor = accentColor,
+                            onDimChange = { draftDim = it.coerceIn(0f, 0.90f) },
+                            onBlurChange = { draftBlur = it.coerceIn(0f, 1f) },
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AodEditorHeader(
+private fun AodEditorTopBar(
+    accentColor: Color,
+    darkTextOnAccent: Boolean,
     onDismiss: () -> Unit,
+    onApply: () -> Unit,
 ) {
-    Row(
+    Surface(
+        color = Color(0xFF0A0F18),
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.design_bg_editor_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(R.string.design_bg_editor_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier.testTag("aod_bg_editor_close_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.cd_dismiss),
-                tint = Color.White.copy(alpha = 0.85f),
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    )
+                    .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("aod_bg_editor_close_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.cd_dismiss),
+                        tint = Color.White.copy(alpha = 0.88f),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.design_bg_editor_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.design_bg_editor_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.65f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Button(
+                    onClick = onApply,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = if (darkTextOnAccent) Color(0xFF070C10) else Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 36.dp)
+                        .testTag("aod_bg_editor_top_apply_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.design_bg_editor_apply),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = Color.White.copy(alpha = 0.08f),
             )
         }
     }
@@ -390,7 +450,7 @@ private fun AodLivePreviewCard(
         val detailsScale = (verticalBudget / 470.dp).coerceIn(0.55f, 0.94f)
         val maxGaugeByHeight = verticalBudget * 0.44f
         val maxGaugeByWidth = (maxWidth - innerPadHorizontal * 2).coerceAtLeast(100.dp) * 0.68f
-        val gaugeSize = min(maxGaugeByHeight, maxGaugeByWidth).coerceIn(88.dp, 192.dp)
+        val gaugeSize = min(maxGaugeByHeight, maxGaugeByWidth).coerceIn(88.dp, 208.dp)
 
         val blurModifier = if (blurSupported && draftBlur > 0.01f) {
             Modifier.blur((draftBlur * 28f).dp)
@@ -492,11 +552,11 @@ private fun AodEditorSlidersCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Dim / Opacity slider
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -535,7 +595,7 @@ private fun AodEditorSlidersCard(
             }
 
             // Soft Blur slider
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

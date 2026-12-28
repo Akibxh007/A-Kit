@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -299,7 +301,18 @@ fun AodSpeedometerGauge(
                 }
                 Text(
                     text = bottomPillText ?: subLineText,
-                    style = MonoLabelStyle.copy(fontSize = ((if (compactMode) 9f else 13f) * s).sp),
+                    style = MonoLabelStyle.copy(
+                        fontSize = ((if (compactMode) 9f else 13f) * s).sp,
+                        shadow = if (amoledMode) {
+                            Shadow(
+                                color = Color.Black.copy(alpha = 0.85f),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 6f,
+                            )
+                        } else {
+                            null
+                        },
+                    ),
                     color = activeAccent,
                     maxLines = 1,
                     softWrap = false,
@@ -398,13 +411,35 @@ fun AodSpeedometerGauge(
                 gaugeStyle != GaugeStyle.HORIZONTAL_BAR_STACK &&
                 gaugeStyle != GaugeStyle.INVERTED_FUNNEL_BARS
             ) {
+                val wattageScrimModifier = if (amoledMode) {
+                    Modifier
+                        .padding(top = (2f * s).dp)
+                        .background(
+                            color = Color.Black.copy(alpha = 0.34f),
+                            shape = CircleShape,
+                        )
+                        .padding(horizontal = (8f * s).dp, vertical = (1.5f * s).dp)
+                } else {
+                    Modifier
+                }
                 Text(
                     text = subLineText,
-                    style = MonoLabelStyle.copy(fontSize = (11.5f * s).sp),
-                    color = secondaryTextColor,
+                    style = MonoLabelStyle.copy(
+                        fontSize = (11.5f * s).sp,
+                        shadow = if (amoledMode) {
+                            Shadow(
+                                color = Color.Black.copy(alpha = 0.85f),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 6f,
+                            )
+                        } else {
+                            null
+                        },
+                    ),
+                    color = if (amoledMode) Color(0xFFD5DCE6).copy(alpha = clampedBrightness) else secondaryTextColor,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.testTag("power_decimal_percent_text"),
+                    modifier = wattageScrimModifier.testTag("power_decimal_percent_text"),
                 )
             }
 
