@@ -8,7 +8,7 @@
     <string name="nav_clock">時計</string>
     <string name="nav_design">デザイン</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">共有</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">設定</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">オン</string>
     <string name="qs_tile_state_off">オフ</string>
     <string name="qs_tile_state_perm">権限を許可</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">閉じる</string>
+    <string name="room_tab_label">グループルーム</string>
+    <string name="room_hero_title">オフライン・グループルーム</string>
+    <string name="room_hero_subtitle">一時的なローカルルームを作成し、近くのスマホやブラウザとファイルやメモを同時に共有できます。閉じるとセッションは即座に消去されます。</string>
+    <string name="room_create_btn">グループを作成</string>
+    <string name="room_join_qr_btn">QRで参加</string>
+    <string name="room_join_manual_title">IPとコードで参加</string>
+    <string name="room_host_ip_label">ホストIPまたはURL</string>
+    <string name="room_code_label">6文字のコード</string>
+    <string name="room_join_btn">ルームに参加</string>
+    <string name="room_devices_count">ルーム内に%1$d台</string>
+    <string name="room_joined_host">%1$s に接続中 • %2$d台オンライン</string>
+    <string name="room_qr_cd">グループルームQRコード</string>
+    <string name="room_allow_members_title">メンバーの送信を許可</string>
+    <string name="room_allow_members_sub">参加デバイスからのファイル送信とクリップボード共有を許可します</string>
+    <string name="room_send_to_all">全員に送信</string>
+    <string name="room_add_files">ファイルを追加</string>
+    <string name="room_close_btn">ルームを閉じる</string>
+    <string name="room_leave_btn">ルームを退出</string>
+    <string name="room_live_transfers">転送中のファイル</string>
+    <string name="room_clipboard_title">クリップボード共有</string>
+    <string name="room_clipboard_hint">全員に共有するテキストを入力または貼り付け…</string>
+    <string name="room_shared_files">共有ファイル</string>
+    <string name="room_no_files_yet">まだ共有ファイルはありません。ファイルを追加してルームに送信してください。</string>
+    <string name="room_download_btn">ダウンロード</string>
+    <string name="design_helper_caption">下のUIまたはAODスタイルをタップしてライブプレビューと適用ができます。</string>
+    <string name="design_custom_bg_title">カスタムAOD背景</string>
+    <string name="design_custom_bg_subtitle">充電AOD用のローカル写真を選択できます。未設定時は純黒のAMOLED表示です。</string>
+    <string name="design_custom_bg_pick">写真を選択</string>
+    <string name="design_custom_bg_reset">削除</string>
+    <string name="design_custom_bg_dim">背景の暗さ</string>
+    <string name="design_custom_bg_blur">ソフトぼかし</string>
+    <string name="design_custom_bg_blur_fallback">ハードウェアぼかしはAndroid 12以降が必要です。暗さ調整は有効です。</string>
 </resources>

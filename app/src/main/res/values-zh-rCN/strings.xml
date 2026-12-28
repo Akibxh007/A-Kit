@@ -8,7 +8,7 @@
     <string name="nav_clock">时钟</string>
     <string name="nav_design">设计</string>
     <string name="nav_snapclean">截图清理</string>
-    <string name="nav_drop">快传</string>
+    <string name="nav_drop">分享</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">设置</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">开启</string>
     <string name="qs_tile_state_off">关闭</string>
     <string name="qs_tile_state_perm">请授权</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">关闭</string>
+    <string name="room_tab_label">群组房间</string>
+    <string name="room_hero_title">离线群组房间</string>
+    <string name="room_hero_subtitle">创建临时本地房间，同时向附近的手机和浏览器分享文件与剪贴板。关闭后会话立即清空。</string>
+    <string name="room_create_btn">创建群组</string>
+    <string name="room_join_qr_btn">扫码加入</string>
+    <string name="room_join_manual_title">通过 IP 与口令加入</string>
+    <string name="room_host_ip_label">主机 IP 或网址</string>
+    <string name="room_code_label">6位口令</string>
+    <string name="room_join_btn">加入房间</string>
+    <string name="room_devices_count">房间内 %1$d 台设备</string>
+    <string name="room_joined_host">已连接 %1$s • %2$d 台在线</string>
+    <string name="room_qr_cd">群组房间二维码</string>
+    <string name="room_allow_members_title">允许成员发送</string>
+    <string name="room_allow_members_sub">允许已加入的设备上传文件和分享剪贴板内容</string>
+    <string name="room_send_to_all">群发给所有人</string>
+    <string name="room_add_files">添加文件</string>
+    <string name="room_close_btn">关闭房间</string>
+    <string name="room_leave_btn">退出房间</string>
+    <string name="room_live_transfers">实时传输</string>
+    <string name="room_clipboard_title">剪贴板同步</string>
+    <string name="room_clipboard_hint">输入或粘贴文字以分享给所有人…</string>
+    <string name="room_shared_files">共享文件</string>
+    <string name="room_no_files_yet">暂无共享文件，添加文件即可群发到房间。</string>
+    <string name="room_download_btn">下载</string>
+    <string name="design_helper_caption">点击下方任意 UI 或 AOD 视觉样式即可实时预览并应用。</string>
+    <string name="design_custom_bg_title">自定义 AOD 背景</string>
+    <string name="design_custom_bg_subtitle">为充电 AOD 选择本地照片，未设置时保持纯黑 AMOLED。</string>
+    <string name="design_custom_bg_pick">选择照片</string>
+    <string name="design_custom_bg_reset">移除</string>
+    <string name="design_custom_bg_dim">背景压暗</string>
+    <string name="design_custom_bg_blur">柔和模糊</string>
+    <string name="design_custom_bg_blur_fallback">硬件模糊需要 Android 12+，背景压暗仍可生效。</string>
 </resources>

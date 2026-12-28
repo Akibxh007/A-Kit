@@ -402,6 +402,11 @@ data class AppPreferences(
     // Format
     val dateFormatOption: AodDateFormatOption = AodDateFormatOption.EEE_MMM_D,
     val use24HourTime: Boolean = false,
+    // Custom Charging AOD Background Image (zero storage permission PickVisualMedia)
+    val aodCustomBgEnabled: Boolean = false,
+    val aodCustomBgVersion: Int = 0,
+    val aodCustomBgDim: Float = 0.45f,
+    val aodCustomBgBlur: Float = 0f,
     // Onboarding
     val onboardingGuideCompleted: Boolean = false,
 )
@@ -456,6 +461,10 @@ class ThemePreferencesRepository(private val context: Context) {
 
         val DATE_FORMAT_OPTION = stringPreferencesKey("aod_date_format_option")
         val USE_24_HOUR_TIME = booleanPreferencesKey("global_use_24_hour_time")
+        val AOD_CUSTOM_BG_ENABLED = booleanPreferencesKey("aod_custom_bg_enabled")
+        val AOD_CUSTOM_BG_VERSION = intPreferencesKey("aod_custom_bg_version")
+        val AOD_CUSTOM_BG_DIM = floatPreferencesKey("aod_custom_bg_dim")
+        val AOD_CUSTOM_BG_BLUR = floatPreferencesKey("aod_custom_bg_blur")
         val ONBOARDING_GUIDE_COMPLETED = booleanPreferencesKey("onboarding_guide_completed")
     }
 
@@ -543,6 +552,10 @@ class ThemePreferencesRepository(private val context: Context) {
                 oledBurnInProtection = prefs.safeGet(Keys.OLED_BURN_IN_PROTECTION, true),
                 dateFormatOption = AodDateFormatOption.fromKey(prefs.safeGetOrNull(Keys.DATE_FORMAT_OPTION)),
                 use24HourTime = prefs.safeGet(Keys.USE_24_HOUR_TIME, false),
+                aodCustomBgEnabled = prefs.safeGet(Keys.AOD_CUSTOM_BG_ENABLED, false),
+                aodCustomBgVersion = prefs.safeGet(Keys.AOD_CUSTOM_BG_VERSION, 0),
+                aodCustomBgDim = prefs.safeGet(Keys.AOD_CUSTOM_BG_DIM, 0.45f).let { if (it.isFinite()) it else 0.45f }.coerceIn(0f, 0.90f),
+                aodCustomBgBlur = prefs.safeGet(Keys.AOD_CUSTOM_BG_BLUR, 0f).let { if (it.isFinite()) it else 0f }.coerceIn(0f, 1f),
                 onboardingGuideCompleted = prefs.safeGet(Keys.ONBOARDING_GUIDE_COMPLETED, false),
             )
         }.getOrDefault(AppPreferences())
@@ -595,6 +608,10 @@ class ThemePreferencesRepository(private val context: Context) {
 
                 prefs[Keys.DATE_FORMAT_OPTION] = updated.dateFormatOption.storageKey
                 prefs[Keys.USE_24_HOUR_TIME] = updated.use24HourTime
+                prefs[Keys.AOD_CUSTOM_BG_ENABLED] = updated.aodCustomBgEnabled
+                prefs[Keys.AOD_CUSTOM_BG_VERSION] = updated.aodCustomBgVersion
+                prefs[Keys.AOD_CUSTOM_BG_DIM] = updated.aodCustomBgDim.let { if (it.isFinite()) it else 0.45f }.coerceIn(0f, 0.90f)
+                prefs[Keys.AOD_CUSTOM_BG_BLUR] = updated.aodCustomBgBlur.let { if (it.isFinite()) it else 0f }.coerceIn(0f, 1f)
                 prefs[Keys.ONBOARDING_GUIDE_COMPLETED] = updated.onboardingGuideCompleted
             }
         }

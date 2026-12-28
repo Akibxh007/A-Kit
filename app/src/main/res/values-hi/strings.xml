@@ -8,7 +8,7 @@
     <string name="nav_clock">घड़ी</string>
     <string name="nav_design">डिज़ाइन</string>
     <string name="nav_snapclean">स्नैपक्लीन</string>
-    <string name="nav_drop">ड्रॉप</string>
+    <string name="nav_drop">शेयर</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">सेटिंग्स</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">चालू</string>
     <string name="qs_tile_state_off">बंद</string>
     <string name="qs_tile_state_perm">अनुमति दें</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">बंद करें</string>
+    <string name="room_tab_label">ग्रुप रूम</string>
+    <string name="room_hero_title">ऑफ़लाइन ग्रुप रूम</string>
+    <string name="room_hero_subtitle">आसपास के फ़ोन और ब्राउज़र के साथ एक साथ फ़ाइलें और नोट्स शेयर करने के लिए अस्थायी लोकल रूम बनाएं। बंद करने पर सेशन तुरंत मिट जाता है।</string>
+    <string name="room_create_btn">ग्रुप बनाएं</string>
+    <string name="room_join_qr_btn">QR से जुड़ें</string>
+    <string name="room_join_manual_title">IP और कोड से जुड़ें</string>
+    <string name="room_host_ip_label">होस्ट IP या URL</string>
+    <string name="room_code_label">6-अक्षर का कोड</string>
+    <string name="room_join_btn">रूम में जुड़ें</string>
+    <string name="room_devices_count">रूम में %1$d डिवाइस</string>
+    <string name="room_joined_host">%1$s से जुड़ा • %2$d ऑनलाइन</string>
+    <string name="room_qr_cd">ग्रुप रूम QR कोड</string>
+    <string name="room_allow_members_title">सदस्यों को भेजने की अनुमति दें</string>
+    <string name="room_allow_members_sub">जुड़े डिवाइसों को फ़ाइलें अपलोड करने और क्लिपबोर्ड शेयर करने दें</string>
+    <string name="room_send_to_all">सभी को भेजें</string>
+    <string name="room_add_files">फ़ाइलें जोड़ें</string>
+    <string name="room_close_btn">रूम बंद करें</string>
+    <string name="room_leave_btn">रूम छोड़ें</string>
+    <string name="room_live_transfers">लाइव ट्रांसफ़र</string>
+    <string name="room_clipboard_title">क्लिपबोर्ड सिंक</string>
+    <string name="room_clipboard_hint">सभी के साथ शेयर करने के लिए टेक्स्ट लिखें या पेस्ट करें…</string>
+    <string name="room_shared_files">शेयर की गई फ़ाइलें</string>
+    <string name="room_no_files_yet">अभी तक कोई फ़ाइल शेयर नहीं हुई है। रूम में भेजने के लिए फ़ाइलें जोड़ें।</string>
+    <string name="room_download_btn">डाउनलोड</string>
+    <string name="design_helper_caption">लाइव पूर्वावलोकन और लागू करने के लिए नीचे किसी भी UI या AOD स्टाइल पर टैप करें।</string>
+    <string name="design_custom_bg_title">कस्टम AOD बैकग्राउंड</string>
+    <string name="design_custom_bg_subtitle">चार्जिंग AOD के लिए एक लोकल फ़ोटो चुनें। हटाने पर शुद्ध AMOLED काला रहता है।</string>
+    <string name="design_custom_bg_pick">फ़ोटो चुनें</string>
+    <string name="design_custom_bg_reset">हटाएं</string>
+    <string name="design_custom_bg_dim">बैकग्राउंड डिम</string>
+    <string name="design_custom_bg_blur">हल्का ब्लर</string>
+    <string name="design_custom_bg_blur_fallback">हार्डवेयर ब्लर के लिए Android 12+ आवश्यक है। डिम सक्रिय रहेगा।</string>
 </resources>

@@ -649,47 +649,66 @@ fun FastP2pHomeView(
                         }
                     }
                 } else {
-                    item(key = "recent_row", contentType = "recent_strip") {
-                        val recentListState = rememberLazyListState()
-                        LazyRow(
-                            state = recentListState,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.mouseDragToScroll(recentListState, Orientation.Horizontal),
-                        ) {
-                            items(
-                                items = recentItems,
-                                key = { it.id },
-                                contentType = { "recent_card" },
-                            ) { item ->
-                                Surface(
-                                    onClick = { onRecentItemClick(item) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.width(104.dp),
-                                ) {
-                                    Column(modifier = Modifier.padding(6.dp)) {
-                                        P2pThumbnailImage(
-                                            item = item,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(78.dp)
-                                                .clip(RoundedCornerShape(12.dp)),
-                                        )
-                                        Spacer(modifier = Modifier.height(5.dp))
-                                        Text(
-                                            text = item.name,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = item.displaySize,
-                                            style = MonoLabelStyle,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
+                    item(key = "recent_grid", contentType = "recent_grid") {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val columns = when {
+                                maxWidth >= 960.dp -> 6
+                                maxWidth >= 680.dp -> 5
+                                maxWidth >= 480.dp -> 4
+                                else -> 3
+                            }
+                            val chunkedRows = remember(recentItems, columns) {
+                                recentItems.chunked(columns)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("p2p_recent_vertical_grid"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                chunkedRows.forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        rowItems.forEach { item ->
+                                            Surface(
+                                                onClick = { onRecentItemClick(item) },
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("p2p_recent_item_${item.id}"),
+                                            ) {
+                                                Column(modifier = Modifier.padding(6.dp)) {
+                                                    P2pThumbnailImage(
+                                                        item = item,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(82.dp)
+                                                            .clip(RoundedCornerShape(12.dp)),
+                                                    )
+                                                    Spacer(modifier = Modifier.height(5.dp))
+                                                    Text(
+                                                        text = item.name,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = item.displaySize,
+                                                        style = MonoLabelStyle,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        repeat(columns - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }

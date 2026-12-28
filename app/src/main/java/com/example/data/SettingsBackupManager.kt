@@ -276,6 +276,8 @@ object SettingsBackupManager {
             put("oledBurnInProtection", app.oledBurnInProtection)
             put("dateFormatOption", app.dateFormatOption.storageKey)
             put("use24HourTime", app.use24HourTime)
+            put("aodCustomBgDim", app.aodCustomBgDim.toDouble())
+            put("aodCustomBgBlur", app.aodCustomBgBlur.toDouble())
         })
 
         put("power", JSONObject().apply {
@@ -377,6 +379,8 @@ object SettingsBackupManager {
             oledBurnInProtection = obj.safeBool("oledBurnInProtection", fallback.oledBurnInProtection),
             dateFormatOption = obj.safeString("dateFormatOption")?.let { AodDateFormatOption.fromKey(it) } ?: fallback.dateFormatOption,
             use24HourTime = obj.safeBool("use24HourTime", fallback.use24HourTime),
+            aodCustomBgDim = obj.safeFloat("aodCustomBgDim", fallback.aodCustomBgDim).coerceIn(0f, 0.90f),
+            aodCustomBgBlur = obj.safeFloat("aodCustomBgBlur", fallback.aodCustomBgBlur).coerceIn(0f, 1f),
         )
     }
 

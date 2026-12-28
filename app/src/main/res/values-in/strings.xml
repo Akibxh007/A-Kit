@@ -8,7 +8,7 @@
     <string name="nav_clock">Jam</string>
     <string name="nav_design">Desain</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">Bagikan</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">Pengaturan</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">Aktif</string>
     <string name="qs_tile_state_off">Mati</string>
     <string name="qs_tile_state_perm">Izinkan akses</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">Tutup</string>
+    <string name="room_tab_label">Ruang Grup</string>
+    <string name="room_hero_title">Ruang Grup Offline</string>
+    <string name="room_hero_subtitle">Buat ruang lokal sementara untuk berbagi file dan catatan ke ponsel serta browser sekitar sekaligus. Menutup ruang langsung menghapus sesi.</string>
+    <string name="room_create_btn">Buat Grup</string>
+    <string name="room_join_qr_btn">Gabung via QR</string>
+    <string name="room_join_manual_title">Gabung via IP &amp; Kode</string>
+    <string name="room_host_ip_label">IP atau URL Host</string>
+    <string name="room_code_label">Kode 6 Karakter</string>
+    <string name="room_join_btn">Gabung Ruang</string>
+    <string name="room_devices_count">%1$d perangkat di ruang</string>
+    <string name="room_joined_host">Terhubung ke %1$s • %2$d online</string>
+    <string name="room_qr_cd">Kode QR Ruang Grup</string>
+    <string name="room_allow_members_title">Izinkan anggota mengirim</string>
+    <string name="room_allow_members_sub">Izinkan perangkat yang tergabung mengunggah file dan berbagi papan klip</string>
+    <string name="room_send_to_all">Kirim ke Semua</string>
+    <string name="room_add_files">Tambah File</string>
+    <string name="room_close_btn">Tutup Ruang</string>
+    <string name="room_leave_btn">Keluar Ruang</string>
+    <string name="room_live_transfers">Transfer Langsung</string>
+    <string name="room_clipboard_title">Sinkronisasi Papan Klip</string>
+    <string name="room_clipboard_hint">Ketik atau tempel teks untuk dibagikan ke semua…</string>
+    <string name="room_shared_files">File Dibagikan</string>
+    <string name="room_no_files_yet">Belum ada file yang dibagikan. Tambahkan file untuk dikirim ke ruang.</string>
+    <string name="room_download_btn">Unduh</string>
+    <string name="design_helper_caption">Ketuk gaya UI atau AOD di bawah untuk melihat pratinjau dan menerapkannya.</string>
+    <string name="design_custom_bg_title">Latar Belakang AOD Kustom</string>
+    <string name="design_custom_bg_subtitle">Pilih foto lokal untuk AOD pengisian daya. Jika kosong tetap hitam AMOLED murni.</string>
+    <string name="design_custom_bg_pick">Pilih Foto</string>
+    <string name="design_custom_bg_reset">Hapus</string>
+    <string name="design_custom_bg_dim">Redupkan Latar</string>
+    <string name="design_custom_bg_blur">Blur Lembut</string>
+    <string name="design_custom_bg_blur_fallback">Blur perangkat keras memerlukan Android 12+. Peredupan tetap aktif.</string>
 </resources>

@@ -90,6 +90,12 @@ import com.example.feature.aod.AodSpeedometerGauge
 import com.example.feature.aod.formatAodDate
 import com.example.feature.aod.formatClockTime
 import com.example.feature.aod.resolveAodMetrics
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.example.feature.aod.AodBackgroundImageStore
 import com.example.feature.aod.shouldDisplayOnAod
 import com.example.ui.theme.AKitTheme
 import com.example.ui.theme.MonoLabelStyle
@@ -436,19 +442,52 @@ private fun ChargingAodScreen(
             }
             .testTag("charging_aod_root"),
     ) {
-        com.example.feature.aod.AodAnimatedBackground(
-            theme = prefs.aodBackgroundTheme,
-            accentColor = accent,
-            batteryLevelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
-            wattage = if (state.hasLiveReading) state.wattage else 18.5f,
-            isCharging = if (state.hasLiveReading) state.isCharging else true,
-            chargingSpeedMultiplier = (0.85f + (abs(state.wattage) / 22f)).coerceIn(0.75f, 2.3f),
-            compactMode = false,
-            powerSavingSlowAnim = isPowerSavingIdle || prefs.powerSavingMode,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = screenDimAlpha },
-        )
+        var customBgBitmap by remember { mutableStateOf<Bitmap?>(null) }
+        LaunchedEffect(prefs.aodCustomBgEnabled, prefs.aodCustomBgVersion) {
+            customBgBitmap = if (prefs.aodCustomBgEnabled) {
+                AodBackgroundImageStore.loadBitmap(context, maxSidePx = 1440)
+            } else {
+                null
+            }
+        }
+        val activeCustomBg = customBgBitmap
+        if (prefs.aodCustomBgEnabled && activeCustomBg != null) {
+            val blurDp = (prefs.aodCustomBgBlur * 26f).dp
+            Image(
+                bitmap = activeCustomBg.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = screenDimAlpha }
+                    .then(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.aodCustomBgBlur > 0.01f) {
+                            Modifier.blur(blurDp)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = prefs.aodCustomBgDim.coerceIn(0f, 0.90f))),
+            )
+        } else {
+            com.example.feature.aod.AodAnimatedBackground(
+                theme = prefs.aodBackgroundTheme,
+                accentColor = accent,
+                batteryLevelPercent = if (state.hasLiveReading) state.exactLevelPercent else 72.4f,
+                wattage = if (state.hasLiveReading) state.wattage else 18.5f,
+                isCharging = if (state.hasLiveReading) state.isCharging else true,
+                chargingSpeedMultiplier = (0.85f + (abs(state.wattage) / 22f)).coerceIn(0.75f, 2.3f),
+                compactMode = false,
+                powerSavingSlowAnim = isPowerSavingIdle || prefs.powerSavingMode,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = screenDimAlpha },
+            )
+        }
 
         BoxWithConstraints(
             modifier = Modifier

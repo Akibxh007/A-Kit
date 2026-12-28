@@ -8,7 +8,7 @@
     <string name="nav_clock">Clock</string>
     <string name="nav_design">Design</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">Share</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">Settings</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">On</string>
     <string name="qs_tile_state_off">Off</string>
     <string name="qs_tile_state_perm">Allow access</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">Dismiss</string>
+    <string name="room_tab_label">Group Room</string>
+    <string name="room_hero_title">Offline Group Room</string>
+    <string name="room_hero_subtitle">Create a temporary local room to share files and snippets with nearby phones and browsers at once. Closing wipes the session instantly.</string>
+    <string name="room_create_btn">Create Group</string>
+    <string name="room_join_qr_btn">Join via QR</string>
+    <string name="room_join_manual_title">Join by IP &amp; Code</string>
+    <string name="room_host_ip_label">Host IP or URL</string>
+    <string name="room_code_label">6-Char Code</string>
+    <string name="room_join_btn">Join Room</string>
+    <string name="room_devices_count">%1$d device(s) in room</string>
+    <string name="room_joined_host">Connected to %1$s • %2$d online</string>
+    <string name="room_qr_cd">Group Room QR code</string>
+    <string name="room_allow_members_title">Allow members to send</string>
+    <string name="room_allow_members_sub">Let joined devices upload files and share clipboard notes</string>
+    <string name="room_send_to_all">Send to All</string>
+    <string name="room_add_files">Add Files</string>
+    <string name="room_close_btn">Close Room</string>
+    <string name="room_leave_btn">Leave Room</string>
+    <string name="room_live_transfers">Live Transfers</string>
+    <string name="room_clipboard_title">Clipboard Sync</string>
+    <string name="room_clipboard_hint">Type or paste text to share with everyone…</string>
+    <string name="room_shared_files">Shared Files</string>
+    <string name="room_no_files_yet">No files shared yet. Add files to broadcast to the room.</string>
+    <string name="room_download_btn">Download</string>
+    <string name="design_helper_caption">Tap any UI or AOD visual style below to preview and apply it live.</string>
+    <string name="design_custom_bg_title">Custom AOD Background</string>
+    <string name="design_custom_bg_subtitle">Pick a local photo for Charging AOD. Unset stays pure AMOLED black.</string>
+    <string name="design_custom_bg_pick">Choose Photo</string>
+    <string name="design_custom_bg_reset">Remove</string>
+    <string name="design_custom_bg_dim">Background Dim</string>
+    <string name="design_custom_bg_blur">Soft Blur</string>
+    <string name="design_custom_bg_blur_fallback">Hardware blur requires Android 12+. Dimming remains active.</string>
 </resources>

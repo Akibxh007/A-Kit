@@ -8,7 +8,7 @@
     <string name="nav_clock">الساعة</string>
     <string name="nav_design">التصميم</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">مشاركة</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">الإعدادات</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">تشغيل</string>
     <string name="qs_tile_state_off">إيقاف</string>
     <string name="qs_tile_state_perm">السماح بالوصول</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">إغلاق</string>
+    <string name="room_tab_label">غرفة جماعية</string>
+    <string name="room_hero_title">غرفة جماعية دون إنترنت</string>
+    <string name="room_hero_subtitle">أنشئ غرفة محلية مؤقتة لمشاركة الملفات والملاحظات مع الهواتف والمتصفحات القريبة دفعة واحدة. يتم مسح الجلسة فوراً عند الإغلاق.</string>
+    <string name="room_create_btn">إنشاء غرفة</string>
+    <string name="room_join_qr_btn">انضمام عبر QR</string>
+    <string name="room_join_manual_title">انضمام عبر IP والرمز</string>
+    <string name="room_host_ip_label">عنوان IP أو رابط المضيف</string>
+    <string name="room_code_label">رمز من 6 أحرف</string>
+    <string name="room_join_btn">انضمام إلى الغرفة</string>
+    <string name="room_devices_count">%1$d جهاز في الغرفة</string>
+    <string name="room_joined_host">متصل بـ %1$s • %2$d متصل</string>
+    <string name="room_qr_cd">رمز QR للغرفة الجماعية</string>
+    <string name="room_allow_members_title">السماح للأعضاء بالإرسال</string>
+    <string name="room_allow_members_sub">السماح للأجهزة المنضمة برفع الملفات ومشاركة الحافظة</string>
+    <string name="room_send_to_all">إرسال للجميع</string>
+    <string name="room_add_files">إضافة ملفات</string>
+    <string name="room_close_btn">إغلاق الغرفة</string>
+    <string name="room_leave_btn">مغادرة الغرفة</string>
+    <string name="room_live_transfers">التحويلات المباشرة</string>
+    <string name="room_clipboard_title">مزامنة الحافظة</string>
+    <string name="room_clipboard_hint">اكتب أو الصق نصاً لمشاركته مع الجميع…</string>
+    <string name="room_shared_files">الملفات المشتركة</string>
+    <string name="room_no_files_yet">لا توجد ملفات مشتركة بعد. أضف ملفات لبثها إلى الغرفة.</string>
+    <string name="room_download_btn">تنزيل</string>
+    <string name="design_helper_caption">اضغط على أي نمط واجهة أو AOD أدناه للمعاينة والتطبيق الفوري.</string>
+    <string name="design_custom_bg_title">خلفية AOD مخصصة</string>
+    <string name="design_custom_bg_subtitle">اختر صورة محلية لشاشة شحن AOD. عند الإلغاء تبقى سوداء بالكامل AMOLED.</string>
+    <string name="design_custom_bg_pick">اختيار صورة</string>
+    <string name="design_custom_bg_reset">إزالة</string>
+    <string name="design_custom_bg_dim">تعتيم الخلفية</string>
+    <string name="design_custom_bg_blur">تمويه ناعم</string>
+    <string name="design_custom_bg_blur_fallback">التمويه العتادي يتطلب Android 12+. يبقى التعتيم فعالاً.</string>
 </resources>

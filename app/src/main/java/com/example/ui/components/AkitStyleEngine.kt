@@ -949,21 +949,28 @@ fun UiStylePreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val isDark = isAkitDarkTheme()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val interactionSource = rememberPressInteractionSource()
     val cardShape = resolveStyleShape(style, RoundedCornerShape(20.dp))
     val readableAccent = remember(accentColor, isDark) {
         ensureReadableAccent(accentColor, isDark)
     }
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
         shape = cardShape,
         color = Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 2.2.dp else 1.dp,
             color = if (selected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
         ),
         modifier = modifier
             .width(148.dp)
+            .expressivePressScale(interactionSource)
             .testTag("ui_style_option_${style.storageKey}"),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1011,12 +1018,24 @@ fun UiStylePreviewCard(
                     }
 
                     if (selected) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "Active style",
-                            tint = readableAccent,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "ACTIVE",
+                                style = MonoLabelStyle.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                color = readableAccent,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = "Active style",
+                                tint = readableAccent,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
                 }
 

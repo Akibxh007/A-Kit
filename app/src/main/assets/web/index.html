@@ -1,61 +1,141 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>A-Kit Universal Drop — {{DEVICE_NAME}}</title>
-<link rel="stylesheet" href="/styles.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>A-Kit Share — {{DEVICE_NAME}}</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-<div class="wrap">
-  <header class="header">
-    <div class="brand">
-      <h1>A-Kit Universal Drop</h1>
-      <p>Connected to {{DEVICE_NAME}} • 100% Offline LAN</p>
-    </div>
-    <div class="header-actions">
-      <a id="openInAppBtn" class="btn-link btn-secondary btn-pill" href="#">Open in A-Kit App</a>
-      <div class="pill"><span class="dot"></span>LOCAL P2P</div>
-    </div>
-  </header>
+  <div class="ambient" aria-hidden="true"></div>
 
-  <section class="card">
-    <div class="card-title">
-      <h2>Quick Text &amp; Code Snippet</h2>
-      <span class="badge">LIVE SYNC</span>
-    </div>
-    <textarea id="snippetInput" placeholder="Paste text, link, or code snippet to send instantly to {{DEVICE_NAME}}..."></textarea>
-    <div class="btn-row">
-      <button class="btn-primary" id="sendSnippetBtn">Send to Phone</button>
-    </div>
-    <div id="snippetsList" class="list"></div>
-  </section>
+  <div class="shell">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12" />
+            <path d="m7 8 5-5 5 5" />
+            <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1 id="pageTitle">A-Kit Share</h1>
+          <p id="pageSubtitle">Connected to {{DEVICE_NAME}} • Offline LAN</p>
+        </div>
+      </div>
 
-  <section class="card">
-    <div class="card-title">
-      <h2>Upload Media &amp; Files</h2>
-      <span class="badge">SAVES TO DOWNLOADS/A-KIT</span>
-    </div>
-    <input type="file" id="fileInput" multiple hidden />
-    <div class="dropzone" id="dropzone">
-      <p>Tap to Choose Files or Drag &amp; Drop Here</p>
-      <span>Images, screenshots, PDFs, or any file — full local Wi-Fi speed</span>
-    </div>
-    <div class="progress-wrap" id="progressWrap">
-      <span class="badge" id="progressLabel">Uploading...</span>
-      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    </div>
-  </section>
+      <div class="topbar-meta">
+        <span class="status-pill" id="modeBadge"><span class="dot"></span><span id="modeBadgeText">UNIVERSAL DROP</span></span>
+        <span class="status-pill subtle hidden" id="roomCodePill">CODE <strong id="roomCodeText">------</strong></span>
+        <span class="status-pill subtle hidden" id="deviceCountPill"><strong id="deviceCountText">1</strong>&nbsp;ONLINE</span>
+        <a id="openInAppBtn" class="btn btn-ghost btn-sm" href="#">Open App</a>
+      </div>
+    </header>
 
-  <section class="card">
-    <div class="card-title">
-      <h2>Shared Media &amp; Files</h2>
-      <span class="badge" id="filesCountBadge">0 FILES</span>
-    </div>
-    <div id="filesList" class="list"></div>
-  </section>
-</div>
-<div class="toast" id="toast"></div>
-<script src="/app.js"></script>
+    <main class="grid-layout">
+      <!-- Left column: Upload & Clipboard Sync -->
+      <div class="col-stack">
+        <section class="card glass" id="uploadCard">
+          <div class="card-head">
+            <div>
+              <h2>Send Files</h2>
+              <p class="card-sub" id="uploadSubtitle">Zero cloud • Full local Wi-Fi transfer speed</p>
+            </div>
+            <span class="chip" id="uploadPolicyChip">OPEN</span>
+          </div>
+
+          <input type="file" id="fileInput" multiple hidden />
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop files to upload">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <strong>Drop files here or tap to browse</strong>
+            <span>Photos, videos, PDFs, APKs, or archives — streamed directly over Wi-Fi</span>
+          </div>
+
+          <div id="memberUploadBlocked" class="notice hidden">
+            The room host temporarily paused member uploads. You can still download all shared files in real time.
+          </div>
+
+          <div class="queue-list" id="uploadQueue" aria-live="polite"></div>
+        </section>
+
+        <section class="card glass">
+          <div class="card-head">
+            <div>
+              <h2>Clipboard Quick-Sync</h2>
+              <p class="card-sub">Push links, notes, or snippets instantly</p>
+            </div>
+            <span class="chip accent">LIVE SYNC</span>
+          </div>
+
+          <textarea id="snippetInput" rows="3" placeholder="Paste text, link, or code snippet to send to {{DEVICE_NAME}}..."></textarea>
+          <div class="action-row">
+            <span class="hint-mono" id="snippetHint">Ctrl/Cmd + Enter to send</span>
+            <button class="btn btn-primary" id="sendSnippetBtn" type="button">Send Snippet</button>
+          </div>
+          <div class="list" id="snippetsList"></div>
+        </section>
+      </div>
+
+      <!-- Right column: Shared Files Feed & Room Roster -->
+      <div class="col-stack">
+        <section class="card glass hidden" id="roomMembersCard">
+          <div class="card-head">
+            <div>
+              <h2 id="roomCardTitle">Group Room</h2>
+              <p class="card-sub" id="roomCardSub">Temporary offline hub • Zero trace when closed</p>
+            </div>
+            <span class="chip accent" id="liveTransportChip">LIVE</span>
+          </div>
+          <div class="members-wrap" id="membersList"></div>
+        </section>
+
+        <section class="card glass">
+          <div class="card-head">
+            <div>
+              <h2>Shared Files</h2>
+              <p class="card-sub" id="filesSubtitle">Ready to download over LAN</p>
+            </div>
+            <div class="head-actions">
+              <span class="chip" id="filesCountBadge">0 FILES</span>
+              <button class="btn btn-secondary btn-sm hidden" id="downloadAllBtn" type="button">Download All</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input type="search" id="searchInput" placeholder="Search files by name or sender..." autocomplete="off" />
+            </div>
+            <div class="filter-pills" id="filterPills" role="tablist" aria-label="Filter files">
+              <button type="button" class="filter-btn active" data-filter="all">All</button>
+              <button type="button" class="filter-btn" data-filter="images">Images</button>
+              <button type="button" class="filter-btn" data-filter="videos">Media</button>
+              <button type="button" class="filter-btn" data-filter="docs">Files</button>
+            </div>
+          </div>
+
+          <div class="files-grid" id="filesList"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>A-Kit Offline Share • Zero Internet • Zero Trackers • Temporary LAN Session</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
 </body>
 </html>

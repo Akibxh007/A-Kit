@@ -8,7 +8,7 @@
     <string name="nav_clock">Reloj</string>
     <string name="nav_design">Diseño</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">Compartir</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">Ajustes</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">Activado</string>
     <string name="qs_tile_state_off">Desactivado</string>
     <string name="qs_tile_state_perm">Permitir acceso</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">Cerrar</string>
+    <string name="room_tab_label">Sala grupal</string>
+    <string name="room_hero_title">Sala grupal sin conexión</string>
+    <string name="room_hero_subtitle">Crea una sala local temporal para compartir archivos y notas con teléfonos y navegadores cercanos a la vez. Al cerrar se borra al instante.</string>
+    <string name="room_create_btn">Crear grupo</string>
+    <string name="room_join_qr_btn">Unirse por QR</string>
+    <string name="room_join_manual_title">Unirse por IP y código</string>
+    <string name="room_host_ip_label">IP o URL del anfitrión</string>
+    <string name="room_code_label">Código de 6 caracteres</string>
+    <string name="room_join_btn">Unirse a la sala</string>
+    <string name="room_devices_count">%1$d dispositivo(s) en la sala</string>
+    <string name="room_joined_host">Conectado a %1$s • %2$d en línea</string>
+    <string name="room_qr_cd">Código QR de la sala grupal</string>
+    <string name="room_allow_members_title">Permitir enviar a miembros</string>
+    <string name="room_allow_members_sub">Permite que los dispositivos unidos suban archivos y compartan portapapeles</string>
+    <string name="room_send_to_all">Enviar a todos</string>
+    <string name="room_add_files">Añadir archivos</string>
+    <string name="room_close_btn">Cerrar sala</string>
+    <string name="room_leave_btn">Salir de la sala</string>
+    <string name="room_live_transfers">Transferencias en vivo</string>
+    <string name="room_clipboard_title">Portapapeles compartido</string>
+    <string name="room_clipboard_hint">Escribe o pega texto para compartirlo con todos…</string>
+    <string name="room_shared_files">Archivos compartidos</string>
+    <string name="room_no_files_yet">Aún no hay archivos compartidos. Añade archivos para enviarlos a la sala.</string>
+    <string name="room_download_btn">Descargar</string>
+    <string name="design_helper_caption">Toca cualquier estilo de interfaz o AOD para previsualizarlo y aplicarlo al instante.</string>
+    <string name="design_custom_bg_title">Fondo AOD personalizado</string>
+    <string name="design_custom_bg_subtitle">Elige una foto local para AOD de carga. Sin foto se mantiene negro AMOLED puro.</string>
+    <string name="design_custom_bg_pick">Elegir foto</string>
+    <string name="design_custom_bg_reset">Quitar</string>
+    <string name="design_custom_bg_dim">Atenuación del fondo</string>
+    <string name="design_custom_bg_blur">Desenfoque suave</string>
+    <string name="design_custom_bg_blur_fallback">El desenfoque por hardware requiere Android 12+. La atenuación sigue activa.</string>
 </resources>

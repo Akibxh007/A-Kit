@@ -29,19 +29,19 @@ enum class AKitDestination(
         unselectedIcon = Icons.Outlined.Bolt,
         testTag = "nav_tab_power",
     ),
-    CLOCK(
-        route = "clock",
-        labelRes = R.string.nav_clock,
-        selectedIcon = Icons.Rounded.Schedule,
-        unselectedIcon = Icons.Outlined.Schedule,
-        testTag = "nav_tab_clock",
-    ),
     DESIGN(
         route = "design",
         labelRes = R.string.nav_design,
         selectedIcon = Icons.Rounded.Palette,
         unselectedIcon = Icons.Outlined.Palette,
         testTag = "nav_tab_design",
+    ),
+    CLOCK(
+        route = "clock",
+        labelRes = R.string.nav_clock,
+        selectedIcon = Icons.Rounded.Schedule,
+        unselectedIcon = Icons.Outlined.Schedule,
+        testTag = "nav_tab_clock",
     ),
     SNAPCLEAN(
         route = "snapclean",

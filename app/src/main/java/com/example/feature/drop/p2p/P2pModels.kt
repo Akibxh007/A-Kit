@@ -7,6 +7,7 @@ import java.util.Locale
 enum class DropTabMode {
     FAST_P2P,
     WEB_PC_DROP,
+    GROUP_ROOM,
 }
 
 enum class P2pScreenRoute {

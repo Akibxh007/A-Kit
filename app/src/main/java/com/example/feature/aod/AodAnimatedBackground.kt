@@ -11,9 +11,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -96,16 +102,32 @@ fun AodAnimatedBackground(
     }
     val effectiveCycleMs = if (powerSavingSlowAnim) (baseCycleMs * 2.2f).toInt() else baseCycleMs
 
-    val transition = rememberInfiniteTransition(label = "aod_anim_${theme.storageKey}")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = effectiveCycleMs, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "aod_anim_phase",
-    )
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val phaseState = if (isResumed) {
+        val transition = rememberInfiniteTransition(label = "aod_anim_${theme.storageKey}")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = effectiveCycleMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "aod_anim_phase",
+        )
+    } else {
+        remember { mutableStateOf(0.25f) }
+    }
 
     val streamParticles = remember(compactMode) { buildStreamParticles(if (compactMode) 16 else 32) }
     val bubbles = remember(compactMode) { buildLiquidBubbles(if (compactMode) 10 else 22) }
@@ -120,7 +142,7 @@ fun AodAnimatedBackground(
         drawAodAnimationFrame(
             theme = theme,
             accentColor = accentColor,
-            phase = phase.safeUnitProgress(0f),
+            phase = phaseState.value.safeUnitProgress(0f),
             batteryLevelPercent = safeLevel,
             wattage = safeWatts,
             isCharging = isCharging,

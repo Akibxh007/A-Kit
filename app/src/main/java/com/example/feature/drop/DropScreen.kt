@@ -118,6 +118,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.feature.drop.p2p.DropTabMode
 import com.example.feature.drop.p2p.FastP2pScreen
 import com.example.feature.drop.p2p.FastP2pViewModel
+import com.example.feature.drop.room.GroupRoomScreen
+import com.example.feature.drop.room.GroupRoomViewModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -141,6 +143,7 @@ fun DropScreen(
 ) {
     var activeMode by rememberSaveable { mutableStateOf(DropTabMode.FAST_P2P) }
     val p2pViewModel: FastP2pViewModel = viewModel()
+    val roomViewModel: GroupRoomViewModel = viewModel()
     val layoutDirection = LocalLayoutDirection.current
 
     androidx.compose.runtime.LaunchedEffect(openFastP2pShareRequested) {
@@ -164,7 +167,7 @@ fun DropScreen(
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .widthIn(max = 680.dp)
                 .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag("drop_mode_segmented_row"),
@@ -172,7 +175,7 @@ fun DropScreen(
             SegmentedButton(
                 selected = activeMode == DropTabMode.FAST_P2P,
                 onClick = { activeMode = DropTabMode.FAST_P2P },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
                 icon = {
                     SegmentedButtonDefaults.Icon(active = activeMode == DropTabMode.FAST_P2P)
                 },
@@ -180,15 +183,16 @@ fun DropScreen(
             ) {
                 Text(
                     text = stringResource(R.string.drop_tab_fast_p2p),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             SegmentedButton(
                 selected = activeMode == DropTabMode.WEB_PC_DROP,
                 onClick = { activeMode = DropTabMode.WEB_PC_DROP },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
                 icon = {
                     SegmentedButtonDefaults.Icon(active = activeMode == DropTabMode.WEB_PC_DROP)
                 },
@@ -196,9 +200,27 @@ fun DropScreen(
             ) {
                 Text(
                     text = stringResource(R.string.drop_tab_universal),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            SegmentedButton(
+                selected = activeMode == DropTabMode.GROUP_ROOM,
+                onClick = { activeMode = DropTabMode.GROUP_ROOM },
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = activeMode == DropTabMode.GROUP_ROOM)
+                },
+                modifier = Modifier.testTag("drop_mode_group_room"),
+            ) {
+                Text(
+                    text = stringResource(R.string.room_tab_label),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -210,16 +232,20 @@ fun DropScreen(
             bottom = contentPadding.calculateBottomPadding(),
         )
 
-        if (activeMode == DropTabMode.FAST_P2P) {
-            FastP2pScreen(
+        when (activeMode) {
+            DropTabMode.FAST_P2P -> FastP2pScreen(
                 viewModel = p2pViewModel,
                 contentPadding = childPadding,
                 onFullScreenSubscreenChanged = onFullScreenSubscreenChanged,
                 modifier = Modifier.weight(1f),
             )
-        } else {
-            WebPcDropScreen(
+            DropTabMode.WEB_PC_DROP -> WebPcDropScreen(
                 viewModel = viewModel,
+                contentPadding = childPadding,
+                modifier = Modifier.weight(1f),
+            )
+            DropTabMode.GROUP_ROOM -> GroupRoomScreen(
+                viewModel = roomViewModel,
                 contentPadding = childPadding,
                 modifier = Modifier.weight(1f),
             )

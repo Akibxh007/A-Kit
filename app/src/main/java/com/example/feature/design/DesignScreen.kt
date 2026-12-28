@@ -1,8 +1,14 @@
 package com.example.feature.design
 
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,15 +62,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.example.feature.aod.AodBackgroundImageStore
+import com.example.ui.components.expressiveExpandableSize
+import com.example.ui.components.expressivePressScale
 import com.example.ui.components.mouseDragToScroll
+import com.example.ui.components.rememberPressInteractionSource
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,12 +146,41 @@ fun DesignScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val powerState by powerViewModel.uiState.collectAsStateWithLifecycle()
     val mediaSnapshot by AodNotificationBridgeService.mediaSnapshot.collectAsStateWithLifecycle()
     val activeNotifications by AodNotificationBridgeService.notifications.collectAsStateWithLifecycle()
     val design = LocalAKitDesign.current
 
     var showCustomColorPicker by remember { mutableStateOf(false) }
+    var customBgBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(preferences.aodCustomBgEnabled, preferences.aodCustomBgVersion) {
+        customBgBitmap = if (preferences.aodCustomBgEnabled) {
+            AodBackgroundImageStore.loadBitmap(context, maxSidePx = 1080)
+        } else {
+            null
+        }
+    }
+
+    val aodBgPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = AodBackgroundImageStore.saveFromUri(context, uri)
+                if (saved) {
+                    onUpdatePreferences {
+                        it.copy(
+                            aodCustomBgEnabled = true,
+                            aodCustomBgVersion = it.aodCustomBgVersion + 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     val previewAccent by animateColorAsState(
         targetValue = when (preferences.accentSwatch) {
@@ -280,6 +330,17 @@ fun DesignScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+        item(key = "design_helper_caption") {
+            Text(
+                text = stringResource(com.example.R.string.design_helper_caption),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .widthIn(max = contentMaxWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+            )
+        }
         if (isWideLayout) {
             item(key = "design_wide_hero_studio") {
                 Row(
@@ -303,6 +364,7 @@ fun DesignScreen(
                             metrics = resolvedMetrics,
                             media = mediaSnapshot,
                             notifications = activeNotifications,
+                            customBgBitmap = customBgBitmap,
                         )
                     }
 
@@ -359,6 +421,7 @@ fun DesignScreen(
                         metrics = resolvedMetrics,
                         media = mediaSnapshot,
                         notifications = activeNotifications,
+                        customBgBitmap = customBgBitmap,
                     )
                     actionBarContent()
                 }
@@ -467,6 +530,178 @@ fun DesignScreen(
                                     color = previewAccent,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2D. Custom Charging AOD Background Picture (zero storage permission PickVisualMedia)
+        item(key = "design_custom_aod_bg_card") {
+            LiquidGlassCard(
+                shape = RoundedCornerShape(22.dp),
+                accentColor = previewAccent,
+                selected = preferences.aodCustomBgEnabled && customBgBitmap != null,
+                modifier = Modifier
+                    .widthIn(max = contentMaxWidth)
+                    .fillMaxWidth()
+                    .expressiveExpandableSize()
+                    .testTag("design_custom_aod_bg_card"),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Image,
+                                contentDescription = null,
+                                tint = previewAccent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(com.example.R.string.design_custom_bg_title),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                )
+                                Text(
+                                    text = stringResource(com.example.R.string.design_custom_bg_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                aodBgPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("design_pick_aod_bg_button"),
+                        ) {
+                            Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(com.example.R.string.design_custom_bg_pick),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+
+                        if (preferences.aodCustomBgEnabled && customBgBitmap != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch {
+                                        AodBackgroundImageStore.clear(context)
+                                        onUpdatePreferences {
+                                            it.copy(
+                                                aodCustomBgEnabled = false,
+                                                aodCustomBgVersion = it.aodCustomBgVersion + 1,
+                                            )
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("design_clear_aod_bg_button"),
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(com.example.R.string.design_custom_bg_reset),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+
+                    if (preferences.aodCustomBgEnabled && customBgBitmap != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(com.example.R.string.design_custom_bg_dim),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    text = "${(preferences.aodCustomBgDim * 100f).roundToInt()}%",
+                                    style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                    color = previewAccent,
+                                )
+                            }
+                            Slider(
+                                value = preferences.aodCustomBgDim,
+                                onValueChange = { dim ->
+                                    onUpdatePreferences { it.copy(aodCustomBgDim = dim.coerceIn(0f, 0.90f)) }
+                                },
+                                valueRange = 0f..0.90f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = previewAccent,
+                                    activeTrackColor = previewAccent,
+                                ),
+                                modifier = Modifier.testTag("design_aod_bg_dim_slider"),
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(com.example.R.string.design_custom_bg_blur),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        "${(preferences.aodCustomBgBlur * 100f).roundToInt()}%"
+                                    } else {
+                                        stringResource(com.example.R.string.design_custom_bg_blur_fallback)
+                                    },
+                                    style = MonoLabelStyle.copy(fontWeight = FontWeight.Bold),
+                                    color = previewAccent,
+                                )
+                            }
+                            Slider(
+                                value = preferences.aodCustomBgBlur,
+                                onValueChange = { blur ->
+                                    onUpdatePreferences { it.copy(aodCustomBgBlur = blur.coerceIn(0f, 1f)) }
+                                },
+                                valueRange = 0f..1f,
+                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = previewAccent,
+                                    activeTrackColor = previewAccent,
+                                ),
+                                modifier = Modifier.testTag("design_aod_bg_blur_slider"),
+                            )
                         }
                     }
                 }
@@ -984,6 +1219,7 @@ private fun LivePhoneMockupPreview(
     metrics: List<ResolvedAodMetric>,
     media: AodMediaSnapshot?,
     notifications: List<AodNotificationBadge>,
+    customBgBitmap: Bitmap? = null,
 ) {
     val previewPercent = if (powerState.hasLiveReading) powerState.exactLevelPercent else 74.2f
     val previewCharging = if (powerState.hasLiveReading) powerState.isCharging else true
@@ -1012,17 +1248,40 @@ private fun LivePhoneMockupPreview(
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color.Black),
         ) {
-            AodAnimatedBackground(
-                theme = preferences.aodBackgroundTheme,
-                accentColor = accentColor,
-                batteryLevelPercent = previewPercent,
-                wattage = previewWatts,
-                isCharging = previewCharging,
-                chargingSpeedMultiplier = (0.85f + abs(previewWatts) / 22f).coerceIn(0.75f, 2.2f),
-                compactMode = true,
-                powerSavingSlowAnim = preferences.powerSavingMode,
-                modifier = Modifier.matchParentSize(),
-            )
+            if (preferences.aodCustomBgEnabled && customBgBitmap != null) {
+                val blurDp = (preferences.aodCustomBgBlur * 22f).dp
+                Image(
+                    bitmap = customBgBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && preferences.aodCustomBgBlur > 0.01f) {
+                                Modifier.blur(blurDp)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color.Black.copy(alpha = preferences.aodCustomBgDim.coerceIn(0f, 0.90f))),
+                )
+            } else {
+                AodAnimatedBackground(
+                    theme = preferences.aodBackgroundTheme,
+                    accentColor = accentColor,
+                    batteryLevelPercent = previewPercent,
+                    wattage = previewWatts,
+                    isCharging = previewCharging,
+                    chargingSpeedMultiplier = (0.85f + abs(previewWatts) / 22f).coerceIn(0.75f, 2.2f),
+                    compactMode = true,
+                    powerSavingSlowAnim = preferences.powerSavingMode,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
 
             Column(
                 modifier = Modifier
@@ -1223,14 +1482,20 @@ private fun VisualStylePickerCard(
     cardWidth: Dp = 176.dp,
     previewContent: @Composable () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = rememberPressInteractionSource()
     LiquidGlassCard(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         shape = RoundedCornerShape(22.dp),
         selected = selected,
         accentColor = accentColor,
         elevation = if (selected) 8.dp else 4.dp,
         modifier = Modifier
             .width(cardWidth)
+            .expressivePressScale(interactionSource)
             .testTag(testTagName),
     ) {
         Column(

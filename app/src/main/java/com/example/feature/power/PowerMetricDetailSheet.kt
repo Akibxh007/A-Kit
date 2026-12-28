@@ -933,7 +933,7 @@ private fun metricTechnicalExplanation(type: PowerMetricType): MetricExplanation
     )
     PowerMetricType.TEMPERATURE -> MetricExplanation(
         heading = "Thermal Envelope & Longevity",
-        body = "Heat is the #1 accelerator of permanent Li-ion capacity loss. Optimal operating and charging temperatures stay between 20°C and 38°C. Sustaining 42°C+ during fast charging increases internal resistance—enable Thermal Guard to stay alerted.",
+        body = "Heat is the #1 accelerator of permanent Li-ion capacity loss. Optimal operating and charging temperatures stay between 22°C and 35°C. Sustaining 42°C+ during fast charging increases internal resistance—enable Thermal Guard to stay alerted.",
     )
     PowerMetricType.HEALTH -> MetricExplanation(
         heading = "State of Health (SoH) vs. Charge Level",

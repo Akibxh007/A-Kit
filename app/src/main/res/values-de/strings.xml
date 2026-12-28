@@ -8,7 +8,7 @@
     <string name="nav_clock">Uhr</string>
     <string name="nav_design">Design</string>
     <string name="nav_snapclean">SnapClean</string>
-    <string name="nav_drop">Drop</string>
+    <string name="nav_drop">Teilen</string>
 
     <!-- Settings & Language -->
     <string name="settings_title">Einstellungen</string>
@@ -391,4 +391,38 @@
     <string name="qs_tile_state_on">Ein</string>
     <string name="qs_tile_state_off">Aus</string>
     <string name="qs_tile_state_perm">Zugriff erlauben</string>
+    <!-- v2.0.0 Share Tab, Group Room & Custom AOD Background -->
+    <string name="cd_dismiss">Schließen</string>
+    <string name="room_tab_label">Gruppenraum</string>
+    <string name="room_hero_title">Offline-Gruppenraum</string>
+    <string name="room_hero_subtitle">Erstelle einen temporären lokalen Raum, um Dateien und Notizen gleichzeitig mit Geräten und Browsern in der Nähe zu teilen. Beim Schließen wird alles sofort gelöscht.</string>
+    <string name="room_create_btn">Gruppe erstellen</string>
+    <string name="room_join_qr_btn">Per QR beitreten</string>
+    <string name="room_join_manual_title">Per IP &amp; Code beitreten</string>
+    <string name="room_host_ip_label">Host-IP oder URL</string>
+    <string name="room_code_label">6-stelliger Code</string>
+    <string name="room_join_btn">Raum beitreten</string>
+    <string name="room_devices_count">%1$d Gerät(e) im Raum</string>
+    <string name="room_joined_host">Verbunden mit %1$s • %2$d online</string>
+    <string name="room_qr_cd">Gruppenraum-QR-Code</string>
+    <string name="room_allow_members_title">Mitgliedern Senden erlauben</string>
+    <string name="room_allow_members_sub">Beigetretenen Geräten erlauben, Dateien hochzuladen und Notizen zu teilen</string>
+    <string name="room_send_to_all">An alle senden</string>
+    <string name="room_add_files">Dateien hinzufügen</string>
+    <string name="room_close_btn">Raum schließen</string>
+    <string name="room_leave_btn">Raum verlassen</string>
+    <string name="room_live_transfers">Laufende Übertragungen</string>
+    <string name="room_clipboard_title">Zwischenablage-Sync</string>
+    <string name="room_clipboard_hint">Text eingeben oder einfügen, um ihn mit allen zu teilen…</string>
+    <string name="room_shared_files">Geteilte Dateien</string>
+    <string name="room_no_files_yet">Noch keine Dateien geteilt. Füge Dateien hinzu, um sie im Raum zu senden.</string>
+    <string name="room_download_btn">Herunterladen</string>
+    <string name="design_helper_caption">Tippe auf einen UI- oder AOD-Stil, um ihn live anzuzeigen und anzuwenden.</string>
+    <string name="design_custom_bg_title">Eigener AOD-Hintergrund</string>
+    <string name="design_custom_bg_subtitle">Wähle ein lokales Foto für das Lade-AOD. Ohne Foto bleibt es tiefschwarz (AMOLED).</string>
+    <string name="design_custom_bg_pick">Foto wählen</string>
+    <string name="design_custom_bg_reset">Entfernen</string>
+    <string name="design_custom_bg_dim">Hintergrund dimmen</string>
+    <string name="design_custom_bg_blur">Sanfte Unschärfe</string>
+    <string name="design_custom_bg_blur_fallback">Hardware-Unschärfe erfordert Android 12+. Dimmen bleibt aktiv.</string>
 </resources>
