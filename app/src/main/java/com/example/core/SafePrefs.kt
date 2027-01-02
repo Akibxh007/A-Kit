@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.datastore.preferences.core.Preferences
+import com.example.feature.update.UpdateCheckWorker
 
 /**
  * Centralized, crash-proof preference access, enum parsing, schema migration, and floating-point
@@ -198,13 +199,17 @@ object SafePrefs {
 
     private fun sanitizeUpdatePrefs(context: Context) {
         runCatching {
-            val prefs = context.getSharedPreferences("akit_update_prefs", Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences(UpdateCheckWorker.PREFS_NAME, Context.MODE_PRIVATE)
             val all = runCatching { prefs.all }.getOrDefault(emptyMap())
             if (all.isEmpty()) return
             val editor = prefs.edit()
             var dirty = false
-            val raw = all["last_notified_tag"]
+            val raw = all[UpdateCheckWorker.KEY_LAST_NOTIFIED_TAG]
             if (raw != null && raw !is String) {
+                editor.remove(UpdateCheckWorker.KEY_LAST_NOTIFIED_TAG)
+                dirty = true
+            }
+            if (all.containsKey("last_notified_tag")) {
                 editor.remove("last_notified_tag")
                 dirty = true
             }

@@ -1,5 +1,6 @@
 package com.example.feature.drop.http;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -85,6 +86,86 @@ public final class HttpHeaderUtils {
             offset += read;
         }
         return offset == count ? out : Arrays.copyOf(out, offset);
+    }
+
+    /**
+     * Reads a bounded {@code Transfer-Encoding: chunked} HTTP/1.1 body into memory safely.
+     * Parses hex chunk sizes, strips chunk extensions and CRLF terminators, consumes trailers,
+     * and enforces {@code maxBytes} strictly to prevent OOM.
+     */
+    public static byte[] readChunkedBody(InputStream input, int maxBytes) throws IOException {
+        if (maxBytes <= 0) {
+            return new byte[0];
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(maxBytes, 4096));
+        byte[] scratch = new byte[Math.min(maxBytes, 4096)];
+
+        while (true) {
+            String sizeLine = readAsciiLine(input);
+            if (sizeLine == null) {
+                break;
+            }
+            int semi = sizeLine.indexOf(';');
+            String hex = (semi >= 0 ? sizeLine.substring(0, semi) : sizeLine).trim();
+            if (hex.isEmpty()) {
+                continue;
+            }
+            long chunkSize;
+            try {
+                chunkSize = Long.parseLong(hex, 16);
+            } catch (NumberFormatException ignored) {
+                break;
+            }
+            if (chunkSize < 0L) {
+                break;
+            }
+            if (chunkSize == 0L) {
+                // Consume optional trailing headers until the terminating empty line.
+                while (true) {
+                    String trailer = readAsciiLine(input);
+                    if (trailer == null || trailer.isEmpty()) {
+                        break;
+                    }
+                }
+                break;
+            }
+
+            long remaining = chunkSize;
+            while (remaining > 0L) {
+                int toRead = (int) Math.min(scratch.length, remaining);
+                int read = input.read(scratch, 0, toRead);
+                if (read <= 0) {
+                    return out.toByteArray();
+                }
+                int spaceLeft = maxBytes - out.size();
+                if (spaceLeft > 0) {
+                    out.write(scratch, 0, Math.min(read, spaceLeft));
+                }
+                remaining -= read;
+            }
+            // Consume CRLF following chunk data.
+            readAsciiLine(input);
+            if (out.size() >= maxBytes) {
+                break;
+            }
+        }
+        return out.toByteArray();
+    }
+
+    public static byte[] readRequestBody(
+            InputStream input,
+            long contentLength,
+            boolean isChunked,
+            int maxBytes
+    ) throws IOException {
+        if (maxBytes <= 0) {
+            return new byte[0];
+        }
+        if (isChunked) {
+            return readChunkedBody(input, maxBytes);
+        }
+        int capped = (int) Math.max(0L, Math.min(contentLength, maxBytes));
+        return readFixedBytes(input, capped);
     }
 
     public static long parseContentLength(Map<String, String> headers) {

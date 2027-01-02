@@ -8,12 +8,14 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +30,7 @@ import com.example.data.AppPreferences
 import com.example.data.ClockNumberStyle
 import com.example.data.FloatingPillStyle
 import com.example.data.GaugeStyle
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,6 +58,11 @@ object PowerTelemetryEngine {
 
     private val scope = AKitCoroutineGuards.safeScope(Dispatchers.Default, "PowerTelemetryEngine")
     private val ioScope = AKitCoroutineGuards.safeScope(Dispatchers.IO, "PowerTelemetryIO")
+    private val telemetryExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "AKit-PowerTelemetry").apply { isDaemon = true }
+    }
+    private val telemetryDispatcher = telemetryExecutor.asCoroutineDispatcher()
+    private val telemetryScope = AKitCoroutineGuards.safeScope(telemetryDispatcher, "PowerTelemetryWorker")
 
     private val _state = MutableStateFlow(PowerTelemetryState())
     val state: StateFlow<PowerTelemetryState> = _state.asStateFlow()
@@ -77,6 +85,12 @@ object PowerTelemetryEngine {
 
     @Volatile
     private var isServiceActive = false
+
+    @Volatile
+    private var isScreenInteractive = true
+
+    @Volatile
+    private var isActiveMonitoringNeeded = false
 
     val isAodCurrentlyVisible: Boolean
         get() = isAodVisible
@@ -124,7 +138,9 @@ object PowerTelemetryEngine {
                 val prevCharging = lastBroadcastWasCharging
                 lastBroadcastWasCharging = nowCharging
                 lastIntent = intent
-                processReading(intent, recordSample = true)
+                telemetryScope.launch {
+                    processReading(intent, recordSample = true)
+                }
 
                 // Auto-launch Charging AOD on fresh plug-in if enabled in Settings
                 if (prevCharging == false && nowCharging && _autoLaunchAodEnabled.value && !isAodVisible) {
@@ -151,11 +167,12 @@ object PowerTelemetryEngine {
         val store = PowerPreferencesStore(app)
         preferencesStore = store
         batteryManager = app.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        isScreenInteractive = (app.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
         initialized = true
 
         // Perform ALL disk I/O (persisted telemetry ring buffer, SharedPreferences health cache,
         // DataStore collectors, and initial sticky battery reading) asynchronously off the UI thread.
-        ioScope.launch {
+        telemetryScope.launch {
             runCatching {
                 com.example.core.CrashLoopBreaker.purgeOversizedHistoryFilesIfNeeded(app)
             }
@@ -181,10 +198,12 @@ object PowerTelemetryEngine {
             // Collect persisted Power settings
             ioScope.launch {
                 store.settingsFlow.collect { settings ->
-                    healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
                     _state.update { it.copy(settings = settings) }
                     _settingsHydrated.value = true
-                    lastIntent?.let { processReading(it, recordSample = false) }
+                    telemetryScope.launch {
+                        healthEstimator?.syncDesignCapacity(settings.designCapacityMah)
+                        lastIntent?.let { processReading(it, recordSample = false) }
+                    }
                 }
             }
 
@@ -255,6 +274,23 @@ object PowerTelemetryEngine {
         updatePollingState()
     }
 
+    fun setScreenInteractive(interactive: Boolean) {
+        val wasInteractive = isScreenInteractive
+        isScreenInteractive = interactive
+        if (interactive && !wasInteractive && initialized &&
+            (isPowerScreenVisible || isAodVisible || (isServiceActive && isActiveMonitoringNeeded))
+        ) {
+            pollOnceImmediately()
+        }
+        updatePollingState()
+    }
+
+    fun setActiveMonitoringNeeded(needed: Boolean) {
+        if (isActiveMonitoringNeeded == needed) return
+        isActiveMonitoringNeeded = needed
+        updatePollingState()
+    }
+
     fun setAutoLaunchAodOnPlugIn(enabled: Boolean, syncService: Boolean = true) {
         val changed = _autoLaunchAodEnabled.value != enabled
         _autoLaunchAodEnabled.value = enabled
@@ -292,14 +328,15 @@ object PowerTelemetryEngine {
 
     @Synchronized
     private fun updatePollingState() {
-        val shouldPoll = initialized && (isPowerScreenVisible || isAodVisible || isServiceActive)
+        val needsBackgroundPoll = isServiceActive && isActiveMonitoringNeeded && isScreenInteractive
+        val shouldPoll = initialized && (isPowerScreenVisible || isAodVisible || needsBackgroundPoll)
         if (shouldPoll) {
             if (pollingJob?.isActive == true) return
-            pollingJob = scope.launch {
+            pollingJob = telemetryScope.launch {
                 while (isActive) {
                     val intervalMs = if (isAodVisible) AOD_POLLING_INTERVAL_MS else POLLING_INTERVAL_MS
                     delay(intervalMs)
-                    pollFreshHardwareSample(recordSample = true)
+                    pollFreshHardwareSampleNow(recordSample = true)
                 }
             }
         } else {
@@ -310,10 +347,17 @@ object PowerTelemetryEngine {
 
     /**
      * Immediately reads a fresh hardware battery sticky intent and live [BatteryManager]
-     * properties (current, voltage, temperature, charge counter) so Charging AOD and Power
-     * screens never display frozen or stale cached telemetry.
+     * properties (current, voltage, temperature, charge counter) asynchronously on the
+     * dedicated single-threaded telemetry dispatcher so callers never block the main thread.
      */
     fun pollFreshHardwareSample(recordSample: Boolean = true) {
+        if (!initialized) return
+        telemetryScope.launch {
+            pollFreshHardwareSampleNow(recordSample = recordSample)
+        }
+    }
+
+    private fun pollFreshHardwareSampleNow(recordSample: Boolean) {
         val ctx = appContext ?: return
         val freshIntent = runCatching {
             ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -323,8 +367,8 @@ object PowerTelemetryEngine {
     }
 
     private fun pollOnceImmediately() {
-        scope.launch {
-            pollFreshHardwareSample(recordSample = false)
+        telemetryScope.launch {
+            pollFreshHardwareSampleNow(recordSample = false)
         }
     }
 

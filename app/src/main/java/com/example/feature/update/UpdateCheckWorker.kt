@@ -56,8 +56,8 @@ class UpdateCheckWorker(
         private const val UPDATE_CHECK_WORK_NAME = "akit_github_update_check"
         private const val CHANNEL_UPDATE_ID = "akit_update_available_channel"
         private const val UPDATE_NOTIFICATION_ID = 4901
-        private const val PREFS_NAME = "akit_update_prefs"
-        private const val KEY_LAST_NOTIFIED_TAG = "last_notified_update_tag"
+        internal const val PREFS_NAME = "akit_update_prefs"
+        internal const val KEY_LAST_NOTIFIED_TAG = "last_notified_update_tag"
 
         fun ensureScheduled(context: Context) {
             val constraints = Constraints.Builder()

@@ -34,6 +34,7 @@ public final class DropHttpServerCore {
     public static final int DEFAULT_PORT = 8080;
     public static final int STREAM_BUFFER_SIZE = DropHubCoordinator.STREAM_BUFFER_SIZE;
     private static final int HEADER_READ_TIMEOUT_MS = 15_000;
+    private static final int UPLOAD_IDLE_TIMEOUT_MS = 30_000;
     private static final long MAX_UPLOAD_BYTES = 16L * 1024L * 1024L * 1024L; // 16 GB max
     private static final long MAX_SNIPPET_BYTES = 64L * 1024L;
     private static final long ACTIVITY_TOUCH_BYTES = 4L * 1024L * 1024L;
@@ -176,8 +177,7 @@ public final class DropHttpServerCore {
         }
 
         if ("POST".equals(method) && "/api/snippets".equals(rawPath)) {
-            int capped = (int) Math.max(0L, Math.min(contentLength, MAX_SNIPPET_BYTES));
-            byte[] bodyBytes = HttpHeaderUtils.readFixedBytes(input, capped);
+            byte[] bodyBytes = HttpHeaderUtils.readRequestBody(input, contentLength, isChunked, (int) MAX_SNIPPET_BYTES);
             String text = new String(bodyBytes, StandardCharsets.UTF_8);
             DropHubCoordinator.INSTANCE.addSnippetFromBrowser(text, remoteIp);
             HttpHeaderUtils.writeSimpleResponse(
@@ -209,7 +209,7 @@ public final class DropHttpServerCore {
                 );
                 return;
             }
-            client.setSoTimeout(0);
+            client.setSoTimeout(UPLOAD_IDLE_TIMEOUT_MS);
             streamFileResponse(appContext, output, fileItem);
             return;
         }
@@ -257,7 +257,7 @@ public final class DropHttpServerCore {
             return;
         }
 
-        client.setSoTimeout(0);
+        client.setSoTimeout(UPLOAD_IDLE_TIMEOUT_MS);
 
         String encodedName = headers.get("x-file-name");
         if (encodedName == null || encodedName.trim().isEmpty()) {
@@ -276,16 +276,20 @@ public final class DropHttpServerCore {
         String boundary = HttpHeaderUtils.extractMultipartBoundary(contentTypeHeader);
 
         DropFileItem saved;
-        if (boundary != null) {
-            saved = handleMultipartStreamingUpload(appContext, rawBodyStream, boundary, fileName, mimeType, expectedBytes);
-        } else {
-            saved = DropHubCoordinator.INSTANCE.saveIncomingHostUpload(
-                    appContext,
-                    fileName,
-                    mimeType,
-                    rawBodyStream,
-                    expectedBytes
-            );
+        try {
+            if (boundary != null) {
+                saved = handleMultipartStreamingUpload(appContext, rawBodyStream, boundary, fileName, mimeType, expectedBytes);
+            } else {
+                saved = DropHubCoordinator.INSTANCE.saveIncomingHostUpload(
+                        appContext,
+                        fileName,
+                        mimeType,
+                        rawBodyStream,
+                        expectedBytes
+                );
+            }
+        } finally {
+            DropHubCoordinator.INSTANCE.clearHostTransfer();
         }
 
         if (saved != null) {

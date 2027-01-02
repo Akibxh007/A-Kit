@@ -56,6 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -69,6 +71,9 @@ class PowerMonitorService : Service() {
     private var hudSubMetricsText: TextView? = null
     private var hudCloseText: TextView? = null
     private var hudParams: WindowManager.LayoutParams? = null
+    private var hudBackgroundDrawable: GradientDrawable? = null
+    private var lastHudStyleKey: String? = null
+    private var lastOngoingNotificationKey: String? = null
 
     private var highAlarmLatched = false
     private var lowAlarmLatched = false
@@ -88,14 +93,14 @@ class PowerMonitorService : Service() {
     @Volatile
     private var isServiceInitialized = false
 
+    @Volatile
+    private var isScreenInteractive = true
+
     private var screenOffRetriggerJob: Job? = null
 
-    @Volatile
-    private var lastAodTriggerElapsedMs: Long = 0L
-
     /**
-     * Zero-delay dynamic BroadcastReceiver for charger plug-in, unplug, and screen-off events.
-     * Runs continuously inside this persistent foreground service even when A-Kit is
+     * Zero-delay dynamic BroadcastReceiver for charger plug-in, unplug, screen-on, and screen-off
+     * events. Runs continuously inside this persistent foreground service even when A-Kit is
      * closed or swiped from Recent Apps and the device screen is locked.
      */
     private val powerConnectionReceiver = object : BroadcastReceiver() {
@@ -105,7 +110,6 @@ class PowerMonitorService : Service() {
                 Intent.ACTION_POWER_CONNECTED -> {
                     screenOffRetriggerJob?.cancel()
                     if (autoLaunchAodEnabled || PowerTelemetryEngine.isAutoLaunchAodEnabled) {
-                        lastAodTriggerElapsedMs = SystemClock.elapsedRealtime()
                         launchChargingAodImmediately(applicationContext)
                     }
                 }
@@ -114,14 +118,19 @@ class PowerMonitorService : Service() {
                     dismissChargingAodImmediately(applicationContext)
                     BatteryAlarmEngine.onPowerDisconnected(applicationContext)
                 }
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOffRetriggerJob?.cancel()
+                    isScreenInteractive = true
+                    PowerTelemetryEngine.setScreenInteractive(true)
+                }
                 Intent.ACTION_SCREEN_OFF -> {
+                    isScreenInteractive = false
+                    PowerTelemetryEngine.setScreenInteractive(false)
                     // AmpereFlow-style re-trigger: whenever the user locks/turns off the screen
                     // while still plugged in, automatically re-launch Charging AOD.
                     if (!autoLaunchAodEnabled && !PowerTelemetryEngine.isAutoLaunchAodEnabled) return
                     if (!isDeviceCurrentlyPluggedIn(applicationContext)) return
                     if (PowerTelemetryEngine.isAodCurrentlyVisible) return
-                    val nowElapsed = SystemClock.elapsedRealtime()
-                    if (nowElapsed - lastAodTriggerElapsedMs < 1_500L) return
 
                     screenOffRetriggerJob?.cancel()
                     screenOffRetriggerJob = serviceScope.launch {
@@ -132,7 +141,6 @@ class PowerMonitorService : Service() {
                         if (PowerTelemetryEngine.isAodCurrentlyVisible) return@launch
                         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                         if (pm?.isInteractive == true) return@launch
-                        lastAodTriggerElapsedMs = SystemClock.elapsedRealtime()
                         launchChargingAodImmediately(applicationContext)
                     }
                 }
@@ -201,14 +209,17 @@ class PowerMonitorService : Service() {
         if (isServiceInitialized) return
         isServiceInitialized = true
 
+        isScreenInteractive = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+        PowerTelemetryEngine.setScreenInteractive(isScreenInteractive)
         PowerTelemetryEngine.setServiceRunning(true)
         PowerTelemetryEngine.ensureInitialized(applicationContext)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
-        // Dynamically register zero-delay charger connection / disconnection + screen-off listener
+        // Dynamically register zero-delay charger connection / disconnection + screen state listener
         val powerFilter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
         runCatching {
@@ -249,6 +260,7 @@ class PowerMonitorService : Service() {
                 autoLaunchAodEnabled = autoAod
                 val keepAlive = state.settings.requiresBackgroundService || autoAod
                 shouldStayPersistent = keepAlive
+                PowerTelemetryEngine.setActiveMonitoringNeeded(state.settings.requiresBackgroundService)
 
                 syncHudOverlay(state, design)
                 evaluateProtectionAlarms(state)
@@ -280,6 +292,8 @@ class PowerMonitorService : Service() {
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(powerConnectionReceiver) }
         removeHudOverlay()
+        lastOngoingNotificationKey = null
+        PowerTelemetryEngine.setActiveMonitoringNeeded(false)
         PowerTelemetryEngine.setServiceRunning(false)
         markServiceStopped()
         isServiceInitialized = false
@@ -289,6 +303,7 @@ class PowerMonitorService : Service() {
     }
 
     private fun startForegroundSafely(state: PowerTelemetryState, action: String): Boolean {
+        lastOngoingNotificationKey = null
         val notification = buildSafeOngoingNotification(state, autoLaunchAodEnabled)
         return try {
             val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -352,6 +367,15 @@ class PowerMonitorService : Service() {
     }
 
     private fun updateForegroundNotification(state: PowerTelemetryState, autoAod: Boolean) {
+        val activeKey = if (isScreenInteractive) {
+            val wattsKey = String.format(Locale.US, "%.1f", state.wattage)
+            val tempKey = state.settings.tempUnit.format(state.temperatureCelsius)
+            "${state.levelPercent}|$wattsKey|${abs(state.currentNowMa)}|$tempKey|${state.settings.hudEnabled}|${state.settings.activeAlarmCount}|$autoAod"
+        } else {
+            "OFF|${state.levelPercent}|${state.isCharging}|${state.settings.activeAlarmCount}|$autoAod"
+        }
+        if (activeKey == lastOngoingNotificationKey) return
+        lastOngoingNotificationKey = activeKey
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         runCatching {
             nm.notify(ONGOING_NOTIFICATION_ID, buildOngoingNotification(state, autoAod))
@@ -522,46 +546,40 @@ class PowerMonitorService : Service() {
         val tempStr = state.settings.tempUnit.format(state.temperatureCelsius)
         val voltStr = String.format(Locale.US, "%.2fV", state.rawVoltageMv / 1000f)
 
+        val topGlass: Int
+        val bottomGlass: Int
+        val strokeColor: Int
+        val cornerRadiusPx: Float
+        val strokeWidthPx: Int
+
         when (design.floatingPillStyle) {
             FloatingPillStyle.COMPACT_SINGLE_LINE -> {
-                val topGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(135, 225), 28, 36, 44)
-                val bottomGlass = Color.argb((alphaByte * 0.72f).roundToInt().coerceIn(125, 215), 16, 21, 28)
-                val strokeColor = Color.argb(
+                topGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(135, 225), 28, 36, 44)
+                bottomGlass = Color.argb((alphaByte * 0.72f).roundToInt().coerceIn(125, 215), 16, 21, 28)
+                strokeColor = Color.argb(
                     (alphaByte * 0.75f).roundToInt().coerceIn(100, 240),
                     ((Color.red(accentArgb) + 255) / 2).coerceIn(0, 255),
                     ((Color.green(accentArgb) + 255) / 2).coerceIn(0, 255),
                     ((Color.blue(accentArgb) + 255) / 2).coerceIn(0, 255),
                 )
-                container.background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(topGlass, bottomGlass),
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 999f * density
-                    setStroke((1.35f * density).roundToInt().coerceAtLeast(1), strokeColor)
-                }
+                cornerRadiusPx = 999f * density
+                strokeWidthPx = (1.35f * density).roundToInt().coerceAtLeast(1)
                 metricsTv.text = "$boltPrefix $wattsStr  $maStr  $tempStr"
                 metricsTv.setTextColor(accentArgb)
                 subMetricsTv.visibility = View.GONE
             }
 
             FloatingPillStyle.TWO_ROW_BOXED -> {
-                val topGlass = Color.argb((alphaByte * 0.84f).roundToInt().coerceIn(155, 232), 26, 33, 41)
-                val bottomGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(145, 224), 16, 21, 28)
-                val strokeColor = Color.argb(
+                topGlass = Color.argb((alphaByte * 0.84f).roundToInt().coerceIn(155, 232), 26, 33, 41)
+                bottomGlass = Color.argb((alphaByte * 0.78f).roundToInt().coerceIn(145, 224), 16, 21, 28)
+                strokeColor = Color.argb(
                     (alphaByte * 0.74f).roundToInt().coerceIn(95, 235),
                     Color.red(accentArgb),
                     Color.green(accentArgb),
                     Color.blue(accentArgb),
                 )
-                container.background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(topGlass, bottomGlass),
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 15f * density
-                    setStroke((1.4f * density).roundToInt().coerceAtLeast(1), strokeColor)
-                }
+                cornerRadiusPx = 15f * density
+                strokeWidthPx = (1.4f * density).roundToInt().coerceAtLeast(1)
                 metricsTv.text = "$boltPrefix $wattsStr  •  ${state.levelPercent}%"
                 metricsTv.setTextColor(accentArgb)
                 subMetricsTv.visibility = View.VISIBLE
@@ -572,35 +590,45 @@ class PowerMonitorService : Service() {
             FloatingPillStyle.GLASS_PILL -> {
                 val glassTopAlpha = (alphaByte * 0.72f).roundToInt().coerceIn(120, 205)
                 val glassBotAlpha = (alphaByte * 0.64f).roundToInt().coerceIn(105, 190)
-                val topGlass = Color.argb(
+                topGlass = Color.argb(
                     glassTopAlpha,
                     (Color.red(accentArgb) * 0.14f + 26).roundToInt().coerceIn(0, 255),
                     (Color.green(accentArgb) * 0.18f + 32).roundToInt().coerceIn(0, 255),
                     (Color.blue(accentArgb) * 0.22f + 40).roundToInt().coerceIn(0, 255),
                 )
-                val bottomGlass = Color.argb(
+                bottomGlass = Color.argb(
                     glassBotAlpha,
                     (Color.red(accentArgb) * 0.10f + 16).roundToInt().coerceIn(0, 255),
                     (Color.green(accentArgb) * 0.14f + 20).roundToInt().coerceIn(0, 255),
                     (Color.blue(accentArgb) * 0.18f + 28).roundToInt().coerceIn(0, 255),
                 )
-                val strokeColor = Color.argb(
+                strokeColor = Color.argb(
                     220,
                     ((Color.red(accentArgb) + 180) / 2).coerceIn(0, 255),
                     ((Color.green(accentArgb) + 235) / 2).coerceIn(0, 255),
                     ((Color.blue(accentArgb) + 255) / 2).coerceIn(0, 255),
                 )
-                container.background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(topGlass, bottomGlass),
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 999f * density
-                    setStroke((1.65f * density).roundToInt().coerceAtLeast(2), strokeColor)
-                }
+                cornerRadiusPx = 999f * density
+                strokeWidthPx = (1.65f * density).roundToInt().coerceAtLeast(2)
                 metricsTv.text = "$boltPrefix $wattsStr • $tempStr • ${state.levelPercent}%"
                 metricsTv.setTextColor(Color.WHITE)
                 subMetricsTv.visibility = View.GONE
+            }
+        }
+
+        val styleKey = "${design.floatingPillStyle.name}|$accentArgb|$alphaByte|${(density * 100).roundToInt()}"
+        if (hudBackgroundDrawable == null || lastHudStyleKey != styleKey) {
+            lastHudStyleKey = styleKey
+            val drawable = hudBackgroundDrawable ?: GradientDrawable().also {
+                it.shape = GradientDrawable.RECTANGLE
+                it.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                hudBackgroundDrawable = it
+            }
+            drawable.colors = intArrayOf(topGlass, bottomGlass)
+            drawable.cornerRadius = cornerRadiusPx
+            drawable.setStroke(strokeWidthPx, strokeColor)
+            if (container.background !== drawable) {
+                container.background = drawable
             }
         }
     }
@@ -613,6 +641,8 @@ class PowerMonitorService : Service() {
         hudSubMetricsText = null
         hudCloseText = null
         hudParams = null
+        hudBackgroundDrawable = null
+        lastHudStyleKey = null
     }
 
     private fun evaluateProtectionAlarms(state: PowerTelemetryState) {
@@ -920,79 +950,97 @@ class PowerMonitorService : Service() {
             }
         }
 
+        private const val AOD_LAUNCH_COOLDOWN_MS = 2_500L
+        private val lastAodLaunchElapsedMs = AtomicLong(0L)
+        private val aodLaunchInFlight = AtomicBoolean(false)
+
         @SuppressLint("WakelockTimeout")
         fun launchChargingAodImmediately(
             context: Context,
             isManualPreview: Boolean = false,
         ) {
-            val app = context.applicationContext
-            val prefs = PowerTelemetryEngine.designConfig.value.preferences
-            if (!isManualPreview && isWithinHideSchedule(
-                    enabled = prefs.hideOnScheduleEnabled,
-                    fromMinutes = prefs.hideScheduleFromMinutes,
-                    untilMinutes = prefs.hideScheduleUntilMinutes,
-                )
-            ) {
-                return
-            }
-
-            ensureChannelsStatic(app)
-            PowerTelemetryEngine.pollFreshHardwareSample(recordSample = true)
-
-            val aodIntent = Intent(app, ChargingAodActivity::class.java).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_NO_ANIMATION,
-                )
-                putExtra(ChargingAodActivity.EXTRA_LAUNCHED_FROM_PLUGIN, !isManualPreview)
-                putExtra(ChargingAodActivity.EXTRA_IS_MANUAL_PREVIEW, isManualPreview)
-            }
-
-            // 1. Always wake the display immediately when power connects while locked or screen is off
-            runCatching {
-                val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                if (pm != null) {
-                    @Suppress("DEPRECATION")
-                    val wl = pm.newWakeLock(
-                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                        "AKit:ChargingAodWake",
-                    )
-                    wl.setReferenceCounted(false)
-                    wl.acquire(4_500L)
+            if (!aodLaunchInFlight.compareAndSet(false, true)) return
+            try {
+                if (!isManualPreview) {
+                    if (PowerTelemetryEngine.isAodCurrentlyVisible) return
+                    val nowElapsed = SystemClock.elapsedRealtime()
+                    val prevElapsed = lastAodLaunchElapsedMs.get()
+                    if (prevElapsed > 0L && nowElapsed - prevElapsed < AOD_LAUNCH_COOLDOWN_MS) return
+                    if (!lastAodLaunchElapsedMs.compareAndSet(prevElapsed, nowElapsed)) return
                 }
+
+                val app = context.applicationContext
+                val prefs = PowerTelemetryEngine.designConfig.value.preferences
+                if (!isManualPreview && isWithinHideSchedule(
+                        enabled = prefs.hideOnScheduleEnabled,
+                        fromMinutes = prefs.hideScheduleFromMinutes,
+                        untilMinutes = prefs.hideScheduleUntilMinutes,
+                    )
+                ) {
+                    return
+                }
+
+                ensureChannelsStatic(app)
+                PowerTelemetryEngine.pollFreshHardwareSample(recordSample = true)
+
+                val aodIntent = Intent(app, ChargingAodActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                            Intent.FLAG_ACTIVITY_NO_ANIMATION,
+                    )
+                    putExtra(ChargingAodActivity.EXTRA_LAUNCHED_FROM_PLUGIN, !isManualPreview)
+                    putExtra(ChargingAodActivity.EXTRA_IS_MANUAL_PREVIEW, isManualPreview)
+                }
+
+                // 1. Always wake the display immediately when power connects while locked or screen is off
+                runCatching {
+                    val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    if (pm != null) {
+                        @Suppress("DEPRECATION")
+                        val wl = pm.newWakeLock(
+                            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                            "AKit:ChargingAodWake",
+                        )
+                        wl.setReferenceCounted(false)
+                        wl.acquire(4_500L)
+                    }
+                }
+
+                // 2. Always fire high-priority FullScreenIntent notification (Android 10–15 & HyperOS lockscreen wake)
+                val fullScreenPi = PendingIntent.getActivity(
+                    app,
+                    AOD_LAUNCH_NOTIFICATION_ID,
+                    aodIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val notification = NotificationCompat.Builder(app, CHANNEL_AOD_LAUNCH_ID)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
+                    .setContentTitle("Charging AOD Active")
+                    .setContentText("Tap to open live AMOLED charging screen")
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setOngoing(false)
+                    .setTimeoutAfter(6_000L)
+                    .setContentIntent(fullScreenPi)
+                    .setFullScreenIntent(fullScreenPi, true)
+                    .build()
+                val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                runCatching { nm?.notify(AOD_LAUNCH_NOTIFICATION_ID, notification) }
+
+                // 3. Direct zero-delay launch (succeeds immediately when overlay / HyperOS pop-up permission is granted)
+                runCatching { app.startActivity(aodIntent) }
+            } finally {
+                aodLaunchInFlight.set(false)
             }
-
-            // 2. Always fire high-priority FullScreenIntent notification (Android 10–15 & HyperOS lockscreen wake)
-            val fullScreenPi = PendingIntent.getActivity(
-                app,
-                AOD_LAUNCH_NOTIFICATION_ID,
-                aodIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val notification = NotificationCompat.Builder(app, CHANNEL_AOD_LAUNCH_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-                .setContentTitle("Charging AOD Active")
-                .setContentText("Tap to open live AMOLED charging screen")
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setAutoCancel(true)
-                .setOngoing(false)
-                .setTimeoutAfter(6_000L)
-                .setContentIntent(fullScreenPi)
-                .setFullScreenIntent(fullScreenPi, true)
-                .build()
-            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            runCatching { nm?.notify(AOD_LAUNCH_NOTIFICATION_ID, notification) }
-
-            // 3. Direct zero-delay launch (succeeds immediately when overlay / HyperOS pop-up permission is granted)
-            runCatching { app.startActivity(aodIntent) }
         }
 
         fun dismissChargingAodImmediately(context: Context) {
+            lastAodLaunchElapsedMs.set(0L)
             val app = context.applicationContext
             val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             runCatching { nm?.cancel(AOD_LAUNCH_NOTIFICATION_ID) }

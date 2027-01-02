@@ -106,7 +106,7 @@ class SnapCleanRepository(private val context: Context) {
                 val exists = current.any { it.id == item.id || it.uriString == item.uriString }
                 if (!exists) {
                     added = true
-                    val updated = (listOf(item) + current).take(200)
+                    val updated = enforceItemLimit(listOf(item) + current)
                     p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
                 }
             }
@@ -119,7 +119,7 @@ class SnapCleanRepository(private val context: Context) {
             context.snapCleanDataStore.edit { p ->
                 val current = decodeItems(p.safeGet(Keys.TRACKED_ITEMS_RAW, ""))
                 val filtered = current.filterNot { it.id == item.id || it.uriString == item.uriString }
-                val updated = (listOf(item) + filtered).take(200)
+                val updated = enforceItemLimit(listOf(item) + filtered)
                 p[Keys.TRACKED_ITEMS_RAW] = encodeItems(updated)
             }
         }
@@ -214,28 +214,71 @@ class SnapCleanRepository(private val context: Context) {
         }
     }
 
-    private fun encodeItems(items: List<TrackedScreenshot>): String =
-        items.take(200).joinToString("\n") { item ->
-            listOf(
-                b64(item.id),
-                b64(item.uriString),
-                b64(item.displayName),
-                b64(item.relativePath),
-                item.sizeBytes.coerceAtLeast(0L).toString(),
-                item.capturedAtMs.coerceAtLeast(0L).toString(),
-                item.expiresAtMs.coerceAtLeast(0L).toString(),
-                item.status.key,
-                item.isTestEntry.toString(),
-                b64(item.filePath),
-            ).joinToString("|")
+    private fun enforceItemLimit(items: List<TrackedScreenshot>): List<TrackedScreenshot> {
+        if (items.size <= MAX_TRACKED_ITEMS) return items
+        val pinnedCount = items.count { it.status == ScreenshotStatus.KEPT_FOREVER }
+        var remainingPinned = MAX_TRACKED_ITEMS
+        var remainingNonPinned = (MAX_TRACKED_ITEMS - pinnedCount).coerceAtLeast(0)
+        return items.filter { item ->
+            if (item.status == ScreenshotStatus.KEPT_FOREVER) {
+                if (remainingPinned > 0) {
+                    remainingPinned--
+                    true
+                } else {
+                    false
+                }
+            } else if (remainingNonPinned > 0) {
+                remainingNonPinned--
+                true
+            } else {
+                false
+            }
         }
+    }
+
+    private fun encodeSingleItem(item: TrackedScreenshot): String =
+        listOf(
+            b64(item.id),
+            b64(item.uriString),
+            b64(item.displayName),
+            b64(item.relativePath),
+            item.sizeBytes.coerceAtLeast(0L).toString(),
+            item.capturedAtMs.coerceAtLeast(0L).toString(),
+            item.expiresAtMs.coerceAtLeast(0L).toString(),
+            item.status.key,
+            item.isTestEntry.toString(),
+            b64(item.filePath),
+        ).joinToString("|")
+
+    private fun encodeItems(items: List<TrackedScreenshot>): String {
+        val capped = enforceItemLimit(items).toMutableList()
+        var encoded = capped.joinToString("\n", transform = ::encodeSingleItem)
+        // If encoded payload ever exceeds our generous safety ceiling, evict only the oldest
+        // non-pinned entries first so KEPT_FOREVER items are preserved.
+        while (encoded.length > MAX_ENCODED_RAW_LENGTH && capped.isNotEmpty()) {
+            val oldestNonPinnedIdx = capped.indexOfLast { it.status != ScreenshotStatus.KEPT_FOREVER }
+            if (oldestNonPinnedIdx >= 0) {
+                capped.removeAt(oldestNonPinnedIdx)
+            } else {
+                capped.removeAt(capped.lastIndex)
+            }
+            encoded = capped.joinToString("\n", transform = ::encodeSingleItem)
+        }
+        return encoded
+    }
 
     private fun decodeItems(raw: String): List<TrackedScreenshot> {
-        if (raw.isBlank() || raw.length > 65_536) return emptyList()
-        return raw.lineSequence().take(150).mapNotNull { line ->
+        if (raw.isBlank()) return emptyList()
+        val parsed = ArrayList<TrackedScreenshot>(MAX_TRACKED_ITEMS.coerceAtMost(64))
+        var scannedChars = 0
+        for (line in raw.lineSequence()) {
+            if (line.isBlank()) continue
+            // Soft safety ceiling against runaway corrupted blobs without ever wiping valid rows.
+            if (scannedChars > MAX_ENCODED_RAW_LENGTH && parsed.size >= MAX_TRACKED_ITEMS) break
+            scannedChars += line.length + 1
             val parts = line.split("|")
-            if (parts.size < 9) return@mapNotNull null
-            runCatching {
+            if (parts.size < 9) continue
+            val item = runCatching {
                 TrackedScreenshot(
                     id = unb64(parts[0]),
                     uriString = unb64(parts[1]),
@@ -248,8 +291,10 @@ class SnapCleanRepository(private val context: Context) {
                     isTestEntry = parts[8].toBoolean(),
                     filePath = parts.getOrNull(9)?.let(::unb64).orEmpty(),
                 )
-            }.getOrNull()
-        }.toList()
+            }.getOrNull() ?: continue
+            parsed.add(item)
+        }
+        return enforceItemLimit(parsed)
     }
 
     private fun b64(value: String): String =
@@ -257,6 +302,11 @@ class SnapCleanRepository(private val context: Context) {
 
     private fun unb64(encoded: String): String =
         String(Base64.decode(encoded, Base64.NO_WRAP), Charsets.UTF_8)
+
+    companion object {
+        private const val MAX_TRACKED_ITEMS = 200
+        private const val MAX_ENCODED_RAW_LENGTH = 512_000
+    }
 }
 
 /**

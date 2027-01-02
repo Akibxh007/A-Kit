@@ -9,6 +9,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 
 import com.example.feature.drop.DropWebPortalHtml;
+import com.example.feature.drop.http.HttpHeaderUtils;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -40,6 +41,7 @@ public final class GroupRoomServer {
 
     public static final int DEFAULT_PORT = 8088;
     private static final int HEADER_TIMEOUT_MS = 15_000;
+    private static final int UPLOAD_IDLE_TIMEOUT_MS = 30_000;
     private static final long MAX_UPLOAD_BYTES = 16L * 1024L * 1024L * 1024L;
 
     public interface Callback {
@@ -207,6 +209,7 @@ public final class GroupRoomServer {
             }
 
             long contentLength = parseLong(headers.get("content-length"), -1L);
+            boolean isChunked = HttpHeaderUtils.isChunkedTransfer(headers);
             String ua = headers.getOrDefault("user-agent", "").toLowerCase(Locale.US);
             boolean likelyBrowser = ua.contains("mozilla") || ua.contains("chrome") || ua.contains("safari");
 
@@ -300,8 +303,7 @@ public final class GroupRoomServer {
             }
 
             if ("POST".equals(method) && ("/api/snippets".equals(path) || "/api/room/snippets".equals(path))) {
-                int capped = (int) Math.max(0L, Math.min(contentLength, 64L * 1024L));
-                byte[] body = readFixedBytes(in, capped);
+                byte[] body = HttpHeaderUtils.readRequestBody(in, contentLength, isChunked, 64 * 1024);
                 String text = new String(body, StandardCharsets.UTF_8);
                 String sender = decodeUrl(headers.getOrDefault("x-peer-name", remoteIp.isEmpty() ? "Member" : "Peer (" + remoteIp + ")"));
                 sessionManager.addSnippet(text, sender);
@@ -321,7 +323,7 @@ public final class GroupRoomServer {
                         "{\"ok\":false,\"error\":\"Invalid file size\"}".getBytes(StandardCharsets.UTF_8));
                     return;
                 }
-                client.setSoTimeout(0);
+                client.setSoTimeout(UPLOAD_IDLE_TIMEOUT_MS);
                 String rawName = decodeUrl(headers.getOrDefault("x-file-name", "RoomFile_" + System.currentTimeMillis()));
                 String mimeType = headers.getOrDefault("x-mime-type", "application/octet-stream");
                 String sender = decodeUrl(headers.getOrDefault("x-peer-name", remoteIp.isEmpty() ? "Member" : "Peer (" + remoteIp + ")"));
@@ -346,7 +348,7 @@ public final class GroupRoomServer {
                     writeBytes(out, 404, "Not Found", "text/plain", "File not found".getBytes(StandardCharsets.UTF_8));
                     return;
                 }
-                client.setSoTimeout(0);
+                client.setSoTimeout(UPLOAD_IDLE_TIMEOUT_MS);
                 streamOfferToClient(out, offer, remoteIp);
                 return;
             }
@@ -397,6 +399,8 @@ public final class GroupRoomServer {
         String cleanName = NetworkUtils.sanitizeFileName(rawName);
         String safeMime = NetworkUtils.guessMimeType(cleanName, mimeType);
         ParallelStreamDispatcher activeDispatcher = this.dispatcher;
+        Uri pendingMediaUri = null;
+        File pendingLocalFile = null;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentResolver resolver = appContext.getContentResolver();
@@ -410,10 +414,12 @@ public final class GroupRoomServer {
                 if (inserted == null) {
                     return null;
                 }
+                pendingMediaUri = inserted;
                 long written;
                 try (OutputStream fileOut = resolver.openOutputStream(inserted)) {
                     if (fileOut == null) {
                         resolver.delete(inserted, null, null);
+                        pendingMediaUri = null;
                         return null;
                     }
                     BoundedInputStream bounded = new BoundedInputStream(in, contentLength);
@@ -428,6 +434,7 @@ public final class GroupRoomServer {
                 ContentValues done = new ContentValues();
                 done.put(MediaStore.Downloads.IS_PENDING, 0);
                 resolver.update(inserted, done, null, null);
+                pendingMediaUri = null;
 
                 return sessionManager.addFileOffer(
                     cleanName, safeMime, written, senderName, senderId, inserted.toString(), false
@@ -439,6 +446,7 @@ public final class GroupRoomServer {
                     dir.mkdirs();
                 }
                 File target = uniqueFile(dir, cleanName);
+                pendingLocalFile = target;
                 long written;
                 try (OutputStream fileOut = new BufferedOutputStream(new FileOutputStream(target), ParallelStreamDispatcher.STREAM_BUFFER_BYTES)) {
                     BoundedInputStream bounded = new BoundedInputStream(in, contentLength);
@@ -450,11 +458,22 @@ public final class GroupRoomServer {
                         written = copyPlain(bounded, fileOut);
                     }
                 }
+                pendingLocalFile = null;
                 return sessionManager.addFileOffer(
                     target.getName(), safeMime, written, senderName, senderId, target.getAbsolutePath(), true
                 );
             }
         } catch (Throwable ignored) {
+            if (pendingMediaUri != null) {
+                try {
+                    appContext.getContentResolver().delete(pendingMediaUri, null, null);
+                } catch (Throwable deleteIgnored) {
+                }
+            }
+            if (pendingLocalFile != null && pendingLocalFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                pendingLocalFile.delete();
+            }
             return null;
         }
     }
